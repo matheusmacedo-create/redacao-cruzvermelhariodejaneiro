@@ -39,6 +39,9 @@ export type LinhaExportada = {
   descadastrado_em: string | null
   consentimento_texto: string
   consentimento_ip: string | null
+  whatsapp?: string | null
+  whatsapp_consentido_em?: string | null
+  whatsapp_consentimento_texto?: string | null
 }
 
 const COLUNAS = [
@@ -51,6 +54,9 @@ const COLUNAS = [
   ['Saída', (l: LinhaExportada) => data(l.descadastrado_em)],
   ['Consentimento (texto aceito)', (l: LinhaExportada) => l.consentimento_texto],
   ['Consentimento (IP)', (l: LinhaExportada) => l.consentimento_ip ?? ''],
+  ['WhatsApp', (l: LinhaExportada) => l.whatsapp ?? ''],
+  ['WhatsApp (autorizado em)', (l: LinhaExportada) => data(l.whatsapp_consentido_em ?? null)],
+  ['WhatsApp (texto aceito)', (l: LinhaExportada) => l.whatsapp_consentimento_texto ?? ''],
 ] as const
 
 export function rotuloDoEstado(estado: string): string {

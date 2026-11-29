@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-  normalizarEmail, normalizarNome, ipDoPedido,
-  TEXTO_DO_CONSENTIMENTO,
+  normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido,
+  TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP,
 } from '@/lib/newsletter/inscricao'
 import {
   espacoDaNewsletter, urlDeSaida, urlDeSaidaEmUmClique, cabecalhosDeCors,
@@ -85,7 +85,10 @@ const RECADO = 'Inscrição feita! Você passa a receber as novidades da Cruz Ve
  */
 const RECADO_SEM_ENVIO = RECADO
 
-type Campos = { email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown }
+type Campos = {
+  email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown
+  whatsapp: unknown; consentimentoWhatsapp: unknown
+}
 
 /**
  * Aceita JSON e formulário comum.
@@ -98,7 +101,8 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
   const tipo = request.headers.get('content-type') ?? ''
   if (tipo.includes('application/json')) {
     const corpo = await request.json().catch(() => ({})) as Record<string, unknown>
-    return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem }
+    return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem,
+      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp }
   }
   const form = await request.formData().catch(() => null)
   return {
@@ -108,7 +112,14 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
     consentimento: form?.get('consentimento') ?? undefined,
     material: form?.get('material') ?? undefined,
     origem: form?.get('origem') ?? undefined,
+    whatsapp: form?.get('whatsapp') ?? undefined,
+    consentimentoWhatsapp: form?.get('consentimento_whatsapp') ?? undefined,
   }
+}
+
+/** Caixa marcada, do jeito que chega por JSON (true) e por formulário comum ('on', '1'). */
+function caixaMarcada(valor: unknown): boolean {
+  return valor === true || valor === 'on' || valor === 'true' || valor === '1'
 }
 
 /** Formulário sem JavaScript navega para a resposta; a de JSON fica em JSON. */
@@ -162,10 +173,19 @@ export async function POST(request: NextRequest) {
 
   // O aceite é obrigatório e explícito. Ausente = não há consentimento a
   // registrar, e sem consentimento a instituição não pode enviar nada.
-  const aceitou = campos.consentimento === true || campos.consentimento === 'on'
-    || campos.consentimento === 'true' || campos.consentimento === '1'
+  const aceitou = caixaMarcada(campos.consentimento)
   if (!aceitou) {
     return responder(false, 'É preciso autorizar o envio para concluir a inscrição.', 400)
+  }
+
+  // O WhatsApp é opcional e tem autorização própria (29/11/2026). Número digitado errado ou sem a autorização
+  // marcada volta com o recado, em vez de ser descartado em silêncio: a pessoa quis deixar o número.
+  const whatsapp = normalizarWhatsapp(campos.whatsapp)
+  if (whatsapp === null) {
+    return responder(false, 'Confira o WhatsApp digitado, com o DDD. Se preferir, deixe o campo em branco.', 400)
+  }
+  if (whatsapp && !caixaMarcada(campos.consentimentoWhatsapp)) {
+    return responder(false, 'Marque a autorização do WhatsApp ou apague o número.', 400)
   }
 
   const nome = normalizarNome(campos.nome)
@@ -179,6 +199,18 @@ export async function POST(request: NextRequest) {
   }
 
   const admin = createAdminClient()
+
+  // As colunas do WhatsApp, só quando a pessoa deixou o número com a autorização. Vazio não apaga o que já existe.
+  const colunasDoWhatsapp: {
+    whatsapp?: string; whatsapp_consentimento_texto?: string; whatsapp_consentido_em?: string; whatsapp_consentimento_ip?: string | null
+  } = whatsapp
+    ? {
+        whatsapp,
+        whatsapp_consentimento_texto: TEXTO_DO_CONSENTIMENTO_WHATSAPP,
+        whatsapp_consentido_em: new Date().toISOString(),
+        whatsapp_consentimento_ip: ip,
+      }
+    : {}
 
   // Defesa 2: limite por IP, contado no banco — o único lugar onde a contagem
   // é compartilhada entre as instâncias da função. Conta por updated_at (o
@@ -249,6 +281,13 @@ export async function POST(request: NextRequest) {
       return responder(true, recadoSemEnvio)
     }
     if (!marcado) return responder(true, recado)
+    // Quem já está na lista e deixou o WhatsApp agora: grava só se a linha ainda não tem número. O que ela autorizou
+    // antes (e-mail, aceite, origem) continua intocado, e um número já gravado não é trocado por um pedido sem sessão.
+    if (whatsapp) {
+      const { error: erroDoWhatsapp } = await admin.from('newsletter_inscritos')
+        .update(colunasDoWhatsapp).eq('id', decisao.inscrito).is('whatsapp', null)
+      if (erroDoWhatsapp) console.error('[newsletter] falha ao gravar o WhatsApp:', erroDoWhatsapp.message)
+    }
     try {
       const modelo = emailDoMaterial({
         material,
@@ -290,6 +329,7 @@ export async function POST(request: NextRequest) {
     consentimento_texto: material?.consentimento ?? TEXTO_DO_CONSENTIMENTO,
     consentimento_ip: ip,
     consentimento_agente: agente,
+    ...colunasDoWhatsapp,
   }
 
   const { data: gravado, error } = decisao.atualizar

@@ -45,8 +45,15 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     return count ?? 0
   }
 
-  const [total, confirmados, pendentes, descadastrados, invalidos] = await Promise.all([
-    contar(), contar('confirmado'), contar('pendente'), contar('descadastrado'), contar('invalido'),
+  // Quantos deixaram o WhatsApp (campo opcional das caixas de material do site, desde 29/11/2026).
+  const contarComWhatsapp = async () => {
+    const { count } = await admin.from('newsletter_inscritos').select('id', { count: 'exact', head: true })
+      .eq('workspace_id', espaco).not('whatsapp', 'is', null)
+    return count ?? 0
+  }
+
+  const [total, confirmados, pendentes, descadastrados, invalidos, comWhatsapp] = await Promise.all([
+    contar(), contar('confirmado'), contar('pendente'), contar('descadastrado'), contar('invalido'), contarComWhatsapp(),
   ])
 
   // A lista da tela e a série do gráfico saem de consultas diferentes: a
@@ -56,7 +63,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   // lista crescesse — um erro que ninguém perceberia.
   const [{ data: linhas }, { data: paraOGrafico }, { data: edicoes }] = await Promise.all([
     admin.from('newsletter_inscritos')
-      .select('id, email, nome, estado, origem, created_at, confirmado_em, descadastrado_em')
+      .select('id, email, nome, estado, origem, created_at, confirmado_em, descadastrado_em, whatsapp')
       .eq('workspace_id', espaco).order('created_at', { ascending: false }).limit(LIMITE_DA_TELA),
     admin.from('newsletter_inscritos')
       .select('created_at, estado').eq('workspace_id', espaco).limit(50_000),
@@ -107,7 +114,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
         }
       />
       <Central
-        contagens={{ total, confirmados, pendentes, descadastrados, invalidos }}
+        contagens={{ total, confirmados, pendentes, descadastrados, invalidos, comWhatsapp }}
         inscritos={inscritos}
         truncada={total > LIMITE_DA_TELA}
         limiteDaTela={LIMITE_DA_TELA}

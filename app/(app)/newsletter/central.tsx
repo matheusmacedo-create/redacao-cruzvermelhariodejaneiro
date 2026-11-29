@@ -24,6 +24,14 @@ export type Inscrito = {
   created_at: string
   confirmado_em: string | null
   descadastrado_em: string | null
+  /** 55 + DDD + número, quando a pessoa deixou o WhatsApp com a autorização própria. */
+  whatsapp?: string | null
+}
+
+/** O número como se lê: (21) 98765-4321. O que não estiver no formato gravado aparece como veio. */
+function whatsappLegivel(numero: string): string {
+  const m = /^55(\d{2})(\d{5})(\d{4})$/.exec(numero)
+  return m ? `(${m[1]}) ${m[2]}-${m[3]}` : numero
 }
 
 export type Edicao = {
@@ -35,7 +43,7 @@ export type Edicao = {
   quando: string
 }
 
-type Contagens = { total: number; confirmados: number; pendentes: number; descadastrados: number; invalidos: number }
+type Contagens = { total: number; confirmados: number; pendentes: number; descadastrados: number; invalidos: number; comWhatsapp: number }
 type Mes = { chave: string; rotulo: string; quantos: number }
 
 /**
@@ -106,9 +114,11 @@ export function Central({
 
   const lista = useMemo(() => {
     const termo = busca.trim().toLowerCase()
+    const digitos = termo.replace(/\D/g, '')
     return inscritos
       .filter((i) => filtro === 'todos' || i.estado === filtro)
-      .filter((i) => !termo || i.email.includes(termo) || i.nome.toLowerCase().includes(termo))
+      .filter((i) => !termo || i.email.includes(termo) || i.nome.toLowerCase().includes(termo)
+        || (digitos.length >= 3 && (i.whatsapp ?? '').includes(digitos)))
   }, [inscritos, filtro, busca])
 
   const executar = (acao: () => Promise<{ erro?: string; recado?: string }>) => {
@@ -216,7 +226,7 @@ export function Central({
                 <input
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder="Buscar por e-mail ou nome"
+                  placeholder="Buscar por e-mail, nome ou WhatsApp"
                   aria-label="Buscar na lista"
                   className="h-11 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-base outline-none focus:border-primary sm:text-sm"
                 />
@@ -273,10 +283,11 @@ function Numeros({ contagens, meses, historico }: { contagens: Contagens; meses:
   const tiles = [
     { rotulo: 'Na lista', valor: String(contagens.confirmados), dica: contagens.confirmados === 1 ? 'pessoa' : 'pessoas', destaque: true },
     { rotulo: 'Novas este mês', valor: String(noMes), dica: noMes === 1 ? 'inscrição' : 'inscrições' },
+    { rotulo: 'Com WhatsApp', valor: String(contagens.comWhatsapp), dica: contagens.comWhatsapp === 1 ? 'pessoa deixou o número' : 'pessoas deixaram o número' },
     { rotulo: 'Última edição', valor: ultima?.quando ? dataCurta(ultima.quando).slice(0, 5) : '—', dica: ultima ? ultima.assunto : 'Nenhuma enviada ainda' },
   ]
   return (
-    <div data-ajuda="newsletter.numeros" className="grid grid-cols-3 gap-2 sm:gap-4">
+    <div data-ajuda="newsletter.numeros" className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
       {tiles.map((t) => (
         <Card key={t.rotulo} className="min-w-0 p-3 sm:p-5">
           <p className="text-[0.7rem] font-semibold uppercase leading-tight tracking-wide text-muted-foreground sm:text-xs">{t.rotulo}</p>
@@ -680,6 +691,7 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
           <div className="min-w-0 flex-1">
             <p className="break-all text-base font-medium">{i.nome || i.email}</p>
             {i.nome && <p className="break-all text-sm text-muted-foreground">{i.email}</p>}
+            {i.whatsapp && <p className="text-sm tabular-nums text-muted-foreground">WhatsApp {whatsappLegivel(i.whatsapp)}</p>}
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className={cn('rounded-md px-2 py-0.5 font-medium', TOM[i.estado])}>{rotuloDoEstado(i.estado)}</span>
               <span>desde {dataCurta(i.created_at)}</span>
@@ -708,6 +720,7 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
               <td className="px-4 py-3">
                 <p className="font-medium">{i.nome || '—'}</p>
                 <p className="break-all text-xs text-muted-foreground">{i.email}</p>
+                {i.whatsapp && <p className="text-xs tabular-nums text-muted-foreground">WhatsApp {whatsappLegivel(i.whatsapp)}</p>}
               </td>
               <td className="px-4 py-3">
                 <span className={cn('inline-block rounded-md px-2 py-0.5 text-xs font-medium', TOM[i.estado])}>

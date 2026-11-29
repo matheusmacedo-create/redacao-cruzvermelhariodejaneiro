@@ -86,6 +86,35 @@ export function normalizarNome(bruto: unknown): string {
 }
 
 /**
+ * O texto que a pessoa aceita ao deixar o WhatsApp (29/11/2026).
+ *
+ * É uma autorização à parte da do e-mail: são dois canais, e quem autoriza um não autorizou o outro. A caixa do site
+ * (scripts/gerar_institucional.py, lá) mostra este texto letra por letra, e uma cópia fica gravada na linha da pessoa.
+ */
+export const TEXTO_DO_CONSENTIMENTO_WHATSAPP =
+  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar mensagens para este número pelo WhatsApp, '
+  + 'com avisos de cursos, campanhas e orientações. Sei que posso pedir para parar a qualquer momento, respondendo à mensagem.'
+
+/**
+ * Normaliza um número de WhatsApp brasileiro.
+ *
+ * Devolve 55 + DDD + 9 dígitos (só números), `''` quando o campo veio vazio (ele é opcional) e null quando veio algo
+ * que não é um celular com DDD. Aceita o que as pessoas digitam: parênteses, traços, espaços, +55 na frente, zero
+ * antes do DDD e o número antigo de 8 dígitos, que ganha o 9. Telefone fixo é recusado: não recebe WhatsApp comum.
+ */
+export function normalizarWhatsapp(bruto: unknown): string | null {
+  if (bruto === null || bruto === undefined) return ''
+  if (typeof bruto !== 'string') return null
+  if (!bruto.trim()) return ''
+  let n = bruto.replace(/\D/g, '')
+  if ((n.length === 12 || n.length === 13) && n.startsWith('55')) n = n.slice(2)
+  if ((n.length === 11 || n.length === 12) && n.startsWith('0')) n = n.slice(1)
+  // Celular antigo, com 8 dígitos depois do DDD: começa de 6 a 9. De 2 a 5 é fixo.
+  if (n.length === 10 && /^[1-9][1-9][6-9]/.test(n)) n = n.slice(0, 2) + '9' + n.slice(2)
+  return /^[1-9][1-9]9\d{8}$/.test(n) ? '55' + n : null
+}
+
+/**
  * Token de uso único para os links de confirmação e de saída.
  *
  * 24 bytes de aleatoriedade criptográfica. Não pode ser Math.random nem
