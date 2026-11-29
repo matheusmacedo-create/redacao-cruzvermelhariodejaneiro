@@ -15,6 +15,7 @@ import {
   reenviarConvitesPendentes,
 } from '@/app/actions/newsletter'
 import { DIAS_DA_SEQUENCIA, mensagemDaSequencia } from '@/lib/newsletter/sequencia'
+import { resumoDosDias, type Dia } from '@/lib/newsletter/crescimento'
 
 export type Inscrito = {
   id: string
@@ -91,13 +92,14 @@ const ABAS = [
 type Aba = (typeof ABAS)[number]['id']
 
 export function Central({
-  contagens, inscritos, truncada, limiteDaTela, meses, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
+  contagens, inscritos, truncada, limiteDaTela, meses, dias, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
 }: {
   contagens: Contagens
   inscritos: Inscrito[]
   truncada: boolean
   limiteDaTela: number
   meses: Mes[]
+  dias: Dia[]
   historico: Edicao[]
   envio: { configurado: boolean; remetente: string; responderPara: string }
   sequencia: Sequencia
@@ -202,6 +204,7 @@ export function Central({
       </div>
 
       <div id="painel-inscritos" role="tabpanel" hidden={aba !== 'inscritos'} className="space-y-5">
+        <PorDia dias={dias} total={contagens.total} />
         <Crescimento meses={meses} total={contagens.total} />
 
         <Card>
@@ -576,6 +579,64 @@ function EstadoDoEnvio({ envio, pendentes, executar, processando }: {
           ))}
         </div>
       )}
+    </Card>
+  )
+}
+
+/**
+ * Quantas pessoas entraram em cada dia, nos últimos 30 (lib/newsletter/crescimento.ts).
+ *
+ * É o gráfico de quem quer saber se o que mudou ontem trouxe gente: um anúncio, uma caixa nova no site. Os números
+ * que mais importam vão escritos acima (hoje, ontem, a semana contra a anterior), porque trinta barras num celular
+ * não cabem com o valor em cima de cada uma. No celular aparecem os últimos 14 dias; no computador, os 30, com o
+ * valor sobre a barra. A parte escura da barra é quem também deixou o WhatsApp. Cada barra tem o texto completo
+ * para leitor de tela e para quem para o dedo ou o mouse nela.
+ */
+function PorDia({ dias, total }: { dias: Dia[]; total: number }) {
+  if (!total || !dias.length) return null
+  const teto = Math.max(...dias.map((d) => d.quantos), 1)
+  const r = resumoDosDias(dias)
+  const comWhatsapp = dias.reduce((s, d) => s + d.comWhatsapp, 0)
+  const numeros = [
+    { rotulo: 'Hoje', valor: r.hoje },
+    { rotulo: 'Ontem', valor: r.ontem },
+    { rotulo: 'Últimos 7 dias', valor: r.seteDias },
+    { rotulo: '7 dias anteriores', valor: r.seteAnteriores },
+  ]
+  return (
+    <Card data-ajuda="newsletter.por-dia" className="p-5">
+      <h2 className="font-semibold">Inscrições por dia</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        <span className="sm:hidden">Últimos 14 dias.</span><span className="hidden sm:inline">Últimos 30 dias.</span> Horário de Brasília.
+        {comWhatsapp > 0 && <> A parte escura é quem também deixou o WhatsApp ({comWhatsapp} em 30 dias).</>}
+      </p>
+      <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
+        {numeros.map((n) => (
+          <div key={n.rotulo}>
+            <dt className="text-xs text-muted-foreground">{n.rotulo}</dt>
+            <dd className="text-2xl font-bold tabular-nums">{n.valor}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-5 flex items-end gap-1 sm:gap-1.5" role="img" aria-label={`Inscrições por dia: ${dias.map((d) => `${d.rotulo}, ${d.quantos}`).join('; ')}`}>
+        {dias.map((d, i) => {
+          const altura = Math.max((d.quantos / teto) * 96, d.quantos ? 6 : 2)
+          // O rótulo do dia aparece de 5 em 5, contando de hoje para trás: hoje sempre tem rótulo.
+          const comRotulo = (dias.length - 1 - i) % 5 === 0
+          return (
+            <div
+              key={d.chave} title={`${d.rotulo}: ${d.quantos === 1 ? '1 inscrição' : `${d.quantos} inscrições`}${d.comWhatsapp ? `, ${d.comWhatsapp} com WhatsApp` : ''}`}
+              className={cn('min-w-0 flex-1 flex-col items-center gap-1.5', i < dias.length - 14 ? 'hidden sm:flex' : 'flex')}
+            >
+              <span className="hidden h-4 text-[11px] font-semibold tabular-nums text-foreground sm:block">{d.quantos || ''}</span>
+              <div className={cn('flex w-full max-w-8 flex-col justify-end overflow-hidden rounded-t', d.quantos ? 'bg-primary' : 'bg-border')} style={{ height: `${altura}px` }}>
+                {d.comWhatsapp > 0 && <div className="w-full bg-foreground" style={{ height: `${(d.comWhatsapp / d.quantos) * 100}%` }} />}
+              </div>
+              <span className="h-4 whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{comRotulo ? d.rotulo : ''}</span>
+            </div>
+          )
+        })}
+      </div>
     </Card>
   )
 }
