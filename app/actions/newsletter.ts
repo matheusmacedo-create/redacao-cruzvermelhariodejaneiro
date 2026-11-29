@@ -524,3 +524,33 @@ export async function enviarEdicaoDaNewsletter(rascunho: unknown): Promise<Resul
     return { erro: semChave(mensagemDoErro(causa, 'Não foi possível enviar a edição.')) }
   }
 }
+
+/**
+ * Liga ou desliga a sequência de boas-vindas (lib/newsletter/sequencia.ts).
+ *
+ * Para quem pode enviar uma edição à lista: ligar faz o Palácio escrever sozinho, em nome da filial, a quem se
+ * inscrever daqui para a frente. Só quem se inscreve DEPOIS de ligar entra; desligar para os envios na próxima rodada,
+ * e religar retoma de onde cada pessoa parou (uma mensagem por dia, no máximo).
+ */
+export async function definirSequenciaDeBoasVindas(ligar: boolean): Promise<Resultado> {
+  try {
+    const { workspaceId, userId, role } = await espacoAutorizado()
+    if (!pode(role, 'newsletter.enviar')) throw new Error('Só administradores e editores ligam ou desligam a sequência de boas-vindas.')
+    const admin = createAdminClient()
+    const agora = new Date().toISOString()
+    const { error } = await admin.from('newsletter_config').upsert({
+      workspace_id: workspaceId,
+      sequencia_ligada: ligar === true,
+      ...(ligar === true ? { sequencia_ligada_em: agora } : {}),
+      atualizado_por: userId,
+      atualizado_em: agora,
+    }, { onConflict: 'workspace_id' })
+    if (error) throw new Error('Não foi possível gravar agora. Tente de novo.')
+    revalidatePath('/newsletter')
+    return { recado: ligar === true
+      ? 'Sequência ligada. Quem se inscrever a partir de agora recebe as quatro mensagens.'
+      : 'Sequência desligada. Nenhuma mensagem dela sai até ser ligada de novo.' }
+  } catch (causa) {
+    return { erro: causa instanceof Error ? causa.message : 'Não foi possível concluir.' }
+  }
+}
