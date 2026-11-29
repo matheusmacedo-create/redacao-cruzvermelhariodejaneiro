@@ -4,6 +4,8 @@
  */
 import { normalizarWhatsapp, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
 import { montarCsv } from '../lib/newsletter/csv'
+import { KIT_DE_EMERGENCIA, MANUAL_DE_IDENTIDADE, urlDaListaDaFamilia } from '../lib/newsletter/materiais'
+import { emailDoMaterial } from '../lib/newsletter/modelo'
 
 let falhas = 0
 function igual(nome: string, obtido: unknown, esperado: unknown) {
@@ -41,6 +43,23 @@ const [cab, l1, l2] = csv.replace('﻿', '').trim().split('\r\n')
 igual('CSV: cabeçalho ganha o WhatsApp', cab.endsWith('WhatsApp;WhatsApp (autorizado em);WhatsApp (texto aceito)'), true)
 igual('CSV: linha com número', l1.endsWith('5521987654321;2026-11-29 12:00:00;x'), true)
 igual('CSV: linha sem número fica vazia', l2.endsWith(';;;'), true)
+
+// A lista do kit montada para a família: só o kit, só no formato certo, e o link entra na mensagem.
+const url = urlDaListaDaFamilia(KIT_DE_EMERGENCIA, '4-1-0-1')
+igual('lista: endereço', url, 'https://cruzvermelhariodejaneiro.org/kit-de-emergencia/?lista=4-1-0-1#minha-lista')
+igual('lista: 12 pessoas vale', urlDaListaDaFamilia(KIT_DE_EMERGENCIA, '12-0-0-0') !== null, true)
+igual('lista: 13 pessoas não', urlDaListaDaFamilia(KIT_DE_EMERGENCIA, '13-0-0-0'), null)
+igual('lista: zero pessoas não', urlDaListaDaFamilia(KIT_DE_EMERGENCIA, '0-0-0-0'), null)
+igual('lista: texto forjado não', urlDaListaDaFamilia(KIT_DE_EMERGENCIA, '4-1-0-1"><script>'), null)
+igual('lista: outro material não', urlDaListaDaFamilia(MANUAL_DE_IDENTIDADE, '4-1-0-1'), null)
+igual('lista: ausente', urlDaListaDaFamilia(KIT_DE_EMERGENCIA, undefined), null)
+const saida = 'https://palacio.cruzvermelhariodejaneiro.org/newsletter/sair?t=' + 'b'.repeat(48)
+const com = emailDoMaterial({ material: KIT_DE_EMERGENCIA, urlBaixar: KIT_DE_EMERGENCIA.arquivo, urlDeSaida: saida, entraDireto: true, urlDaLista: url })
+const sem = emailDoMaterial({ material: KIT_DE_EMERGENCIA, urlBaixar: KIT_DE_EMERGENCIA.arquivo, urlDeSaida: saida, entraDireto: true })
+igual('mensagem com lista: link no HTML', com.html.includes('?lista=4-1-0-1#minha-lista'), true)
+igual('mensagem com lista: link no texto', com.texto.includes('?lista=4-1-0-1#minha-lista'), true)
+igual('mensagem com lista: o PDF continua', com.html.includes(KIT_DE_EMERGENCIA.arquivo), true)
+igual('mensagem sem lista: nada muda', sem.html.includes('lista da minha família') || sem.texto.includes('?lista='), false)
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\ntudo certo')

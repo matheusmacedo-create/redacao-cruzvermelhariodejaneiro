@@ -54,6 +54,14 @@
 
 const SITE = 'https://cruzvermelhariodejaneiro.org'
 
+/**
+ * O texto que a pessoa aceita ao deixar o WhatsApp (29/11/2026). Mora aqui, no módulo puro, porque as caixas do site
+ * (que também rodam no navegador, na prévia) mostram este texto e a rota grava a mesma constante.
+ */
+export const TEXTO_DO_CONSENTIMENTO_WHATSAPP =
+  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar mensagens para este número pelo WhatsApp, '
+  + 'com avisos de cursos, campanhas e orientações. Sei que posso pedir para parar a qualquer momento, respondendo à mensagem.'
+
 export type Material = {
   /** Vai no formulário, no link do e-mail e no evento de medição. Só letras minúsculas, números e hífen. */
   id: string
@@ -810,6 +818,22 @@ const ID_VALIDO = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
  * O material com este id, ou null. O valor vem de formulário público e de endereço de link: só texto, só no formato
  * do id e só o que está na lista (nunca uma chave herdada de objeto, como "constructor").
  */
+/**
+ * A lista do kit montada para a família (29/11/2026).
+ *
+ * Na página do kit de emergência a pessoa responde quantas pessoas moram na casa e se há bebê, idoso ou animal, e a
+ * página monta a lista dela na tela. O pedido chega aqui com o campo `lista` ("4-1-0-1": pessoas, bebê, idoso,
+ * animal), e a mensagem leva, além do PDF, um link que abre a página com a mesma lista. As respostas NÃO são gravadas:
+ * só passam para o link. Devolve o endereço, ou null quando o material não é o kit ou o campo não tem esse formato
+ * (campo de formulário público: nada dele vai para a mensagem sem passar pela regra).
+ */
+export function urlDaListaDaFamilia(material: Material | null, lista: unknown): string | null {
+  if (material?.id !== KIT_DE_EMERGENCIA.id || typeof lista !== 'string') return null
+  const limpa = lista.trim()
+  if (!/^([1-9]|1[0-2])-[01]-[01]-[01]$/.test(limpa)) return null
+  return `${SITE}/kit-de-emergencia/?lista=${limpa}#minha-lista`
+}
+
 export function materialPorId(id: unknown): Material | null {
   if (typeof id !== 'string') return null
   const limpo = id.trim()

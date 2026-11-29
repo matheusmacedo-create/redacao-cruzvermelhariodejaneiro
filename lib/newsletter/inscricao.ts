@@ -91,9 +91,7 @@ export function normalizarNome(bruto: unknown): string {
  * É uma autorização à parte da do e-mail: são dois canais, e quem autoriza um não autorizou o outro. A caixa do site
  * (scripts/gerar_institucional.py, lá) mostra este texto letra por letra, e uma cópia fica gravada na linha da pessoa.
  */
-export const TEXTO_DO_CONSENTIMENTO_WHATSAPP =
-  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar mensagens para este número pelo WhatsApp, '
-  + 'com avisos de cursos, campanhas e orientações. Sei que posso pedir para parar a qualquer momento, respondendo à mensagem.'
+export { TEXTO_DO_CONSENTIMENTO_WHATSAPP } from './materiais'
 
 /**
  * Normaliza um número de WhatsApp brasileiro.

@@ -25,7 +25,7 @@
  */
 import { escapar } from '@/lib/site/esqueleto'
 import { editoriaDaMateria, type Editoria } from '@/lib/site/editorias'
-import { ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
+import { CAMPO_DO_WHATSAPP, ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
 
 export type TipoDeConvite = 'escola' | 'voluntariado' | 'kit'
 
@@ -139,6 +139,7 @@ export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE
                 <input type="checkbox" name="consentimento" value="1" required>
                 <span>${escapar(ACEITE_DA_CAIXA_DE_NOTICIAS)}</span>
               </label>
+              ${CAMPO_DO_WHATSAPP}
               <button type="submit">Quero receber as notícias</button>
             </form>
             <p class="news-material-recado" role="status" aria-live="polite"></p>
