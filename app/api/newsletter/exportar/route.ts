@@ -30,7 +30,7 @@ export async function GET() {
   const admin = createAdminClient()
   const { data, error } = await admin
     .from('newsletter_inscritos')
-    .select('email, nome, estado, origem, created_at, confirmado_em, descadastrado_em, consentimento_texto, consentimento_ip')
+    .select('email, nome, estado, origem, created_at, confirmado_em, descadastrado_em, consentimento_texto, consentimento_ip, whatsapp, whatsapp_consentido_em, whatsapp_consentimento_texto')
     .eq('workspace_id', context.workspace.id)
     .order('created_at', { ascending: true })
     // Teto alto, mas teto: sem ele, uma lista grande montaria a resposta

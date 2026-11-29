@@ -50,13 +50,13 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.numeros',
       titulo: 'Os números',
-      texto: '“Na lista” é quantas pessoas recebem as edições. “Novas este mês” mostra se a lista está crescendo, e “Última edição”, quando foi a última que saiu.',
+      texto: '“Na lista” é quantas pessoas recebem as edições. “Novas este mês” mostra se a lista está crescendo. “Com WhatsApp” conta quem também deixou o número, e “Última edição” diz quando foi a última que saiu.',
       lado: 'bottom',
     },
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” tem a lista de pessoas, com busca, “Acrescentar” e “Exportar”. “Configuração” confere o formulário do site e o envio; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
