@@ -9,6 +9,7 @@ import { emailConfigurado, remetente, respostaPara } from '@/lib/newsletter/rese
 import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
 import { TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
+import { inicioDaSerie, inscricoesPorDia } from '@/lib/newsletter/crescimento'
 
 export const metadata = { title: tituloDaArea('/newsletter') }
 
@@ -89,6 +90,15 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     contarNaSequencia('andamento'), contarNaSequencia('rj'), contarNaSequencia('fora'),
   ])
 
+  // Inscrições por dia, nos últimos 30 dias (lib/newsletter/crescimento.ts). Consulta própria, só do período: a
+  // do gráfico mensal traz a base inteira e pode ser cortada pelo teto de linhas do banco (ARQUITETURA §10.8). Do
+  // WhatsApp só sai daqui se a pessoa deixou ou não: o número não vai para a tela do gráfico.
+  const { data: recentes } = await admin.from('newsletter_inscritos')
+    .select('created_at, whatsapp').eq('workspace_id', espaco)
+    .gte('created_at', inicioDaSerie())
+    .order('created_at', { ascending: false }).limit(20_000)
+  const dias = inscricoesPorDia((recentes ?? []).map((l) => ({ created_at: String(l.created_at), temWhatsapp: Boolean(l.whatsapp) })))
+
   // Últimos 6 meses, incluindo o atual. Meses sem inscrição continuam na série
   // — um buraco na sequência diz mais do que a ausência da barra.
   const agora = new Date()
@@ -133,6 +143,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
         truncada={total > LIMITE_DA_TELA}
         limiteDaTela={LIMITE_DA_TELA}
         meses={meses}
+        dias={dias}
         historico={historico}
         envio={{
           configurado: emailConfigurado(),
