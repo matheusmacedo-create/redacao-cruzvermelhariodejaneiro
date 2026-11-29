@@ -25,7 +25,7 @@
  */
 import { escapar } from '@/lib/site/esqueleto'
 import { editoriaDaMateria, type Editoria } from '@/lib/site/editorias'
-import { CAMPO_DO_WHATSAPP, ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
+import { ACEITE_DO_WHATSAPP, CAMPO_DO_WHATSAPP, ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
 
 export type TipoDeConvite = 'escola' | 'voluntariado' | 'kit'
 
@@ -122,7 +122,8 @@ export const ACEITE_DA_CAIXA_DE_NOTICIAS =
 
 /**
  * A caixa "Receba as notícias no seu e-mail". Mesmas escolhas da caixa de material, para o celular de quem tem mais
- * de 50 anos: um campo só, rótulo escrito, letra de 17 px, campo e botão de 52 px. Funciona sem JavaScript.
+ * de 50 anos: rótulo escrito, letra de 18 px, campo e botão de 56 px, o e-mail obrigatório e o WhatsApp opcional.
+ * Funciona sem JavaScript.
  */
 export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE_INSCRICAO_PADRAO): string {
   return `<aside class="news-material news-assine" aria-labelledby="news-material-titulo" data-variante="${escapar(editoria.id)}" data-evento="newsletter_inscrever">
@@ -135,11 +136,12 @@ export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE
                 <input type="text" name="site" tabindex="-1" autocomplete="off"></label>
               <label class="news-material-rotulo" for="news-material-email">Seu e-mail</label>
               <input id="news-material-email" type="email" name="email" autocomplete="email" inputmode="email" placeholder="nome@exemplo.com" required>
+              ${CAMPO_DO_WHATSAPP}
               <label class="news-material-aceite">
                 <input type="checkbox" name="consentimento" value="1" required>
                 <span>${escapar(ACEITE_DA_CAIXA_DE_NOTICIAS)}</span>
               </label>
-              ${CAMPO_DO_WHATSAPP}
+              ${ACEITE_DO_WHATSAPP}
               <button type="submit">Quero receber as notícias</button>
             </form>
             <p class="news-material-recado" role="status" aria-live="polite"></p>
