@@ -8,6 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { emailConfigurado, remetente, respostaPara } from '@/lib/newsletter/resend'
 import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
+import { TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
 
 export const metadata = { title: tituloDaArea('/newsletter') }
 
@@ -75,6 +76,19 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
   const inscritos = (linhas ?? []) as Inscrito[]
 
+  // A sequência de boas-vindas (lib/newsletter/sequencia.ts): ligada ou não, e quem está nela. Antes da migração
+  // cvrj_newsletter_sequencia as duas leituras voltam vazias e o cartão aparece desligado.
+  const contarNaSequencia = async (filtro: 'andamento' | 'rj' | 'fora') => {
+    let q = admin.from('newsletter_sequencia').select('inscrito_id', { count: 'exact', head: true }).eq('workspace_id', espaco)
+    q = filtro === 'andamento' ? q.lt('passo', TOTAL_DE_PASSOS) : q.eq('regiao', filtro)
+    const { count } = await q
+    return count ?? 0
+  }
+  const [{ data: ajustes }, emAndamento, doRio, deFora] = await Promise.all([
+    admin.from('newsletter_config').select('sequencia_ligada').eq('workspace_id', espaco).maybeSingle(),
+    contarNaSequencia('andamento'), contarNaSequencia('rj'), contarNaSequencia('fora'),
+  ])
+
   // Últimos 6 meses, incluindo o atual. Meses sem inscrição continuam na série
   // — um buraco na sequência diz mais do que a ausência da barra.
   const agora = new Date()
@@ -125,6 +139,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           remetente: remetente(),
           responderPara: respostaPara() ?? '',
         }}
+        sequencia={{ ligada: ajustes?.sequencia_ligada === true, emAndamento, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}
         abaInicial={aba}

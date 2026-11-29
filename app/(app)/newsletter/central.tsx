@@ -4,16 +4,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from
 import Link from 'next/link'
 import {
   AlertTriangle, CheckCircle2, Download, Info, Loader2, Mail, MailCheck, PenLine, Plus,
-  Globe, RefreshCw, Search, Send, Settings, Trash2, Users, X,
+  Globe, ListOrdered, RefreshCw, Search, Send, Settings, Trash2, Users, X,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { rotuloDoEstado } from '@/lib/newsletter/csv'
 import {
-  adicionarInscrito, apagarInscrito, ligarFormularioDoSite, reenviarConvite,
+  adicionarInscrito, apagarInscrito, definirSequenciaDeBoasVindas, ligarFormularioDoSite, reenviarConvite,
   reenviarConvitesPendentes,
 } from '@/app/actions/newsletter'
+import { DIAS_DA_SEQUENCIA, mensagemDaSequencia } from '@/lib/newsletter/sequencia'
 
 export type Inscrito = {
   id: string
@@ -45,6 +46,7 @@ export type Edicao = {
 
 type Contagens = { total: number; confirmados: number; pendentes: number; descadastrados: number; invalidos: number; comWhatsapp: number }
 type Mes = { chave: string; rotulo: string; quantos: number }
+type Sequencia = { ligada: boolean; emAndamento: number; doRio: number; deFora: number; podeLigar: boolean }
 
 /**
  * O tom de cada situação.
@@ -89,7 +91,7 @@ const ABAS = [
 type Aba = (typeof ABAS)[number]['id']
 
 export function Central({
-  contagens, inscritos, truncada, limiteDaTela, meses, historico, envio, podeApagar, podeExportar, abaInicial,
+  contagens, inscritos, truncada, limiteDaTela, meses, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
 }: {
   contagens: Contagens
   inscritos: Inscrito[]
@@ -98,6 +100,7 @@ export function Central({
   meses: Mes[]
   historico: Edicao[]
   envio: { configurado: boolean; remetente: string; responderPara: string }
+  sequencia: Sequencia
   podeApagar: boolean
   podeExportar: boolean
   abaInicial?: string
@@ -263,6 +266,7 @@ export function Central({
 
       <div id="painel-configuracao" role="tabpanel" hidden={aba !== 'configuracao'} className="space-y-5">
         <FormularioDaHome podeLigar={podeApagar} executar={executar} processando={processando} aoConferir={setFormularioDesligado} />
+        <SequenciaDeBoasVindas sequencia={sequencia} executar={executar} processando={processando} />
         <EstadoDoEnvio envio={envio} pendentes={contagens.pendentes} executar={executar} processando={processando} />
       </div>
     </div>
@@ -411,6 +415,72 @@ function FormularioDaHome({ podeLigar, executar, processando, aoConferir }: {
           )}
         </div>
       </div>
+    </Card>
+  )
+}
+
+/**
+ * A sequência de boas-vindas: quatro mensagens que o Palácio envia sozinho a quem se inscreve
+ * (lib/newsletter/sequencia.ts). O cartão diz se está ligada, mostra cada mensagem com o dia em que sai e um link
+ * para ver como ela chega, e tem o interruptor. Ligar é escrever em nome da filial sem ninguém apertar "enviar" a
+ * cada vez: por isso o botão é de quem pode enviar uma edição, e as mensagens ficam à vista antes de ligar.
+ */
+function SequenciaDeBoasVindas({ sequencia, executar, processando }: {
+  sequencia: Sequencia
+  executar: (a: () => Promise<{ erro?: string; recado?: string }>) => void
+  processando: boolean
+}) {
+  const previa = (passo: number, regiao?: 'rj' | 'fora') => `/api/newsletter/sequencia/previa?passo=${passo}${regiao ? `&regiao=${regiao}` : ''}`
+  const passos = DIAS_DA_SEQUENCIA.map((dia, i) => {
+    const passo = i + 1
+    const rio = mensagemDaSequencia(passo, { regiao: 'rj', urlDaRegiao: '#' })
+    const fora = mensagemDaSequencia(passo, { regiao: 'fora', urlDaRegiao: '#' })
+    return { passo, dia, rio, fora, muda: rio?.assunto !== fora?.assunto }
+  })
+  const link = 'inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2'
+  return (
+    <Card data-ajuda="newsletter.sequencia" className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <ListOrdered className="size-4 text-muted-foreground" />
+            <h2 className="font-semibold">Sequência de boas-vindas</h2>
+            <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', sequencia.ligada ? 'bg-success/14 text-success' : 'bg-muted text-muted-foreground')}>
+              {sequencia.ligada ? 'Ligada' : 'Desligada'}
+            </span>
+          </div>
+          <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Quatro mensagens curtas que saem sozinhas nos 14 dias depois da inscrição. A primeira pergunta se a pessoa mora no estado do Rio: quem mora recebe o convite para os cursos e o voluntariado; quem não mora recebe os guias e o convite para doar. Só entra quem se inscrever depois de ligar.
+          </p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {sequencia.emAndamento === 1 ? '1 pessoa recebendo' : `${sequencia.emAndamento} pessoas recebendo`} · {sequencia.doRio} do estado do Rio · {sequencia.deFora} de fora
+          </p>
+        </div>
+        {sequencia.podeLigar && (
+          <Button
+            variant={sequencia.ligada ? 'outline' : 'default'} className="h-11 px-4" disabled={processando}
+            onClick={() => executar(() => definirSequenciaDeBoasVindas(!sequencia.ligada))}
+          >
+            {processando ? <Loader2 className="size-4 animate-spin" /> : <ListOrdered className="size-4" />}
+            {sequencia.ligada ? 'Desligar a sequência' : 'Ligar a sequência'}
+          </Button>
+        )}
+      </div>
+      <ol className="mt-4 divide-y divide-border border-t border-border">
+        {passos.map((p) => (
+          <li key={p.passo} className="py-3">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{p.dia} dias depois</p>
+            {p.muda ? (
+              <div className="mt-1 space-y-1 text-sm">
+                <p><span className="text-muted-foreground">Quem mora no Rio:</span> {p.rio?.assunto} · <a className={link} href={previa(p.passo, 'rj')} target="_blank" rel="noreferrer">Ver a mensagem</a></p>
+                <p><span className="text-muted-foreground">Quem mora fora:</span> {p.fora?.assunto} · <a className={link} href={previa(p.passo, 'fora')} target="_blank" rel="noreferrer">Ver a mensagem</a></p>
+              </div>
+            ) : (
+              <p className="mt-1 text-sm">{p.rio?.assunto} · <a className={link} href={previa(p.passo)} target="_blank" rel="noreferrer">Ver a mensagem</a></p>
+            )}
+          </li>
+        ))}
+      </ol>
     </Card>
   )
 }

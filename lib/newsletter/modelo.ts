@@ -84,6 +84,57 @@ function botao(url: string, rotulo: string): string {
 }
 
 /**
+ * Uma mensagem da sequência de boas-vindas (lib/newsletter/sequencia.ts): olho, título, parágrafos, uma lista curta
+ * quando há, um botão só e, às vezes, uma linha com um link depois dele. O conteúdo vem pronto do módulo da
+ * sequência; aqui ele só ganha a moldura das outras mensagens.
+ */
+export function emailDaSequencia(dados: {
+  mensagem: {
+    assunto: string; chamada: string; olho: string; titulo: string; paragrafos: string[]
+    lista?: [string, string][]; botao: { rotulo: string; url: string }
+    rodape?: { texto: string; rotulo: string; url: string }
+    /** A pergunta da região, na primeira mensagem: vem antes do botão. */
+    pergunta?: string
+  }
+  urlDeSaida: string
+}): Modelo {
+  const m = dados.mensagem
+  const lista = m.lista?.length
+    ? `<ul style="margin:0 0 16px;padding:0 0 0 20px;">${m.lista.map(([forte, resto]) => `<li style="margin:0 0 8px;"><strong>${escapar(forte)}</strong> ${escapar(resto)}</li>`).join('')}</ul>`
+    : ''
+  const pergunta = m.pergunta ? `<p style="margin:0 0 4px;font-size:18px;font-weight:bold;color:#0f1318;">${escapar(m.pergunta)}</p>` : ''
+  const rodape = m.rodape
+    ? `<p style="margin:0;font-size:14px;color:${SUAVE};">${escapar(m.rodape.texto)} <a href="${escapar(m.rodape.url)}" style="color:${VERMELHO};font-weight:bold;">${escapar(m.rodape.rotulo)}</a>.</p>`
+    : ''
+  const miolo = `
+      <p style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${VERMELHO};">${escapar(m.olho)}</p>
+      <h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.25;color:#0f1318;">${escapar(m.titulo)}</h1>
+      ${m.paragrafos.map((p) => `<p style="margin:0 0 16px;">${escapar(p)}</p>`).join('\n      ')}
+      ${lista}${pergunta}
+      ${botao(m.botao.url, m.botao.rotulo)}
+      ${rodape}`
+
+  const texto = [
+    m.titulo.toUpperCase(),
+    '',
+    ...m.paragrafos.flatMap((p) => [p, '']),
+    ...(m.lista ?? []).map(([forte, resto]) => `- ${forte} ${resto}`),
+    ...(m.lista?.length ? [''] : []),
+    ...(m.pergunta ? [m.pergunta] : []),
+    `${m.botao.rotulo}:`,
+    m.botao.url,
+    '',
+    ...(m.rodape ? [`${m.rodape.texto} ${m.rodape.rotulo}:`, m.rodape.url, ''] : []),
+    '--',
+    'Cruz Vermelha Brasileira — Filial do Estado do Rio de Janeiro',
+    SITE,
+    `Sair da lista: ${dados.urlDeSaida}`,
+  ].join('\n')
+
+  return { assunto: m.assunto, html: moldura({ miolo, urlDeSaida: dados.urlDeSaida, preheader: m.chamada }), texto }
+}
+
+/**
  * As boas-vindas: a primeira mensagem de quem se inscreveu (19/11/2026).
  *
  * Desde essa data não há mais o clique de confirmação: quem deixa o e-mail e marca o aceite entra na lista na hora

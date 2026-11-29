@@ -338,13 +338,23 @@ export async function POST(request: NextRequest) {
 
   const { data: gravado, error } = decisao.atualizar
     ? await admin.from('newsletter_inscritos').update(linha).eq('id', decisao.atualizar)
-        .select('token_descadastro').single()
+        .select('id, token_descadastro').single()
     : await admin.from('newsletter_inscritos').insert(linha)
-        .select('token_descadastro').single()
+        .select('id, token_descadastro').single()
 
   if (error || !gravado) {
     console.error('[newsletter] falha ao gravar a inscrição:', error?.message)
     return responder(false, 'Não foi possível concluir a inscrição agora. Tente mais tarde.', 500)
+  }
+
+  // Sequência de boas-vindas (lib/newsletter/sequencia.ts): quem acabou de entrar na lista entra nela, se estiver
+  // ligada em Newsletter › Configuração. Quem já tem linha (saiu e voltou) não recomeça. Falha aqui não desfaz a
+  // inscrição nem a primeira mensagem: fica no log.
+  const { data: ajustes } = await admin.from('newsletter_config').select('sequencia_ligada').eq('workspace_id', espaco.id).maybeSingle()
+  if (ajustes?.sequencia_ligada) {
+    const { error: erroDaSequencia } = await admin.from('newsletter_sequencia')
+      .upsert({ inscrito_id: gravado.id as string, workspace_id: espaco.id }, { onConflict: 'inscrito_id', ignoreDuplicates: true })
+    if (erroDaSequencia) console.error('[newsletter] falha ao pôr o inscrito na sequência:', erroDaSequencia.message)
   }
 
   // A primeira mensagem: boas-vindas, ou o material pedido. Falha aqui NÃO desfaz o cadastro: a pessoa já está na
