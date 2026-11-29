@@ -2,6 +2,7 @@ import 'server-only'
 import { Client } from 'basic-ftp'
 import { Readable, Writable } from 'node:stream'
 import { ehAudioDeNarracao } from '@/lib/voz/regras'
+import { oQueSobe } from '@/lib/publicacao/remessa'
 
 export type FtpConfig = { host: string; user: string; password: string; baseDir: string }
 
@@ -80,36 +81,71 @@ export function explicarErroDeConexao(causa: unknown): string | null {
   return null
 }
 
+async function abrirSessao(config: FtpConfig, mode: TlsMode, timeoutMs: number): Promise<Client> {
+  const client = new Client(timeoutMs)
+  try {
+    await client.access({
+      host: config.host,
+      user: config.user,
+      password: config.password,
+      secure: mode !== 'sem-tls',
+      secureOptions:
+        mode === 'ftps-estrito'
+          ? { servername: config.host }
+          : { rejectUnauthorized: false },
+    })
+    return client
+  } catch (causa) {
+    client.close()
+    const dica = explicarErroDeConexao(causa)
+    if (dica) {
+      const original = causa instanceof Error ? causa.message : String(causa)
+      throw new Error(`${dica} (erro do servidor: ${original.slice(0, 120)})`)
+    }
+    throw causa
+  }
+}
+
 export async function withFtp<T>(
   run: (client: Client, config: FtpConfig) => Promise<T>,
   mode: TlsMode = defaultTlsMode(),
   timeoutMs = 30_000,
 ): Promise<T> {
   const config = ftpConfig()
-  const client = new Client(timeoutMs)
+  let client: Client | null = null
   try {
-    try {
-      await client.access({
-        host: config.host,
-        user: config.user,
-        password: config.password,
-        secure: mode !== 'sem-tls',
-        secureOptions:
-          mode === 'ftps-estrito'
-            ? { servername: config.host }
-            : { rejectUnauthorized: false },
-      })
-    } catch (causa) {
-      const dica = explicarErroDeConexao(causa)
-      if (dica) {
-        const original = causa instanceof Error ? causa.message : String(causa)
-        throw new Error(`${dica} (erro do servidor: ${original.slice(0, 120)})`)
-      }
-      throw causa
-    }
+    client = await abrirSessao(config, mode, timeoutMs)
     return await run(client, config)
   } finally {
-    client.close()
+    client?.close()
+  }
+}
+
+/**
+ * Como withFtp, mas com até `quantas` sessões abertas ao mesmo tempo — para o trabalho em lote (a regeração de todas
+ * as matérias), em que o tempo vai quase todo em esperar o servidor responder.
+ *
+ * A primeira sessão é obrigatória e falha como em withFtp. As outras são de melhor esforço: hospedagem compartilhada
+ * limita as conexões por conta, e a que o servidor recusar só deixa o trabalho com menos mãos, nunca o derruba.
+ * Todas fecham no fim, inclusive em caso de erro.
+ */
+export async function withFtpEmParalelo<T>(
+  quantas: number,
+  run: (clients: Client[], config: FtpConfig) => Promise<T>,
+  mode: TlsMode = defaultTlsMode(),
+  timeoutMs = 30_000,
+): Promise<T> {
+  const config = ftpConfig()
+  const clients: Client[] = []
+  try {
+    clients.push(await abrirSessao(config, mode, timeoutMs))
+    const outras = await Promise.all(
+      Array.from({ length: Math.max(0, quantas - 1) }, () => abrirSessao(config, mode, timeoutMs).catch(() => null)),
+    )
+    for (const c of outras) if (c) clients.push(c)
+    return await run(clients, config)
+  } finally {
+    for (const c of clients) c.close()
   }
 }
 
@@ -248,6 +284,42 @@ export async function enviarArquivo(
   await client.uploadFrom(Readable.from(bytes), nome)
   await client.cd('/')
   return destino
+}
+
+/**
+ * Grava a remessa inteira de UMA matéria (as mídias e a página) na pasta dela, subindo só o que mudou.
+ *
+ * É o enviarArquivo da regeração em lote (lib/site/regerar-noticias.ts). Duas diferenças, as duas por tempo: entra na
+ * pasta uma vez só, em vez de uma por arquivo; e lista o que já está lá para não reenviar a mídia que não mudou
+ * (oQueSobe, em lib/publicacao/remessa.ts: mesmo nome e mesmo tamanho; a página sobe sempre). Sem conseguir listar,
+ * sobe tudo, como antes.
+ *
+ * As guardas são as de sempre: a pasta nasce do slug e passa por caminhoSeguro, e nome de arquivo com barra é
+ * recusado — aqui só se escreve DENTRO da pasta da matéria. A ordem da lista é a ordem de envio (a página por último).
+ */
+export async function enviarPastaDaMateria(
+  client: Client,
+  config: FtpConfig,
+  slug: string,
+  arquivos: { nome: string; conteudo: Buffer | string }[],
+): Promise<{ enviados: number; mantidos: number }> {
+  const pasta = caminhoSeguro(config.baseDir, slug)
+  const remessa = arquivos.map((a) => {
+    if (!a.nome || a.nome === '.' || a.nome === '..' || /[\\/]/.test(a.nome)) throw new FtpEscopoError(`${slug}/${a.nome}`)
+    return { nome: a.nome, bytes: typeof a.conteudo === 'string' ? Buffer.from(a.conteudo, 'utf8') : a.conteudo }
+  })
+  try {
+    await client.ensureDir(pasta)
+    let noServidor: Map<string, number> | null = null
+    try {
+      noServidor = new Map((await client.list()).filter((f) => f.isFile).map((f) => [f.name, f.size]))
+    } catch { /* sem a lista, sobe tudo */ }
+    const { sobem, ficam } = oQueSobe(remessa, noServidor)
+    for (const a of sobem) await client.uploadFrom(Readable.from(a.bytes), a.nome)
+    return { enviados: sobem.length, mantidos: ficam }
+  } finally {
+    if (!client.closed) await client.cd('/').catch(() => undefined)
+  }
 }
 
 /**
