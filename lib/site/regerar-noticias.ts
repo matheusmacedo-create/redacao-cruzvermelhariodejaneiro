@@ -1,7 +1,8 @@
 import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { withFtp, enviarArquivo, removerNarracoesAntigas } from '@/lib/publicacao/ftp'
+import { withFtpEmParalelo, enviarPastaDaMateria, removerNarracoesAntigas } from '@/lib/publicacao/ftp'
+import { filaEmOrdem } from '@/lib/publicacao/remessa'
 import { slugValido } from '@/lib/site/slug'
 import { prepararChatDoSite } from '@/lib/site/chat-do-site'
 import { atualizarVitrine, marcasDeAcao, noticiasPublicadas, type NoticiaPublicada } from '@/lib/site/vitrine'
@@ -28,6 +29,11 @@ import {
  * de "Atualizar as páginas do acervo"). A ordem é pelo id, e a continuação é
  * o id da última matéria vista — publicar ou tirar uma matéria no meio do
  * caminho não faz pular nem repetir as outras.
+ *
+ * Para não levar meia hora (29/11/2026): só sobe o que mudou — a página sempre,
+ * a mídia só quando o arquivo gerado difere do que está na pasta
+ * (enviarPastaDaMateria) — e as matérias andam em até três conexões de FTP ao
+ * mesmo tempo, sempre em ordem (filaEmOrdem, lib/publicacao/remessa.ts).
  *
  * O que NÃO se regera, e volta na lista de puladas:
  *  - matéria com texto editado depois da última publicação: regerar colocaria
@@ -66,6 +72,12 @@ export type ResultadoDaRegeracao = {
 }
 
 const TAMANHO_DO_LOTE = 40
+/**
+ * Quantas conexões de FTP trabalham ao mesmo tempo. Três cabem com folga no limite por conta da hospedagem
+ * compartilhada e ainda deixam lugar para quem publicar uma matéria no meio da regeração; as que o servidor recusar
+ * só deixam o trabalho mais lento (withFtpEmParalelo). Narrando, uma só: a ElevenLabs é chamada uma matéria por vez.
+ */
+const CONEXOES = 3
 /** Edição até alguns segundos depois do registro da publicação é a própria publicação (relógios diferentes). */
 const FOLGA_DO_RELOGIO_MS = 5000
 const tempo = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : Number.NaN)
@@ -135,76 +147,100 @@ export async function regerarNoticias(p: {
 
   let ultimoVisto: string | null = depoisDe
   let loteInteiro = true
-  const pular = (titulo: string, motivo: string) => { resultado.puladas.push({ titulo, motivo }); resultado.itens.push({ titulo, situacao: 'pulada' }) }
+  type Desfecho =
+    | { situacao: 'pulada'; motivo: string }
+    | { situacao: 'falha'; erro: string }
+    | { situacao: 'narrada' | 'regerada'; aviso?: string }
+  // O desfecho de cada matéria na posição dela no lote: as conexões terminam fora de ordem, o balanço sai em ordem.
+  const desfechos: (Desfecho | undefined)[] = []
 
-  await withFtp(async (client, config) => {
-    for (const peca of lote) {
-      // Cada matéria baixa as fotos, gera as versões e sobe tudo: começa só se
-      // couber no prazo, com folga para ela e para a resposta.
-      if (!noPrazo(reservaPorMateria) || (p.maximoPorRodada && resultado.vistas >= p.maximoPorRodada)) {
-        loteInteiro = false
-        resultado.proximoTitulo = peca.title || 'Sem título'
-        break
-      }
-      ultimoVisto = peca.id
+  await withFtpEmParalelo(p.narrar ? 1 : CONEXOES, async (clients, config) => {
+    // O índice e o sitemap, no fim, vão por uma conexão que ainda está de pé.
+    const vivo = () => clients.find((c) => !c.closed) ?? clients[0]
+    const comecadas = await filaEmOrdem(
+      lote,
+      clients,
+      // Cada matéria baixa as fotos, gera as versões e sobe o que mudou:
+      // começa só se couber no prazo, com folga para ela e para a resposta.
+      (_peca, indice) => noPrazo(reservaPorMateria) && !(p.maximoPorRodada && indice >= p.maximoPorRodada),
+      async (peca, mao, indice) => {
+        const titulo = peca.title || 'Sem título'
+        const pular = (motivo: string) => { desfechos[indice] = { situacao: 'pulada', motivo }; return true }
+
+        const slug = peca.slug || String(peca.site_url ?? '').replace(/\/+$/, '').split('/').pop() || ''
+        if (!slugValido(slug)) return pular('o endereço gravado não é um endereço válido de matéria')
+        const url = `${base}/${slug}/`
+        const gravada = String(peca.site_url ?? '').replace(/^http:\/\//i, 'https://').replace('://www.', '://')
+        if (gravada !== url) return pular(`está publicada em outro endereço (${peca.site_url})`)
+
+        const publicada = tempo(peca.site_published_at)
+        const editada = tempo(peca.updated_at)
+        const marco = Math.max(Number.isNaN(publicada) ? 0 : publicada, ultimaPublicacao.get(peca.id) ?? 0)
+        if (!Number.isNaN(editada) && editada > marco + FOLGA_DO_RELOGIO_MS) {
+          return pular('o texto foi editado depois da última publicação — revise e republique pela própria matéria')
+        }
+
+        const publicadoEm = new Date(Number.isNaN(publicada) ? (Number.isNaN(editada) ? Date.now() : editada) : publicada)
+        const modificadoEm = !Number.isNaN(editada) && editada > publicadoEm.getTime() ? new Date(editada) : publicadoEm
+        try {
+          const pagina = await gerarPaginaDaMateria({
+            lerArquivo: leitorDaBiblioteca(supabase, p.workspaceId),
+            peca,
+            slug,
+            base,
+            publicadoEm,
+            modificadoEm,
+            relacionadas: relacionadasPorTema({ url, titulo, descricao: peca.subtitle, corpo: peca.body }, noAr),
+            rastreio: await rastreioDaMateria(p.workspaceId, peca.id),
+            chat,
+            narracao: voz ? { voz, gerar: Boolean(p.narrar) } : null,
+            acao: marcas?.get(peca.id) ?? null,
+          })
+          // As mídias e, por último, a página. O que já está no servidor igual ao que foi gerado agora não sobe de novo.
+          await enviarPastaDaMateria(mao, config, slug, [
+            ...pagina.paraSubir.map((arquivo) => ({ nome: arquivo.nome, conteudo: arquivo.bytes })),
+            { nome: 'index.html', conteudo: pagina.html },
+          ])
+          // Narração nova: o MP3 do texto anterior (outra voz, outro modelo) não é mais tocado por página nenhuma.
+          const narrada = pagina.paraSubir.some((a) => ehAudioDeNarracao(a.nome))
+          if (narrada && pagina.audio) await removerNarracoesAntigas(mao, config, slug, pagina.audio)
+          // A capa pode ter mudado de arquivo (o PNG antigo virou o JPEG
+          // canônico): o índice precisa do nome novo. Só a capa — as datas e o
+          // texto não mudam, e o gancho da trilha não dispara.
+          const capa = pagina.capa?.url ?? null
+          if (capa !== peca.site_cover_url) {
+            await supabase.from('content_pieces').update({ site_cover_url: capa })
+              .eq('id', peca.id).eq('workspace_id', p.workspaceId)
+            noAr = noAr.map((n) => (n.url === url ? { ...n, capa, capaLargura: pagina.capa?.largura, capaAltura: pagina.capa?.altura } : n))
+          }
+          desfechos[indice] = { situacao: narrada ? 'narrada' : 'regerada', aviso: resumoDoRegistro(pagina.registro) }
+        } catch (causa) {
+          desfechos[indice] = { situacao: 'falha', erro: mensagemDaPublicacao(causa) }
+        }
+        // Conexão que caiu não serve à matéria seguinte: esta mão para, as outras continuam, e o que sobrar fica
+        // para a próxima rodada (que abre conexões novas) em vez de virar uma fila de falhas.
+        return !mao.closed
+      },
+    )
+
+    for (let i = 0; i < comecadas; i++) {
+      const titulo = lote[i].title || 'Sem título'
+      const d = desfechos[i]
+      if (!d) continue
       resultado.vistas++
-      const titulo = peca.title || 'Sem título'
-
-      const slug = peca.slug || String(peca.site_url ?? '').replace(/\/+$/, '').split('/').pop() || ''
-      if (!slugValido(slug)) { pular(titulo, 'o endereço gravado não é um endereço válido de matéria'); continue }
-      const url = `${base}/${slug}/`
-      const gravada = String(peca.site_url ?? '').replace(/^http:\/\//i, 'https://').replace('://www.', '://')
-      if (gravada !== url) { pular(titulo, `está publicada em outro endereço (${peca.site_url})`); continue }
-
-      const publicada = tempo(peca.site_published_at)
-      const editada = tempo(peca.updated_at)
-      const marco = Math.max(Number.isNaN(publicada) ? 0 : publicada, ultimaPublicacao.get(peca.id) ?? 0)
-      if (!Number.isNaN(editada) && editada > marco + FOLGA_DO_RELOGIO_MS) {
-        pular(titulo, 'o texto foi editado depois da última publicação — revise e republique pela própria matéria')
-        continue
-      }
-
-      const publicadoEm = new Date(Number.isNaN(publicada) ? (Number.isNaN(editada) ? Date.now() : editada) : publicada)
-      const modificadoEm = !Number.isNaN(editada) && editada > publicadoEm.getTime() ? new Date(editada) : publicadoEm
-      try {
-        const pagina = await gerarPaginaDaMateria({
-          lerArquivo: leitorDaBiblioteca(supabase, p.workspaceId),
-          peca,
-          slug,
-          base,
-          publicadoEm,
-          modificadoEm,
-          relacionadas: relacionadasPorTema({ url, titulo, descricao: peca.subtitle, corpo: peca.body }, noAr),
-          rastreio: await rastreioDaMateria(p.workspaceId, peca.id),
-          chat,
-          narracao: voz ? { voz, gerar: Boolean(p.narrar) } : null,
-          acao: marcas?.get(peca.id) ?? null,
-        })
-        for (const arquivo of pagina.paraSubir) await enviarArquivo(client, config, `${slug}/${arquivo.nome}`, arquivo.bytes)
-        await enviarArquivo(client, config, `${slug}/index.html`, pagina.html)
-        // Narração nova: o MP3 do texto anterior (outra voz, outro modelo) não é mais tocado por página nenhuma.
-        const narrada = pagina.paraSubir.some((a) => ehAudioDeNarracao(a.nome))
-        if (narrada) {
-          resultado.narradas++
-          if (pagina.audio) await removerNarracoesAntigas(client, config, slug, pagina.audio)
-        }
-        // A capa pode ter mudado de arquivo (o PNG antigo virou o JPEG
-        // canônico): o índice precisa do nome novo. Só a capa — as datas e o
-        // texto não mudam, e o gancho da trilha não dispara.
-        const capa = pagina.capa?.url ?? null
-        if (capa !== peca.site_cover_url) {
-          await supabase.from('content_pieces').update({ site_cover_url: capa })
-            .eq('id', peca.id).eq('workspace_id', p.workspaceId)
-          noAr = noAr.map((n) => (n.url === url ? { ...n, capa, capaLargura: pagina.capa?.largura, capaAltura: pagina.capa?.altura } : n))
-        }
-        const aviso = resumoDoRegistro(pagina.registro)
-        if (aviso) resultado.avisos.push({ titulo, aviso })
+      ultimoVisto = lote[i].id
+      resultado.itens.push({ titulo, situacao: d.situacao })
+      if (d.situacao === 'pulada') resultado.puladas.push({ titulo, motivo: d.motivo })
+      else if (d.situacao === 'falha') resultado.falhas.push({ titulo, erro: d.erro })
+      else {
         resultado.feitas++
-        resultado.itens.push({ titulo, situacao: narrada ? 'narrada' : 'regerada' })
-      } catch (causa) {
-        resultado.falhas.push({ titulo, erro: mensagemDaPublicacao(causa) })
-        resultado.itens.push({ titulo, situacao: 'falha' })
+        if (d.situacao === 'narrada') resultado.narradas++
+        if (d.aviso) resultado.avisos.push({ titulo, aviso: d.aviso })
       }
+    }
+    if (comecadas < lote.length) {
+      loteInteiro = false
+      resultado.proximoTitulo = lote[comecadas].title || 'Sem título'
     }
 
     const acabouAsMaterias = p.continuacao?.soVitrine || (loteInteiro && lote.length < TAMANHO_DO_LOTE)
@@ -220,7 +256,7 @@ export async function regerarNoticias(p: {
     }
     const detalhes: string[] = []
     const agora = new Date()
-    const vitrine = await atualizarVitrine(client, config, p.workspaceId, agora)
+    const vitrine = await atualizarVitrine(vivo(), config, p.workspaceId, agora)
     if (vitrine.indice) detalhes.push(`/noticias/ regerada (${vitrine.noticias} matéria(s))`)
     if (vitrine.acoes) detalhes.push('/acoes/ (Nossas ações) regerada')
     if (vitrine.sitemap) detalhes.push('sitemap.xml e robots.txt regerados')

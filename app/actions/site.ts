@@ -259,13 +259,13 @@ export async function publicarPaginasDoSite(): Promise<ResultadoDasPaginas> {
 export type ResultadoDaRegeracaoDasNoticias = { erro?: string } & Partial<ResultadoDaRegeracao>
 
 /**
- * O tempo que uma rodada pode ocupar começando trabalho novo. A página de
- * Configurações não declara maxDuration, e as rodadas do acervo trabalham com
- * 45 s; aqui cada matéria baixa e converte fotos, então a rodada para mais
- * cedo e deixa folga para a última matéria e para a resposta caberem mesmo
- * num limite de 60 s.
+ * O tempo que uma rodada pode ocupar começando trabalho novo. Curto de
+ * propósito: a tela só mostra o avanço quando a rodada volta, e com a
+ * regeração subindo só o que mudou, em conexões paralelas
+ * (lib/site/regerar-noticias.ts), 25 s já são umas duas dezenas de matérias.
+ * Sobra folga larga para a última matéria e para a resposta.
  */
-const TEMPO_DA_RODADA_MS = 40_000
+const TEMPO_DA_RODADA_MS = 25_000
 /**
  * Narrando as matérias (lib/voz), cada uma pode levar até o prazo da narração: a rodada usa quase todo o limite da
  * página (maxDuration = 300 em /configuracoes/site) e começa matéria nova só com esse prazo inteiro sobrando.

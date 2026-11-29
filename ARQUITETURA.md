@@ -705,9 +705,22 @@ nunca antes da publicação). Republicar não mexe em nenhuma das duas — por i
 versão entra na trilha pela RPC `auditoria_registrar_item` (§7.9), não pelo gancho.
 
 **Regerar tudo** (Configurações → site, só admin; `regerarPaginasDasNoticias`): refaz
-todas as matérias no ar com o modelo atual, em rodadas de até 40 s que continuam de
+todas as matérias no ar com o modelo atual, em rodadas de até 25 s que continuam de
 onde pararam, e no fim o índice e o sitemap. Pula a matéria editada depois da última
-publicação (texto não revisado não vai ao ar sem querer).
+publicação (texto não revisado não vai ao ar sem querer). Desde 29/11/2026 a regeração
+**só sobe o que mudou** e anda em **até três conexões de FTP** ao mesmo tempo: eram ~25 min
+para 107 matérias, quase tudo reenviando fotos idênticas, um arquivo por vez. A página
+sobe sempre; foto, vídeo e áudio com o mesmo nome e o mesmo tamanho do que já está na
+pasta ficam (`enviarPastaDaMateria` em `lib/publicacao/ftp.ts`, que também entra na
+pasta uma vez só e lista o que há nela). A comparação é com os bytes recém-gerados
+(o `sharp` devolve os mesmos bytes para a mesma foto), então mudar o processamento das
+fotos faz tudo subir de novo sozinho. As conexões a mais são de melhor esforço
+(`withFtpEmParalelo`: a que a hospedagem recusar só deixa o trabalho mais lento), a
+fila anda sempre em ordem para a continuação não pular nem repetir matéria, e conexão
+que cai para de pegar matéria em vez de marcar o resto como falha (`filaEmOrdem` e
+`oQueSobe` em `lib/publicacao/remessa.ts`; `npx tsx scripts/conferir-regeracao.ts`
+confere). Narrando, continua uma conexão e uma matéria por rodada. A publicação de UMA
+matéria não mudou: sobe tudo, por `enviarArquivo`.
 
 **Convites da matéria** (10/11/2026, `lib/site/convites-da-materia.ts`). Toda matéria que não é advertorial termina
 com: (1) um convite do assunto dela, pela editoria (`lib/site/editorias.ts`) — a Escola só em Primeiros socorros,
