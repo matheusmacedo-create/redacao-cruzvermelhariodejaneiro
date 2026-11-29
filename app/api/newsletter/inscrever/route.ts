@@ -8,7 +8,7 @@ import {
   espacoDaNewsletter, urlDeSaida, urlDeSaidaEmUmClique, cabecalhosDeCors,
 } from '@/lib/newsletter/contexto'
 import { emailDeBoasVindas, emailDoMaterial } from '@/lib/newsletter/modelo'
-import { materialPorId } from '@/lib/newsletter/materiais'
+import { materialPorId, urlDaListaDaFamilia } from '@/lib/newsletter/materiais'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
 import { decidirInscricao, LIMITE_POR_IP, HORAS_ENTRE_ENTREGAS, type InscritoExistente } from '@/lib/newsletter/decisao'
 
@@ -87,7 +87,7 @@ const RECADO_SEM_ENVIO = RECADO
 
 type Campos = {
   email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown
-  whatsapp: unknown; consentimentoWhatsapp: unknown
+  whatsapp: unknown; consentimentoWhatsapp: unknown; lista: unknown
 }
 
 /**
@@ -102,7 +102,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
   if (tipo.includes('application/json')) {
     const corpo = await request.json().catch(() => ({})) as Record<string, unknown>
     return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem,
-      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp }
+      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista }
   }
   const form = await request.formData().catch(() => null)
   return {
@@ -114,6 +114,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
     origem: form?.get('origem') ?? undefined,
     whatsapp: form?.get('whatsapp') ?? undefined,
     consentimentoWhatsapp: form?.get('consentimento_whatsapp') ?? undefined,
+    lista: form?.get('lista') ?? undefined,
   }
 }
 
@@ -156,6 +157,8 @@ export async function POST(request: NextRequest) {
   // Os recados deste pedido: os do material, ou os da inscrição comum. Todo caminho de sucesso usa o mesmo.
   const recado = material?.recado ?? RECADO
   const recadoSemEnvio = material?.recadoSemEnvio ?? RECADO_SEM_ENVIO
+  // A lista do kit montada para a família: só vira um link na mensagem; as respostas não são gravadas.
+  const urlDaLista = urlDaListaDaFamilia(material, campos.lista)
 
   // Defesa 1: a armadilha. Sucesso para o robô, sem gravar nada.
   if (typeof campos.armadilha === 'string' && campos.armadilha.trim()) {
@@ -295,6 +298,7 @@ export async function POST(request: NextRequest) {
         urlBaixar: material.arquivo,
         urlDeSaida: urlDeSaida(marcado.token_descadastro as string),
         jaInscrito: true,
+        urlDaLista,
       })
       await enviarEmail({
         para: email,
@@ -358,6 +362,7 @@ export async function POST(request: NextRequest) {
           urlBaixar: material.arquivo,
           urlDeSaida: urlDeSaida(gravado.token_descadastro as string),
           entraDireto: true,
+          urlDaLista,
         })
       : emailDeBoasVindas({ nome, urlDeSaida: urlDeSaida(gravado.token_descadastro as string) })
     await enviarEmail({

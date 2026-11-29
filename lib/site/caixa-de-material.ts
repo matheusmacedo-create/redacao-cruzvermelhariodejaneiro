@@ -60,6 +60,7 @@ import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import {
   ACIDENTES_EM_CASA, CARTAZ_DA_CRUZ_VERMELHA, CHECKLIST_DENGUE, GUIA_DO_BOMBEIRO_CIVIL, GUIA_DO_CUIDADOR, GUIA_DOS_CURSOS, ONDE_BUSCAR_AJUDA, KIT_DE_EMERGENCIA, KIT_DE_PRIMEIROS_SOCORROS, KIT_LEI_LUCAS,
   MOCHILA_DE_EMERGENCIA, PLANO_FAMILIAR, QUANDO_LIGAR_192, VERAO_SEGURO, type Material,
+  TEXTO_DO_CONSENTIMENTO_WHATSAPP,
 } from '@/lib/newsletter/materiais'
 
 /**
@@ -279,6 +280,18 @@ export const ROTA_DE_INSCRICAO_PADRAO = `${ENDERECO_DO_PALACIO}/api/newsletter/i
  *
  * O texto do aceite é o do material, igual ao que a rota grava: é o que a pessoa leu que fica registrado.
  */
+/**
+ * O campo opcional de WhatsApp das caixas das matérias, com a autorização própria (29/11/2026), igual ao das caixas
+ * dos guias do site. O texto é o que a rota grava (TEXTO_DO_CONSENTIMENTO_WHATSAPP). Com JavaScript, a autorização só
+ * aparece quando a pessoa começa a digitar o número; sem ele, os dois aparecem e a rota confere.
+ */
+export const CAMPO_DO_WHATSAPP = `<label class="news-material-rotulo" for="news-material-whatsapp">Seu WhatsApp, com DDD <span class="news-material-opcional">(opcional)</span></label>
+              <input id="news-material-whatsapp" type="tel" name="whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20">
+              <label class="news-material-aceite news-material-aceite-zap">
+                <input type="checkbox" name="consentimento_whatsapp" value="1">
+                <span>${escapar(TEXTO_DO_CONSENTIMENTO_WHATSAPP)}</span>
+              </label>`
+
 export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA_DE_INSCRICAO_PADRAO): string {
   const { material, variante } = caixa
   const t = TEXTOS[variante]
@@ -301,6 +314,7 @@ export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA
                 <input type="checkbox" name="consentimento" value="1" required>
                 <span>${escapar(material.consentimento)}</span>
               </label>
+              ${CAMPO_DO_WHATSAPP}
               <button type="submit">Enviar ${escapar(objeto)} para o meu e-mail</button>
             </form>
             <p class="news-material-recado" role="status" aria-live="polite"></p>
@@ -330,7 +344,7 @@ export function htmlDoAtalhoDoMaterial(caixa: CaixaDaMateria): string {
  * anúncio de terceiros. No computador o texto fica de um lado e o formulário do outro; no celular, um sob o outro. `[hidden]` precisa da regra própria: o `display` das classes abaixo ganharia
  * do atributo, e o formulário não sumiria depois do envio.
  */
-export const CSS_DA_CAIXA_DE_MATERIAL = `.news-material{margin:40px 0 0;padding:26px 28px 28px;border-top:3px solid var(--news-ink);border-bottom:1px solid var(--news-ink);background:var(--box);font-family:var(--sans)}.news-material [hidden]{display:none}.news-material-olho{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand)}.news-material-olho::before{content:'';width:10px;height:10px;background:var(--brand);flex:none}.news-material h2{margin:0 0 10px;font-family:var(--serif);font-size:27px;line-height:1.18;font-weight:800;letter-spacing:-.015em;color:var(--news-ink);text-wrap:balance}.news-material-texto{margin:0 0 18px;font-family:var(--serif);font-size:18px;line-height:1.5;color:var(--ink-2)}.news-material-form{display:grid;gap:12px}.news-material-rotulo{margin-bottom:-6px;font-size:15px;font-weight:700;color:var(--news-ink)}.news-material input[type=email]{width:100%;min-height:52px;padding:12px 14px;border:1.5px solid #6b7480;border-radius:4px;background:#fff;color:var(--news-ink);font:inherit;font-size:17px}.news-material-aceite{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;color:var(--ink-2);cursor:pointer}.news-material-aceite input{flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;accent-color:var(--brand)}.news-material button{min-height:52px;padding:12px 20px;border:0;border-radius:4px;background:var(--brand);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.news-material button:hover{background:var(--brand-dark)}.news-material button[disabled]{opacity:.7;cursor:progress}.news-material-armadilha{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.news-material-recado{margin:14px 0 0;font-size:17px;line-height:1.5;font-weight:600;color:#14532d}.news-material-recado:empty{display:none}.news-material-recado[data-erro]{color:#991b1b}.news-material-guia{margin:8px 0 0;font-size:15.5px;line-height:1.5;color:var(--ink-2)}.news-material-guia a{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px}@media(min-width:700px){.news-material{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:36px}.news-material-olho,.news-material h2,.news-material-texto{grid-column:1}.news-material-texto{margin-bottom:0}.news-material-form{grid-column:2;grid-row:1/span 3;align-self:center;padding-left:36px;border-left:1px solid var(--news-line)}.news-material-recado,.news-material-guia{grid-column:1/-1}}@media(max-width:699px){.news-material{padding:22px 20px 24px}.news-material h2{font-size:24px}}.news-material{scroll-margin-top:96px}.news-material-atalho{margin:0 0 28px;font-family:var(--sans)}.news-material-atalho a{display:grid;gap:4px;min-height:52px;padding:14px 44px 14px 16px;border:1.5px solid var(--news-ink);border-left:6px solid var(--brand);background:var(--box) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 3v12M4.5 10 10 15.5 15.5 10' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--news-ink);text-decoration:none}.news-material-atalho a:hover .news-material-atalho-texto,.news-material-atalho a:focus-visible .news-material-atalho-texto{text-decoration:underline;text-underline-offset:3px}.news-material-atalho-olho{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}.news-material-atalho-texto{font-size:18px;line-height:1.35;font-weight:700}`
+export const CSS_DA_CAIXA_DE_MATERIAL = `.news-material{margin:40px 0 0;padding:26px 28px 28px;border-top:3px solid var(--news-ink);border-bottom:1px solid var(--news-ink);background:var(--box);font-family:var(--sans)}.news-material [hidden]{display:none}.news-material-olho{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brand)}.news-material-olho::before{content:'';width:10px;height:10px;background:var(--brand);flex:none}.news-material h2{margin:0 0 10px;font-family:var(--serif);font-size:27px;line-height:1.18;font-weight:800;letter-spacing:-.015em;color:var(--news-ink);text-wrap:balance}.news-material-texto{margin:0 0 18px;font-family:var(--serif);font-size:18px;line-height:1.5;color:var(--ink-2)}.news-material-form{display:grid;gap:12px}.news-material-rotulo{margin-bottom:-6px;font-size:15px;font-weight:700;color:var(--news-ink)}.news-material-opcional{font-weight:400;color:var(--ink-2)}.news-material input[type=email],.news-material input[type=tel]{width:100%;min-height:52px;padding:12px 14px;border:1.5px solid #6b7480;border-radius:4px;background:#fff;color:var(--news-ink);font:inherit;font-size:17px}.news-material-aceite{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.5;color:var(--ink-2);cursor:pointer}.news-material-aceite input{flex:0 0 auto;width:22px;height:22px;margin:1px 0 0;accent-color:var(--brand)}.news-material button{min-height:52px;padding:12px 20px;border:0;border-radius:4px;background:var(--brand);color:#fff;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.news-material button:hover{background:var(--brand-dark)}.news-material button[disabled]{opacity:.7;cursor:progress}.news-material-armadilha{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}.news-material-recado{margin:14px 0 0;font-size:17px;line-height:1.5;font-weight:600;color:#14532d}.news-material-recado:empty{display:none}.news-material-recado[data-erro]{color:#991b1b}.news-material-guia{margin:8px 0 0;font-size:15.5px;line-height:1.5;color:var(--ink-2)}.news-material-guia a{color:var(--brand);font-weight:600;text-decoration:underline;text-underline-offset:2px}@media(min-width:700px){.news-material{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:36px}.news-material-olho,.news-material h2,.news-material-texto{grid-column:1}.news-material-texto{margin-bottom:0}.news-material-form{grid-column:2;grid-row:1/span 3;align-self:center;padding-left:36px;border-left:1px solid var(--news-line)}.news-material-recado,.news-material-guia{grid-column:1/-1}}@media(max-width:699px){.news-material{padding:22px 20px 24px}.news-material h2{font-size:24px}}.news-material{scroll-margin-top:96px}.news-material-atalho{margin:0 0 28px;font-family:var(--sans)}.news-material-atalho a{display:grid;gap:4px;min-height:52px;padding:14px 44px 14px 16px;border:1.5px solid var(--news-ink);border-left:6px solid var(--brand);background:var(--box) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20'%3E%3Cpath d='M10 3v12M4.5 10 10 15.5 15.5 10' fill='none' stroke='%23111' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--news-ink);text-decoration:none}.news-material-atalho a:hover .news-material-atalho-texto,.news-material-atalho a:focus-visible .news-material-atalho-texto{text-decoration:underline;text-underline-offset:3px}.news-material-atalho-olho{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}.news-material-atalho-texto{font-size:18px;line-height:1.35;font-weight:700}`
 
 /**
  * O script da caixa: melhoria progressiva sobre o formulário comum. Envia em JSON para a rota (como o formulário da
@@ -346,18 +360,25 @@ export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
         var caixa = document.querySelector('.news-material'); if (!caixa || !window.fetch) return;
         var f = caixa.querySelector('form'), r = caixa.querySelector('.news-material-recado'), guia = caixa.querySelector('.news-material-guia');
         if (!f || !r) return;
+        var zap = f.querySelector('input[name=whatsapp]'), zapAceite = f.querySelector('.news-material-aceite-zap');
+        if (zap && zapAceite) {
+          var zapCaixa = zapAceite.querySelector('input');
+          var verZap = function(){ var tem = zap.value.replace(/\\D/g, '').length > 0; zapAceite.hidden = !tem; zapCaixa.required = tem; if (!tem) zapCaixa.checked = false; };
+          zap.addEventListener('input', verZap); verZap();
+        }
         f.addEventListener('submit', function(ev){
           ev.preventDefault();
           var b = f.querySelector('button[type=submit]'), rotulo = b.textContent, d = new FormData(f);
           b.disabled = true; b.textContent = 'Enviando…'; r.removeAttribute('data-erro'); r.textContent = '';
           fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia' }) })
+            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia', whatsapp: String(d.get('whatsapp') || ''), consentimento_whatsapp: d.get('consentimento_whatsapp') === '1' }) })
             .then(function(x){ return x.json().catch(function(){ return {}; }); })
             .then(function(resp){
               if (resp && resp.ok) {
                 r.textContent = resp.recado || 'Pronto! Confira o seu e-mail.';
                 f.hidden = true; if (guia) guia.hidden = false;
                 try { if (typeof window.gtag === 'function') window.gtag('event', caixa.getAttribute('data-evento'), { origem: 'materia', tipo: caixa.getAttribute('data-variante') }); } catch (e) {}
+                try { if (typeof window.gtag === 'function' && String(d.get('whatsapp') || '').replace(/\\D/g, '')) window.gtag('event', 'whatsapp_deixado', { origem: 'materia' }); } catch (e) {}
               } else {
                 r.setAttribute('data-erro', '1'); r.textContent = (resp && resp.erro) || 'Não foi possível concluir agora. Tente de novo.';
               }

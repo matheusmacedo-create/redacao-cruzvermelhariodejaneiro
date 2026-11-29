@@ -221,8 +221,13 @@ export function emailDoMaterial(dados: {
    * ao arquivo, e a mensagem diz, com as palavras do aceite que ela marcou, que as notícias passam a chegar.
    */
   entraDireto?: boolean
+  /** O endereço da lista do kit montada para a família (materiais.ts, `urlDaListaDaFamilia`), quando o pedido trouxe uma. */
+  urlDaLista?: string | null
 }): Modelo {
   const m = dados.material
+  const lista = dados.urlDaLista
+    ? `<p style="margin:0 0 16px;">A lista que você montou para a sua casa fica guardada neste endereço. Abra quando quiser conferir o que falta: <a href="${escapar(dados.urlDaLista)}" style="color:${VERMELHO};font-weight:bold;">abrir a lista da minha família</a>.</p>`
+    : ''
   const aviso = 'Como você autorizou ao pedir, passa a receber também as notícias, campanhas e informações sobre cursos da Cruz Vermelha do Rio de Janeiro. Dá para sair quando quiser, pelo link no fim de cada mensagem.'
   const oQueOBotaoFaz = dados.jaInscrito
     ? `Você já recebe as nossas notícias, então não há nada a confirmar: o botão abre ${m.email.objeto} direto.`
@@ -239,7 +244,7 @@ export function emailDoMaterial(dados: {
       <p style="margin:0 0 16px;">Olá!</p>
       <p style="margin:0 0 16px;">Você pediu ${escapar(m.nome)} no nosso site. ${escapar(m.email.descricao)}</p>
       ${botao(dados.urlBaixar, m.email.botao)}
-      <p style="margin:0 0 16px;">${escapar(oQueOBotaoFaz)}</p>
+      <p style="margin:0 0 16px;">${escapar(oQueOBotaoFaz)}</p>${lista}
       <p style="margin:0 0 16px;font-size:14px;color:${SUAVE};">${escapar(m.email.convite)} Veja o <a href="${escapar(m.guia)}" style="color:${VERMELHO};font-weight:bold;">${escapar(m.rotuloDoGuia)}</a>, no nosso site.</p>
       <p style="margin:0 0 16px;font-size:14px;color:${SUAVE};">Se o botão não funcionar, copie e cole este endereço no navegador:<br>
         <span style="word-break:break-all;color:${SUAVE};">${escapar(dados.urlBaixar)}</span></p>
@@ -255,6 +260,7 @@ export function emailDoMaterial(dados: {
     `${m.email.botao}:`,
     dados.urlBaixar,
     '',
+    ...(dados.urlDaLista ? ['A lista que você montou para a sua casa fica guardada neste endereço:', dados.urlDaLista, ''] : []),
     ...(dados.jaInscrito
       ? ['Você já recebe as nossas notícias, então não há nada a confirmar: o endereço', `acima abre ${m.email.objeto} direto.`]
       : dados.entraDireto ? [`O endereço acima abre ${m.email.objeto} direto.`, '', aviso]
