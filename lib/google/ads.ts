@@ -8,6 +8,10 @@ import {
   API_DO_ADS, CONSULTA_DA_CONTA, CONSULTA_DAS_CAMPANHAS, consultaDoLocal, idDaCampanha, idDaConta, lerCampanhaCriada,
   lerContasAcessiveis, motivoDaFalhaDoAds, operacoesDaCampanha, pedidoDeConsulta, pedidoDeMutacao, planoPorId, problemaDoLocal, problemasDoPlano, type AlvosResolvidos, type Plano,
 } from './ads-regras'
+import {
+  consultasDaConferencia, janelasDaConferencia, lerAnuncios, lerBuscas, lerDias, lerMudancas, lerPalavras, montarConferencia,
+  type Conferencia, type FalhaDaConferencia,
+} from './ads-conferencia'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -287,5 +291,37 @@ export async function criarCampanha(workspaceId: string, p: { validar: boolean; 
     return { ok: true, validada: false, campanhaId, recurso }
   } catch (causa) {
     return causa instanceof ErroDoAds ? falha(causa.message, causa.reconectar) : falha(causa instanceof Error ? causa.message : 'Não foi possível criar a campanha.')
+  }
+}
+
+// ------------------------------------------------------------------ a conferência diária
+
+/**
+ * A conferência diária da conta (as regras em ./ads-conferencia.ts): a conta e o fuso, e cinco consultas em paralelo —
+ * os dias do mês, as palavras da semana, as buscas sem resultado, os anúncios barrados e as mudanças das últimas 24 h.
+ * Só lê: nenhum pedido aqui muda a conta. Nunca lança; a falha volta com o texto de motivoDaFalhaDoAds.
+ */
+export async function conferirContaDoAds(workspaceId: string, agora = new Date()): Promise<Conferencia | FalhaDaConferencia> {
+  const geradaEm = agora.toISOString()
+  let customerId: string | null = null
+  try {
+    customerId = await contaDaConexao(workspaceId)
+    const conta = await lerConta(workspaceId)
+    if (!conta.ok) return { ok: false, conta: customerId, geradaEm, erro: conta.erro }
+    const janelas = janelasDaConferencia(agora, conta.fuso || 'America/Sao_Paulo')
+    const q = consultasDaConferencia(janelas)
+    const consultar = async (query: string) => {
+      const { url, corpo } = pedidoDeConsulta(customerId!, query)
+      const r = await pedirComoAds(workspaceId, url, corpo)
+      if (!r.ok) throw recusa(r)
+      return r.dados
+    }
+    const [dias, palavras, buscas, anuncios, mudancas] = await Promise.all([q.dias, q.palavras, q.buscas, q.anuncios, q.mudancas].map(consultar))
+    return montarConferencia({
+      conta: customerId, fuso: conta.fuso, agora, janelas,
+      dias: lerDias(dias), palavras: lerPalavras(palavras), buscas: lerBuscas(buscas), anuncios: lerAnuncios(anuncios), mudancas: lerMudancas(mudancas),
+    })
+  } catch (causa) {
+    return { ok: false, conta: customerId, geradaEm, erro: causa instanceof Error ? causa.message : 'Não foi possível conferir a conta.' }
   }
 }
