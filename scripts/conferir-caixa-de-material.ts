@@ -98,6 +98,13 @@ ok(comCaixa.indexOf("'material_pedido'") > comCaixa.indexOf('if (resp && resp.ok
     'a conversão do Google Ads sai uma vez, e só com o pedido aceito (nunca ao abrir a página nem no erro)')
   ok(comCaixa.includes("window.gtag('config', 'AW-18530820790', { send_page_view: false })"), 'a conversão leva a conta do Google Ads, sem contar visita')
 }
+// Origem da visita (30/11/2026): lida antes do envio, só com "sim" para estatística (lib/newsletter/origem-da-visita.ts).
+ok((comCaixa.match(/function origemDaVisita\(\)/g) ?? []).length === 1 && comCaixa.includes('if(!c||!c.estatistica)return{medicao:false}'),
+  'a caixa leva a função da origem da visita uma vez, e ela só lê a visita com "sim" para estatística')
+ok(comCaixa.includes("medicao: o.medicao, visita: o.visita }) })") && comCaixa.indexOf('var o = origemDaVisita();') < comCaixa.indexOf('fetch(f.action'),
+  'o pedido leva medicao e visita, lidas antes do envio')
+ok(!/gclid'\)\s*[,}]/.test(comCaixa.slice(comCaixa.indexOf('function origemDaVisita'), comCaixa.indexOf('var caixa'))) && comCaixa.includes("clique:(v('gclid')||v('gbraid')||v('wbraid'))?'google'"),
+  'do clique no anúncio vai só "google" ou "meta", nunca o identificador')
 ok(comCaixa.indexOf('class="news-material"') > comCaixa.indexOf('class="news-body"') && comCaixa.indexOf('class="news-material"') < comCaixa.indexOf('class="news-source"'), 'a caixa fica depois do texto e antes da linha "Publicado por"')
 ok((comCaixa.match(/class="news-material"/g) ?? []).length === 1, 'uma caixa só por página')
 ok(problemasDaPagina(comCaixa).length === 0, `a guarda da página aceita a matéria com a caixa: ${problemasDaPagina(comCaixa).join('; ')}`)

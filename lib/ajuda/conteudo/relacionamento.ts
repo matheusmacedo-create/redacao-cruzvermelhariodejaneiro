@@ -56,7 +56,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia e por mês e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se mora no estado do Rio), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se mora no estado do Rio), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
@@ -246,6 +246,18 @@ const NEWSLETTER: GuiaDaArea = {
       pergunta: 'O que quer dizer a coluna “Origem”?',
       resposta: '“Home” é quem se inscreveu pelo formulário da página inicial do site. “Manual” é quem alguém da equipe acrescentou com “Acrescentar”; nesse caso fica registrado quem acrescentou e que declarou ter o consentimento da pessoa.',
       termos: ['origem', 'home', 'manual', 'de onde veio'],
+    },
+    {
+      id: 'de-onde-vieram',
+      pergunta: 'O que mostra o quadro “De onde vieram”?',
+      resposta: 'As inscrições de cada um dos últimos 7 dias, pelo horário de Brasília, em três números: “Inscrições” é o total do dia; “Aceitaram a medição” é quem tinha aceitado a medição no aviso de cookies do site na hora de se inscrever; “Do anúncio do Google” é quem, entre essas, chegou ao site por um anúncio do Google.\n\nO site só registra de onde a pessoa veio quando ela aceitou a medição. Um traço no lugar do número quer dizer que nenhuma inscrição daquele dia informa a origem. O quadro só aparece depois que chega a primeira inscrição com essa informação.',
+      termos: ['de onde vieram', 'anúncio', 'google', 'medição', 'origem da visita', 'campanha'],
+    },
+    {
+      id: 'google-ads-diferente',
+      pergunta: 'Por que o Google Ads mostra menos cadastros do que a Newsletter?',
+      resposta: 'Porque o Google Ads só conta quem chegou por um anúncio e aceitou a medição no aviso de cookies. A Newsletter conta todo mundo: quem achou o site pela busca do Google, por outro site, pelas redes ou por um e-mail.\n\nPara comparar, use a coluna “Do anúncio do Google” do quadro “De onde vieram”. Ainda pode haver uma pequena diferença: o Google Ads conta no dia do clique no anúncio, pelo horário de Noronha (uma hora à frente de Brasília), demora algumas horas para mostrar o cadastro e conta também quem clicou num anúncio dias antes e voltou ao site por outro caminho.',
+      termos: ['google ads', 'conversão', 'conversões', 'não bate', 'diferente', 'anúncio', 'cadastro no site'],
     },
   ],
   relacionadas: ['/redes', '/imprensa', '/registro'],

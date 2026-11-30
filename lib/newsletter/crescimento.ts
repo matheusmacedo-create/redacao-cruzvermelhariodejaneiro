@@ -67,3 +67,51 @@ export function resumoDosDias(serie: readonly Dia[]): { hoje: number; ontem: num
     seteAnteriores: soma(serie.slice(-14, -7)),
   }
 }
+
+/**
+ * De onde vieram as inscrições de cada dia (30/11/2026): o número que se compara com o Google Ads.
+ *
+ * A caixa manda a origem da visita só com "sim" para estatística no aviso de cookies
+ * (lib/newsletter/origem-da-visita.ts). Por isso cada dia se divide em: quem aceitou a medição (e, destes, quem veio
+ * de anúncio do Google ou da Meta), quem não aceitou, e as linhas que não informam (inscrições anteriores à mudança,
+ * manuais, importadas ou de página antiga em cache). "Anúncio do Google" é o que a conversão "Cadastro no site" do
+ * Google Ads deve mostrar, com as diferenças de dia e fuso que a tela explica.
+ */
+export type OrigemDoDia = {
+  chave: string
+  rotulo: string
+  quantos: number
+  comMedicao: number
+  semMedicao: number
+  semInformacao: number
+  anuncioGoogle: number
+  anuncioMeta: number
+}
+
+export function origemPorDia(
+  linhas: readonly { created_at: string; medicao_aceita?: boolean | null; visita_anuncio?: string | null }[],
+  agora: Date = new Date(),
+  dias = 7,
+): OrigemDoDia[] {
+  const serie: OrigemDoDia[] = inscricoesPorDia([], agora, dias).map((d) => ({
+    chave: d.chave, rotulo: d.rotulo, quantos: 0, comMedicao: 0, semMedicao: 0, semInformacao: 0, anuncioGoogle: 0, anuncioMeta: 0,
+  }))
+  const porChave = new Map(serie.map((d) => [d.chave, d]))
+  for (const l of linhas) {
+    const dia = porChave.get(diaDeBrasilia(l.created_at) ?? '')
+    if (!dia) continue
+    dia.quantos++
+    if (l.medicao_aceita === true) {
+      dia.comMedicao++
+      if (l.visita_anuncio === 'google') dia.anuncioGoogle++
+      else if (l.visita_anuncio === 'meta') dia.anuncioMeta++
+    } else if (l.medicao_aceita === false) dia.semMedicao++
+    else dia.semInformacao++
+  }
+  return serie
+}
+
+/** Se algum dia da série já tem a origem informada: antes da primeira inscrição com a mudança, a tela não mostra nada. */
+export function temOrigemInformada(serie: readonly OrigemDoDia[]): boolean {
+  return serie.some((d) => d.comMedicao + d.semMedicao > 0)
+}

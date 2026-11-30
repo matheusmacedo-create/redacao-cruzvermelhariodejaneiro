@@ -67,7 +67,7 @@ ser igual ao que `lib/site/sitemap.ts` gera.
 
 | Do site | Rota daqui | Observação |
 | --- | --- | --- |
-| Formulários de newsletter e pedido de material (guias em PDF) | `POST /api/newsletter/inscrever` | O site ainda chama pelo endereço antigo `redacao.cruzvermelhariodejaneiro.org` (41 ocorrências em `site/` e `scripts/`). Por isso `/api` responde nos dois domínios (`proxy.ts`, `lib/dominio.ts`): não tire isso. O texto do aceite tem de ser idêntico ao de `lib/newsletter/inscricao.ts` e `materiais.ts` |
+| Formulários de newsletter e pedido de material (guias em PDF) | `POST /api/newsletter/inscrever` | O site ainda chama pelo endereço antigo `redacao.cruzvermelhariodejaneiro.org` (41 ocorrências em `site/` e `scripts/`). Por isso `/api` responde nos dois domínios (`proxy.ts`, `lib/dominio.ts`): não tire isso. O texto do aceite tem de ser idêntico ao de `lib/newsletter/inscricao.ts` e `materiais.ts`. Desde 30/11/2026 o pedido leva também `medicao` e `visita` (a origem da visita, só com "sim" para estatística no aviso de cookies): a função do navegador é `FUNCAO_ORIGEM_DA_VISITA` (`lib/newsletter/origem-da-visita.ts`), copiada no site em `scripts/gerar_institucional.py` e `site/index.html`. Campo a mais que a rota não conhece é ignorado, então o site pode ir ao ar antes |
 | Página `/verificar/` (conferência de documento) | `POST /api/publico/verificar` | CORS só para a origem do site |
 | Aviso de ficha de voluntariado nova | `POST /api/voluntariado/fichas-do-site` | Bearer com a chave compartilhada de §2.4 |
 

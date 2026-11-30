@@ -69,6 +69,9 @@ const sucesso = home.slice(home.indexOf('if(resp&&resp.ok){'), home.indexOf('els
 igual('home: material_pedido no sucesso', sucesso.includes("window.gtag('event','material_pedido',{origem:'home',tipo:'newsletter'})"), true)
 igual('home: whatsapp_deixado só com número', sucesso.includes("if(/[0-9]/.test(String(d.get('whatsapp')||'')))window.gtag('event','whatsapp_deixado',{origem:'home'})"), true)
 igual('home: nada medido no erro', home.slice(home.indexOf('else{r.setAttribute')).includes('material_pedido'), false)
+// Origem da visita (30/11/2026): a home manda medicao e visita, lidas antes do envio, como as caixas das matérias.
+igual('home: leva a função da origem da visita', (home.match(/function origemDaVisita\(\)/g) ?? []).length, 1)
+igual('home: o pedido leva medicao e visita', home.includes(",medicao:o.medicao,visita:o.visita})})") && home.indexOf('o=origemDaVisita()') < home.indexOf('fetch(f.action'), true)
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\ntudo certo')
