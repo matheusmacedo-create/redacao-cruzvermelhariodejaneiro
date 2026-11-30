@@ -366,7 +366,10 @@ export const CSS_DA_CAIXA_DE_MATERIAL = `.news-material{margin:40px 0 0;padding:
  * e quem ficou sem a mensagem porque o e-mail não saiu.
  *
  * Medição: com o pedido aceito, o evento do material (`kit_pedir`) vai ao GA4 pelo gtag que a página já carrega, com
- * `origem` = "materia" e `tipo` = a variante da caixa; a matéria é a página do evento. Sem gtag, nada é enviado.
+ * `origem` = "materia" e `tipo` = a variante da caixa; a matéria é a página do evento. Junto vai `material_pedido`
+ * (`tipo` = o material, ou "newsletter" na caixa de notícias, que não tem material): é o evento comum a todas as caixas
+ * de e-mail do site — guias, matérias e home — e o único que o Google Ads importa como conversão principal. Por isso o
+ * evento próprio não deve ser importado junto: contaria o mesmo pedido duas vezes. Sem gtag, nada é enviado.
  */
 export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
       (function(){
@@ -391,6 +394,7 @@ export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
                 r.textContent = resp.recado || 'Pronto! Confira o seu e-mail.';
                 f.hidden = true; if (guia) guia.hidden = false;
                 try { if (typeof window.gtag === 'function') window.gtag('event', caixa.getAttribute('data-evento'), { origem: 'materia', tipo: caixa.getAttribute('data-variante') }); } catch (e) {}
+                try { if (typeof window.gtag === 'function') window.gtag('event', 'material_pedido', { origem: 'materia', tipo: String(d.get('material') || '') || 'newsletter' }); } catch (e) {}
                 try { if (typeof window.gtag === 'function' && String(d.get('whatsapp') || '').replace(/\\D/g, '')) window.gtag('event', 'whatsapp_deixado', { origem: 'materia' }); } catch (e) {}
               } else {
                 r.setAttribute('data-erro', '1'); r.textContent = (resp && resp.erro) || 'Não foi possível concluir agora. Tente de novo.';

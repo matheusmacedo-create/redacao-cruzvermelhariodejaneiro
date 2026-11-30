@@ -43,6 +43,12 @@ export type Resultado =
  * O JavaScript é melhoria progressiva: sem ele o formulário continua
  * funcionando, navegando para a página de resposta. É de propósito — quem
  * bloqueia script tem de conseguir se inscrever do mesmo jeito.
+ *
+ * Medição: com a inscrição aceita pela rota, o script manda ao GA4
+ * `material_pedido` (origem "home", tipo "newsletter"), o evento comum a todas
+ * as caixas de e-mail do site e o único que o Google Ads conta como conversão
+ * principal; e `whatsapp_deixado` quando a pessoa deixou o número. A cópia no
+ * ar fica em site/index.html, no repositório do site: mudou aqui, mudar lá.
  */
 export function blocoLigado(urlDaRota: string): string {
   return `<section class="newsletter-section" ${MARCA}>
@@ -97,7 +103,9 @@ export function blocoLigado(urlDaRota: string): string {
             body:JSON.stringify({nome:d.get('nome'),email:d.get('email'),site:d.get('site'),consentimento:d.get('consentimento')==='1',whatsapp:String(d.get('whatsapp')||''),consentimento_whatsapp:d.get('consentimento_whatsapp')==='1'})})
             .then(function(x){return x.json().catch(function(){return{}})})
             .then(function(resp){
-              if(resp&&resp.ok){r.textContent=resp.recado||'Inscrição feita! Você passa a receber as nossas novidades no seu e-mail.';f.reset();verZap()}
+              if(resp&&resp.ok){
+                try{if(typeof window.gtag==='function'){window.gtag('event','material_pedido',{origem:'home',tipo:'newsletter'});if(/[0-9]/.test(String(d.get('whatsapp')||'')))window.gtag('event','whatsapp_deixado',{origem:'home'})}}catch(e){}
+                r.textContent=resp.recado||'Inscrição feita! Você passa a receber as nossas novidades no seu e-mail.';f.reset();verZap()}
               else{r.setAttribute('data-erro','1');r.textContent=(resp&&resp.erro)||'Não foi possível concluir agora. Tente de novo.'}
             })
             .catch(function(){r.setAttribute('data-erro','1');r.textContent='Não foi possível concluir agora. Confira sua conexão e tente de novo.'})
