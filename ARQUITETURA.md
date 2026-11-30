@@ -2088,6 +2088,37 @@ revisar. Sem o Ads conectado (ou sem a migração), nada muda.
   `google_ads_conexao` (RLS forçado, leitura só de administradores, policy criada só
   se não existe).
 
+#### 7.29e Conferência diária do Google Ads (`lib/google/ads-conferencia.ts`, 30/11/2026)
+
+A mesma conferência que a equipe pedia ao Claude toda manhã, agora feita pelo Palácio, com a conexão do §7.29d.
+**Só lê** a conta: nenhum pedido muda nada no Google, e a sugestão do fim é aplicada por uma pessoa, no painel.
+- **Regras puras** (`lib/google/ads-conferencia.ts`, sem import, conferidas por
+  `npx tsx scripts/conferir-ads-conferencia.ts`): as janelas no **fuso da conta** (ontem, os 7 dias até ontem, o mês
+  até ontem — no dia 1, o mês que acabou; as últimas 24 h da `change_event` em "AAAA-MM-DD HH:MM:SS"), as cinco
+  consultas GAQL (os dias do mês em `customer`, as palavras ligadas com 100+ impressões na semana em `keyword_view`, as
+  5 buscas mais caras sem conversão em `search_term_view`, os anúncios ligados reprovados ou limitados em
+  `ad_group_ad`, as mudanças em `change_event` com `LIMIT`), a leitura das respostas REST (camelCase, int64 como
+  texto) e `montarConferencia`: a taxa de cliques de ontem, da semana e do mês contra **5%** (`CTR_MINIMO`, a regra
+  do Ad Grants: dois meses seguidos abaixo suspendem a conta), ontem contra a média de 7 dias, as palavras abaixo de
+  **3%** ordenadas pelo quanto a semana subiria sem cada uma, as mudanças agrupadas por quem e por onde, o veredito
+  ("tudo certo" ou "atenção", com os motivos) e **uma** sugestão: pausar as fracas (se a taxa está abaixo de 5%),
+  senão corrigir o anúncio reprovado, senão bloquear a busca mais cara (US$ 5 ou mais).
+- **Servidor:** `conferirContaDoAds` (`lib/google/ads.ts`, nunca lança) lê a conta (o fuso) e roda as cinco consultas
+  em paralelo. `rodarConferenciaDoAds` (`lib/google/ads-rotina.ts`) grava o resultado em `activity_log`
+  (`entity_type` "integracao", `action` `google_ads_conferencia`, a conferência inteira em `metadata`), **sem
+  migração**, e avisa os administradores pela categoria `integracoes`: toda conferência que pede atenção; a que falha,
+  só quando a anterior não tinha falhado (a mesma falha não chega todo dia). Mesma ressalva dos alertas: um membro do
+  espaço consegue gravar uma linha falsa no registro (a leitura ignora data futura).
+- **Rotina** `/api/google/ads-conferencia` (`vercel.json`, `7 10 * * 1-5`: dias úteis às 8h07 de Noronha, o fuso da
+  conta), protegida por `CRON_SECRET`, para cada espaço com a conexão ativa e conta escolhida.
+- **Tela** `/configuracoes/google-ads` (só `integracoes.configurar`, submenu "Google Ads"): o veredito e a sugestão, as
+  três taxas (em vermelho abaixo de 5%), ontem contra a média, as palavras fracas, as buscas caras, os anúncios
+  barrados, quem mexeu, e as 10 últimas conferências. "Conferir agora" (`app/actions/google-ads-conferencia.ts`)
+  roda na hora e não avisa ninguém.
+- **Depende do acesso da API.** A conexão de 23/10/2026 nunca chegou a criar campanha pelo Palácio: se o projeto do
+  Google Cloud ainda está em Test, a conferência grava "não rodou" com o motivo de `motivoDaFalhaDoAds` (pedir o
+  Explorer, §7.29d) e avisa uma vez.
+
 ### 7.30 Papel timbrado (`lib/pdf/timbrado.ts`)
 
 O modelo da p. 24 do Manual de Identidade Institucional, desenhado por

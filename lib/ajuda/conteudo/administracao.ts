@@ -1500,4 +1500,88 @@ const VOZ: GuiaDaArea = {
   relacionadas: ['/configuracoes', '/configuracoes/whatsapp'],
 }
 
-export const guias: GuiaDaArea[] = [ACESSOS, USUARIOS, CONFIGURACOES, WHATSAPP, VOZ, PERFIL]
+// ------------------------------------------------------------ Google Ads
+
+const GOOGLE_ADS: GuiaDaArea = {
+  href: '/configuracoes/google-ads',
+  paraQueServe: 'Google Ads mostra a conferência diária da conta do Google Ad Grants, a verba de anúncios que o Google doa à filial. Toda manhã de dia útil, às 8h07, o Palácio confere a taxa de cliques contra o mínimo de 5% do programa, o gasto de ontem, as palavras e buscas que atrapalham, os anúncios barrados e quem mexeu na conta. No fim vem uma sugestão só.',
+  quemUsa: 'Só administradores abrem esta aba e recebem o aviso. O Palácio só lê a conta: qualquer mudança, como pausar uma palavra, é feita por uma pessoa no painel do Google Ads.',
+  naPratica: {
+    titulo: 'A taxa que caiu num fim de semana',
+    passos: [
+      'Na segunda, às 8h07, o Palácio confere a conta: a taxa de cliques de domingo ficou em 4,2%, abaixo dos 5% do Grants.',
+      'A administração recebe o aviso “Google Ads: precisa de atenção” no celular, com a sugestão: pausar três palavras do guia do El Niño que quase ninguém clica.',
+      'Ela abre esta aba, confere a lista e pausa as três no painel do Google Ads.',
+      'Na terça, a conferência volta com “Tudo certo” e a taxa de ontem em 5,3%.',
+    ],
+    resultado: 'A conta não corre o risco de ser suspensa por dois meses seguidos abaixo de 5%.',
+  },
+  tour: [
+    {
+      titulo: 'A conferência diária do Google Ads',
+      texto: 'Aqui fica o resultado da conferência da conta do Ad Grants, feita toda manhã de dia útil. O Palácio só lê a conta; quem muda alguma coisa é uma pessoa, no painel do Google.',
+    },
+    {
+      alvo: 'google-ads-conferencia.agora',
+      titulo: 'Conferir agora',
+      texto: 'Faz a mesma conferência na hora, sem esperar a manhã seguinte. Leva até um minuto e não avisa ninguém.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'google-ads-conferencia.veredito',
+      titulo: 'Tudo certo ou precisa de atenção',
+      texto: 'O resumo do dia, com o motivo de cada alerta e a única sugestão que vale fazer primeiro.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'google-ads-conferencia.taxa',
+      titulo: 'A taxa de cliques',
+      texto: 'De cada 100 vezes que um anúncio aparece, quantas pessoas clicam. O Grants exige 5% no mês; em vermelho, o que está abaixo.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'google-ads-conferencia.palavras',
+      titulo: 'As palavras que puxam para baixo',
+      texto: 'As palavras ligadas que apareceram mais de 100 vezes na semana com menos de 3% de cliques, da que mais pesa para a que menos pesa.',
+      seAusente: 'pular',
+    },
+  ],
+  tarefas: [
+    {
+      id: 'agir-na-conferencia-do-google-ads',
+      titulo: 'Agir quando a conferência pede atenção',
+      exemplo: 'A conferência de segunda diz: pausar “previsao el nino” (2,7%) e “el nino quando acaba” (0,8%). A semana iria de 4,3% para 5,1%.',
+      quem: 'Só administradores',
+      passos: [
+        'Toque no aviso “Google Ads: precisa de atenção” ou abra Configurações › Google Ads.',
+        'Leia “O que fazer”: é a sugestão que mais ajuda, com os números de ontem.',
+        'Abra o painel do Google Ads (ads.google.com) com a conta da filial e faça a mudança: pausar a palavra, corrigir o anúncio ou bloquear a busca.',
+        'No dia seguinte, confira aqui se a taxa voltou para cima de 5%. Para ver na hora, toque em “Conferir agora”.',
+      ],
+      dica: 'Pausar não apaga: para desfazer, basta ligar a palavra de novo no painel do Google Ads.',
+    },
+  ],
+  perguntas: [
+    {
+      id: 'por-que-5-por-cento',
+      pergunta: 'Por que 5% de taxa de cliques?',
+      resposta: 'É regra do Google Ad Grants: a conta precisa ter pelo menos 5% de cliques por vez que o anúncio aparece, em cada mês. Se ficar dois meses seguidos abaixo, o Google suspende a conta até ela ser corrigida. Por isso a conferência olha ontem, a semana e o mês.',
+      termos: ['ctr', 'taxa de cliques', 'grants', 'suspensão', 'mínimo', 'cinco por cento'],
+    },
+    {
+      id: 'conferencia-nao-rodou',
+      pergunta: 'A conferência diz que não rodou. O que faço?',
+      resposta: 'A frase em vermelho diz o motivo. Se a autorização expirou, reconecte em Configurações › E-mail dos setores › 7. Google Ads. Se o Google diz que o projeto não tem acesso à API, é preciso pedir o acesso Explorer no Google Cloud (veja “Conectar o Google Ads”). O aviso dessa falha chega uma vez só, não todo dia.',
+      termos: ['erro', 'falhou', 'não rodou', 'explorer', 'acesso à api', 'expirou'],
+    },
+    {
+      id: 'conferencia-muda-a-conta',
+      pergunta: 'A conferência mexe nos anúncios?',
+      resposta: 'Não. Ela só lê a conta do Google Ads. Toda mudança é feita por uma pessoa no painel do Google, depois de olhar a sugestão.',
+      termos: ['pausa sozinho', 'automático', 'altera', 'muda'],
+    },
+  ],
+  relacionadas: ['/configuracoes'],
+}
+
+export const guias: GuiaDaArea[] = [ACESSOS, USUARIOS, CONFIGURACOES, WHATSAPP, VOZ, GOOGLE_ADS, PERFIL]
