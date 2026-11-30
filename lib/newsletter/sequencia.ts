@@ -185,3 +185,74 @@ export function passoVencido(dados: { inicio: string | Date; passo: number; agor
   const venceEm = inicio + DIAS_DA_SEQUENCIA[proximo - 1] * 86_400_000
   return (dados.agora ?? new Date()).getTime() >= venceEm ? proximo : null
 }
+
+/**
+ * A hora em que a rotina diária roda, em UTC (vercel.json, "40 13 * * *": 10h40 no Rio). Mudou lá, muda aqui: a lista
+ * de inscritos usa isto para dizer o dia em que a próxima mensagem sai de verdade, e não o dia em que ela venceu.
+ */
+export const ROTINA_UTC = { hora: 13, minuto: 40 } as const
+
+/** A primeira rodada da rotina a partir de um instante. */
+export function rodadaSeguinte(instante: number): number {
+  const d = new Date(instante)
+  let rodada = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), ROTINA_UTC.hora, ROTINA_UTC.minuto)
+  if (rodada < instante) rodada += 86_400_000
+  return rodada
+}
+
+/** A linha de newsletter_sequencia que a tela de inscritos lê. */
+export type NoFunil = { inicio: string; passo: number; enviado_em: string | null; regiao: Regiao | null }
+
+export type EtapaNoFunil = {
+  /** fora: não entrou na sequência. fila: entrou, nada saiu ainda. andamento: recebeu parte. concluiu: recebeu as 4. parada: não recebe mais (saiu da lista ou endereço inválido). */
+  tipo: 'fora' | 'fila' | 'andamento' | 'concluiu' | 'parada'
+  /** Quantas mensagens já saíram (0 a 4). */
+  recebidas: number
+  /** O texto curto da etapa: "Recebeu 2 de 4". */
+  rotulo: string
+  /** A linha de baixo: o que vem a seguir, ou por que parou. Vazia quando não há o que dizer. */
+  detalhe: string
+  /** Quando sai a próxima, se vai sair (ISO): a rodada da rotina em que ela vence. */
+  proximaEm: string | null
+  /** O que a pessoa respondeu na primeira mensagem, em palavras. Vazio enquanto a pergunta não chegou a ela. */
+  regiao: string
+}
+
+/**
+ * Em que parte da sequência de boas-vindas um inscrito está, para a lista de inscritos (30/11/2026). Módulo puro,
+ * conferido em scripts/conferir-newsletter-sequencia.ts. `ligada` é a chave da sequência na Configuração: desligada,
+ * a próxima mensagem não sai, e a tela diz isso em vez de prometer uma data.
+ */
+export function etapaNoFunil(dados: {
+  funil: NoFunil | null
+  estado: string
+  ligada: boolean
+  /** A inscrição é anterior ao dia em que a sequência foi ligada (ou ela nunca foi). */
+  entrouAntes: boolean
+}): EtapaNoFunil {
+  const { funil, estado, ligada } = dados
+  const regiao = funil?.regiao === 'rj' ? 'Mora no estado do Rio' : funil?.regiao === 'fora' ? 'Mora fora do estado do Rio' : ''
+  const recebidas = funil ? Math.max(0, Math.min(TOTAL_DE_PASSOS, Math.trunc(Number(funil.passo) || 0))) : 0
+  // Sem linha, ou com a linha que a página da pergunta cria para quem respondeu sem estar na sequência (passo 4,
+  // nenhum envio): a pessoa não recebe as mensagens automáticas.
+  if (!funil || (recebidas >= TOTAL_DE_PASSOS && !funil.enviado_em)) {
+    const detalhe = dados.entrouAntes ? 'Entrou antes de a sequência ser ligada' : 'Não recebe as mensagens automáticas'
+    return { tipo: 'fora', recebidas: 0, rotulo: 'Fora da sequência', detalhe, proximaEm: null, regiao }
+  }
+  const regiaoDita = recebidas >= 1 && !regiao ? 'Não respondeu onde mora' : regiao
+  if (recebidas >= TOTAL_DE_PASSOS) {
+    return { tipo: 'concluiu', recebidas, rotulo: `Concluiu: ${TOTAL_DE_PASSOS} de ${TOTAL_DE_PASSOS}`, detalhe: '', proximaEm: null, regiao: regiaoDita }
+  }
+  const rotulo = recebidas === 0 ? 'Na fila' : `Recebeu ${recebidas} de ${TOTAL_DE_PASSOS}`
+  if (estado !== 'confirmado') {
+    const porque = estado === 'pendente' ? 'Parada até confirmar o e-mail' : estado === 'descadastrado' ? 'Parada: saiu da lista' : 'Parada: endereço inválido'
+    // Quem só falta confirmar volta a andar quando confirmar; quem saiu ou teve o endereço devolvido, não.
+    return { tipo: estado === 'pendente' ? (recebidas === 0 ? 'fila' : 'andamento') : 'parada', recebidas, rotulo, detalhe: porque, proximaEm: null, regiao: regiaoDita }
+  }
+  if (!ligada) {
+    return { tipo: recebidas === 0 ? 'fila' : 'andamento', recebidas, rotulo, detalhe: 'Sequência desligada', proximaEm: null, regiao: regiaoDita }
+  }
+  const inicio = new Date(funil.inicio).getTime()
+  const proximaEm = Number.isNaN(inicio) ? null : new Date(rodadaSeguinte(inicio + DIAS_DA_SEQUENCIA[recebidas] * 86_400_000)).toISOString()
+  return { tipo: recebidas === 0 ? 'fila' : 'andamento', recebidas, rotulo, detalhe: `${recebidas + 1}ª mensagem`, proximaEm, regiao: regiaoDita }
+}
