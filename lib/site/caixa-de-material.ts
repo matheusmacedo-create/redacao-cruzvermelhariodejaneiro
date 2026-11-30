@@ -49,6 +49,11 @@
  *    e a caixa só oferece a versão para imprimir.
  *  Continuam sem caixa de material: voluntariado e notícias datadas.
  *
+ * TRÊS ENDEREÇOS A MAIS (30/11/2026, pautas em alta). De 76 para 79 matérias na lista:
+ *  - `verao`: queimadura de água-viva e desidratação no calor, publicadas em 16 e 23/11 sem caixa de material.
+ *  - `plano-familiar`: "Níveis de alerta da Defesa Civil do RJ: o que fazer", matéria nova sobre o plano estadual de
+ *    chuvas 2026/2027 (entra na lista antes de ser publicada; o endereço só vale quando ela sair com este slug).
+ *
  * A CAIXA SÓ SOBE COM O ARQUIVO NO AR. O PDF é publicado pelo repositório do site; na hora de gerar a página, a
  * publicação confere se ele responde (lib/site/material-no-ar.ts) e, se não, a página sai sem a caixa, com o motivo
  * no aviso. A prévia do hub mostra a caixa sempre: ela não confere o site.
@@ -102,12 +107,15 @@ export const MATERIAS_COM_A_LISTA_DO_KIT: Readonly<Record<Variante, readonly str
     'insolacao-sintomas-e-o-que-fazer',
     'afogamento-prevencao-e-o-que-fazer',
     'helicoptero-dos-bombeiros-na-praia-o-que-fazer-e-o-que-evitar',
+    'queimadura-de-agua-viva-o-que-fazer',
+    'desidratacao-sintomas-e-o-que-fazer',
   ],
   'plano-familiar': [
     'plano-familiar-de-emergencia-no-rio',
     'alerta-da-defesa-civil-no-celular-como-funciona-no-rio',
     'sms-40199-como-receber-alertas-da-defesa-civil-no-rio',
     'estagios-operacionais-do-rio-o-que-significa-cada-nivel',
+    'niveis-de-alerta-da-defesa-civil-do-rj-o-que-fazer',
   ],
   mochila: [
     'sirene-da-defesa-civil-o-que-fazer-quando-toca',

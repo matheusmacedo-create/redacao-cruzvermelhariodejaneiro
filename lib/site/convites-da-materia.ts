@@ -120,13 +120,27 @@ export const ACEITE_DA_CAIXA_DE_NOTICIAS =
   + 'e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista '
   + 'a qualquer momento pelo link presente em todas as mensagens.'
 
+/** O endereço da caixa de notícias dentro da matéria: é para onde o atalho do alto leva. */
+export const ANCORA_DA_CAIXA_DE_NOTICIAS = 'receber-noticias'
+
+/**
+ * O atalho do alto para a caixa de notícias (30/11/2026). É o mesmo atalho da caixa de material
+ * (`htmlDoAtalhoDoMaterial`, lib/site/caixa-de-material.ts, 27/11/2026), agora também nas matérias que terminam na
+ * caixa da newsletter: de 12 a 27/11/2026 só 20 de 170 leitores medidos chegaram ao fim da página, e até então essas
+ * matérias não tinham nenhum caminho do alto até a inscrição. Usa as classes e o estilo do atalho do material (uma
+ * página tem uma caixa ou a outra, nunca as duas) e é só um link: não repete o formulário. Advertorial não leva.
+ */
+export function htmlDoAtalhoDasNoticias(): string {
+  return `<p class="news-material-atalho"><a href="#${ANCORA_DA_CAIXA_DE_NOTICIAS}"><span class="news-material-atalho-olho">Gratuito, no seu e‑mail</span><span class="news-material-atalho-texto">Receba as notícias da Cruz Vermelha Brasileira Rio de Janeiro</span></a></p>`
+}
+
 /**
  * A caixa "Receba as notícias no seu e-mail". Mesmas escolhas da caixa de material, para o celular de quem tem mais
  * de 50 anos: rótulo escrito, letra de 18 px, campo e botão de 56 px, o e-mail obrigatório e o WhatsApp opcional.
  * Funciona sem JavaScript.
  */
 export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE_INSCRICAO_PADRAO): string {
-  return `<aside class="news-material news-assine" aria-labelledby="news-material-titulo" data-variante="${escapar(editoria.id)}" data-evento="newsletter_inscrever">
+  return `<aside class="news-material news-assine" id="${ANCORA_DA_CAIXA_DE_NOTICIAS}" aria-labelledby="news-material-titulo" data-variante="${escapar(editoria.id)}" data-evento="newsletter_inscrever">
             <p class="news-material-olho">Newsletter</p>
             <h2 id="news-material-titulo">Receba as notícias da Cruz Vermelha do Rio no seu e‑mail</h2>
             <p class="news-material-texto">Orientações de primeiros socorros, preparo para emergências e o trabalho dos voluntários. É gratuito e você sai da lista quando quiser.</p>

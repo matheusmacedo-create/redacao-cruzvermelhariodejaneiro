@@ -7,7 +7,7 @@ import { svgDaMarca } from '@/lib/marcas'
 import { alternativasDaPagina } from '@/lib/site/traducoes'
 import { ehAudioDeNarracao } from '@/lib/voz/regras'
 import { CSS_DA_CAIXA_DE_MATERIAL, SCRIPT_DA_CAIXA_DE_MATERIAL, caixaDaMateria, htmlDaCaixaDeMaterial, htmlDoAtalhoDoMaterial } from '@/lib/site/caixa-de-material'
-import { CSS_DOS_CONVITES, conviteDaMateria, htmlDaCaixaDeNoticias, htmlDeComoAjudar, htmlDoConvite } from '@/lib/site/convites-da-materia'
+import { CSS_DOS_CONVITES, conviteDaMateria, htmlDaCaixaDeNoticias, htmlDeComoAjudar, htmlDoAtalhoDasNoticias, htmlDoConvite } from '@/lib/site/convites-da-materia'
 import { editoriaDaMateria } from '@/lib/site/editorias'
 export { escapar } from '@/lib/site/esqueleto'
 import { CAMINHO_DAS_ACOES, dataDaAcaoLegivel } from '@/lib/site/marca-de-acao'
@@ -568,7 +568,7 @@ export function montarPaginaDoArtigo(dados: DadosDoArtigo): string {
           </header>
           ${ouca}
           ${htmlDaCapa}
-          ${caixa ? htmlDoAtalhoDoMaterial(caixa) : ''}
+          ${caixa ? htmlDoAtalhoDoMaterial(caixa) : caixaDeNoticias ? htmlDoAtalhoDasNoticias() : ''}
           <div class="news-body">
       ${htmlDoCorpo}
           </div>

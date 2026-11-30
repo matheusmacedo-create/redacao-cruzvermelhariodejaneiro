@@ -729,6 +729,7 @@ História e Rio, e o guia do kit em Emergências; (2) a caixa “Receba as notí
 tem a caixa do kit — é a inscrição comum da rota, com `origem=materia` e o evento `newsletter_inscrever` no GA4; e
 (3) “Como ajudar” na coluna lateral, com doação e voluntariado em botões. O chapéu da matéria passou a ser a editoria.
 Matéria já no ar só ganha isso ao ser regerada. `npx tsx scripts/conferir-convites-da-materia.ts` confere.
+Desde 30/11/2026 a matéria que termina na caixa de notícias também tem o atalho do alto (`htmlDoAtalhoDasNoticias`, o mesmo desenho do atalho da caixa de material, apontando para `#receber-noticias`): de 12 a 27/11/2026 só 20 de 170 leitores medidos chegaram ao fim da página. Advertorial continua sem atalho e sem caixa.
 
 **Caixa da lista do kit** (09/11/2026). Desde 11/11/2026 são dois materiais: as matérias da variante `emergencia`
 entregam `kit-de-emergencia`, e as da variante `primeiros-socorros` entregam `kit-de-primeiros-socorros`, que também

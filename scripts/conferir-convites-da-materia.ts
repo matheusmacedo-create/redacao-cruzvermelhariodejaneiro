@@ -44,6 +44,10 @@ ok(voluntariado.includes('data-evento="newsletter_inscrever"') && voluntariado.i
 ok(voluntariado.includes("origem: 'materia', whatsapp:"), 'o script manda a origem também no envio em JSON')
 ok(quantos(voluntariado, 'name="whatsapp"') === 1 && quantos(voluntariado, 'name="consentimento_whatsapp"') === 1 && voluntariado.includes('consentimento_whatsapp: d.get('), 'a caixa tem o WhatsApp opcional, com a autorização própria, e o script manda os dois')
 ok(voluntariado.indexOf('news-convite"') > voluntariado.indexOf('class="news-body"') && voluntariado.indexOf('news-convite"') < voluntariado.indexOf('news-assine'), 'ordem: texto, convite, newsletter')
+// O atalho do alto para a newsletter (30/11/2026): o mesmo da caixa de material, apontando para a caixa de notícias.
+ok(quantos(voluntariado, '<p class="news-material-atalho"><a href="#receber-noticias">') === 1 && voluntariado.includes('id="receber-noticias"'), 'a matéria com a caixa de notícias tem o atalho do alto, e ele aponta para a caixa')
+ok(voluntariado.indexOf('news-material-atalho"><a') < voluntariado.indexOf('<div class="news-body">') && voluntariado.indexOf('<div class="news-body">') < voluntariado.indexOf('id="receber-noticias"'), 'o atalho vem antes do texto, e a caixa, depois')
+ok(voluntariado.includes('Receba as notícias da Cruz Vermelha Brasileira Rio de Janeiro') && !voluntariado.includes('Cruz Vermelha RJ'), 'o atalho usa o nome completo da filial')
 ok(voluntariado.includes('<p class="kicker">Voluntariado</p>'), 'o chapéu da matéria é a editoria')
 ok(voluntariado.includes('class="rail-ajudar"') && voluntariado.includes('href="/doe/">Doe para a filial') && !voluntariado.includes('class="rail-cta"'), '"Como ajudar" na coluna lateral, com doação e voluntariado em botões')
 ok(problemasDaPagina(voluntariado).length === 0, `a guarda da página aceita: ${problemasDaPagina(voluntariado).join('; ')}`)
@@ -57,9 +61,11 @@ ok(clima.includes('data-convite="kit"') && clima.includes('href="/kit-de-emergen
 const comKit = montarPaginaDoArtigo({ ...base, titulo: 'Sirene da Defesa Civil: o que fazer quando toca', slug: 'sirene-da-defesa-civil-o-que-fazer-quando-toca' })
 ok(comKit.includes('class="news-material"') && !comKit.includes('news-assine') && !comKit.includes('data-convite='), 'emergência com a caixa do kit: só ela (sem newsletter repetida, sem convite do kit)')
 ok(quantos(comKit, '<form') === 1, 'e um formulário só')
+ok(!comKit.includes('#receber-noticias') && comKit.includes('href="#receber-material"'), 'com a caixa do kit, o atalho é o do material, não o da newsletter')
 
 const advertorial = montarPaginaDoArtigo({ ...base, titulo: 'Curso de punção venosa: para quem é', slug: 'curso-de-puncao-venosa-x', rastreio: { pixel: '1', botao: 'https://escola.cursoscruzvermelha.org/c/x' } })
 ok(!advertorial.includes('data-convite=') && !advertorial.includes('news-assine') && !advertorial.includes('<form'), 'advertorial: nenhum convite e nenhuma caixa (o clique é o da matrícula)')
+ok(!advertorial.includes('news-material-atalho'), 'advertorial: nenhum atalho do alto')
 ok(advertorial.includes('<p class="kicker">Divulgação de curso</p>'), 'e continua identificado como divulgação de curso')
 
 console.log(falhas ? `\n${falhas} falha(s).` : '\nTudo certo.')
