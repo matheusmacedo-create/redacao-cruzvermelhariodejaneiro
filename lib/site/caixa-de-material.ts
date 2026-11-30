@@ -332,6 +332,15 @@ export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA
 export const ANCORA_DA_CAIXA = 'receber-material'
 
 /**
+ * A conversão "Cadastro no site (e-mail e WhatsApp)" do Google Ads (30/11/2026): ação principal, meta "Enviar
+ * formulário de lead", contagem uma por clique. As caixas mandam direto pela tag, com o pedido aceito, sem depender
+ * da importação do GA4; por isso o `material_pedido` NÃO deve ser importado no Google Ads (contaria duas vezes). A
+ * caixa dos guias do site manda a mesma (scripts/gerar_institucional.py, no repositório do site); a home não manda:
+ * lá a inscrição já conta pelo `newsletter_signup`, que é principal. Não é segredo: está no código de toda página.
+ */
+export const CONVERSAO_DO_GOOGLE_ADS = { conta: 'AW-18530820790', enviarPara: 'AW-18530820790/iEQbCL-JhMIdELbFl4RF' } as const
+
+/**
  * O atalho do alto da matéria (27/11/2026): uma linha, logo antes do texto, que leva à caixa do fim.
  *
  * No celular, a caixa fica a 70% da página ou mais (de 8 a 13 telas abaixo do título), e de 12 a 27/11/2026 só 20 de
@@ -368,8 +377,9 @@ export const CSS_DA_CAIXA_DE_MATERIAL = `.news-material{margin:40px 0 0;padding:
  * Medição: com o pedido aceito, o evento do material (`kit_pedir`) vai ao GA4 pelo gtag que a página já carrega, com
  * `origem` = "materia" e `tipo` = a variante da caixa; a matéria é a página do evento. Junto vai `material_pedido`
  * (`tipo` = o material, ou "newsletter" na caixa de notícias, que não tem material): é o evento comum a todas as caixas
- * de e-mail do site — guias, matérias e home — e o único que o Google Ads importa como conversão principal. Por isso o
- * evento próprio não deve ser importado junto: contaria o mesmo pedido duas vezes. Sem gtag, nada é enviado.
+ * de e-mail do site — guias, matérias e home —, para o GA4. Para o Google Ads vai, também só com o pedido aceito, a
+ * conversão direta `CONVERSAO_DO_GOOGLE_ADS` (acima); nenhum evento do GA4 desta caixa deve ser importado lá, senão o
+ * mesmo pedido conta duas vezes. Sem gtag, nada é enviado.
  */
 export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
       (function(){
@@ -395,6 +405,7 @@ export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
                 f.hidden = true; if (guia) guia.hidden = false;
                 try { if (typeof window.gtag === 'function') window.gtag('event', caixa.getAttribute('data-evento'), { origem: 'materia', tipo: caixa.getAttribute('data-variante') }); } catch (e) {}
                 try { if (typeof window.gtag === 'function') window.gtag('event', 'material_pedido', { origem: 'materia', tipo: String(d.get('material') || '') || 'newsletter' }); } catch (e) {}
+                try { if (typeof window.gtag === 'function') { window.gtag('config', '${CONVERSAO_DO_GOOGLE_ADS.conta}', { send_page_view: false }); window.gtag('event', 'conversion', { send_to: '${CONVERSAO_DO_GOOGLE_ADS.enviarPara}' }); } } catch (e) {}
                 try { if (typeof window.gtag === 'function' && String(d.get('whatsapp') || '').replace(/\\D/g, '')) window.gtag('event', 'whatsapp_deixado', { origem: 'materia' }); } catch (e) {}
               } else {
                 r.setAttribute('data-erro', '1'); r.textContent = (resp && resp.erro) || 'Não foi possível concluir agora. Tente de novo.';

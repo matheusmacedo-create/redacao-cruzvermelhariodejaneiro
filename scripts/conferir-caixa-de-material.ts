@@ -87,9 +87,17 @@ ok(comCaixa.includes('<p class="news-material-guia" hidden>') && comCaixa.includ
 ok(comCaixa.includes('.news-material [hidden]{display:none}') && comCaixa.includes('min-height:52px') && comCaixa.includes('font-size:17px'), 'o estilo vem junto: [hidden] some de verdade, campo e botão com 52 px e letra de 17 px')
 ok(comCaixa.includes("window.gtag('event', caixa.getAttribute('data-evento')") && comCaixa.includes('data-evento="kit_pedir"') && comCaixa.includes('data-variante="emergencia"'), 'o script mede o pedido aceito (kit_pedir, com a variante)')
 ok(comCaixa.includes("window.gtag('event', 'material_pedido', { origem: 'materia', tipo: String(d.get('material') || '') || 'newsletter' })"),
-  'o pedido aceito manda também material_pedido, o evento comum que o Google Ads conta (tipo = o material; "newsletter" na caixa de notícias)')
+  'o pedido aceito manda também material_pedido, o evento comum das caixas no GA4 (tipo = o material; "newsletter" na caixa de notícias)')
 ok(comCaixa.indexOf("'material_pedido'") > comCaixa.indexOf('if (resp && resp.ok)') && comCaixa.indexOf("'material_pedido'") < comCaixa.indexOf('} else {', comCaixa.indexOf('if (resp && resp.ok)')),
   'material_pedido só sai com o pedido aceito pela rota, nunca no erro')
+{
+  const sucesso = comCaixa.indexOf('if (resp && resp.ok)')
+  const erro = comCaixa.indexOf('} else {', sucesso)
+  const conversao = comCaixa.indexOf("window.gtag('event', 'conversion', { send_to: 'AW-18530820790/iEQbCL-JhMIdELbFl4RF' })")
+  ok(conversao > sucesso && conversao < erro && comCaixa.split("'conversion'").length - 1 === 1,
+    'a conversão do Google Ads sai uma vez, e só com o pedido aceito (nunca ao abrir a página nem no erro)')
+  ok(comCaixa.includes("window.gtag('config', 'AW-18530820790', { send_page_view: false })"), 'a conversão leva a conta do Google Ads, sem contar visita')
+}
 ok(comCaixa.indexOf('class="news-material"') > comCaixa.indexOf('class="news-body"') && comCaixa.indexOf('class="news-material"') < comCaixa.indexOf('class="news-source"'), 'a caixa fica depois do texto e antes da linha "Publicado por"')
 ok((comCaixa.match(/class="news-material"/g) ?? []).length === 1, 'uma caixa só por página')
 ok(problemasDaPagina(comCaixa).length === 0, `a guarda da página aceita a matéria com a caixa: ${problemasDaPagina(comCaixa).join('; ')}`)
