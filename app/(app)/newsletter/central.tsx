@@ -14,7 +14,7 @@ import {
   adicionarInscrito, apagarInscrito, definirSequenciaDeBoasVindas, ligarFormularioDoSite, reenviarConvite,
   reenviarConvitesPendentes,
 } from '@/app/actions/newsletter'
-import { DIAS_DA_SEQUENCIA, mensagemDaSequencia } from '@/lib/newsletter/sequencia'
+import { DIAS_DA_SEQUENCIA, TOTAL_DE_PASSOS, etapaNoFunil, mensagemDaSequencia, type NoFunil } from '@/lib/newsletter/sequencia'
 import { resumoDosDias, type Dia } from '@/lib/newsletter/crescimento'
 
 export type Inscrito = {
@@ -28,6 +28,8 @@ export type Inscrito = {
   descadastrado_em: string | null
   /** 55 + DDD + número, quando a pessoa deixou o WhatsApp com a autorização própria. */
   whatsapp?: string | null
+  /** A linha da sequência de boas-vindas, quando a pessoa entrou nela. */
+  funil?: NoFunil | null
 }
 
 /** O número como se lê: (21) 98765-4321. O que não estiver no formato gravado aparece como veio. */
@@ -47,7 +49,7 @@ export type Edicao = {
 
 type Contagens = { total: number; confirmados: number; pendentes: number; descadastrados: number; invalidos: number; comWhatsapp: number }
 type Mes = { chave: string; rotulo: string; quantos: number }
-type Sequencia = { ligada: boolean; emAndamento: number; doRio: number; deFora: number; podeLigar: boolean }
+type Sequencia = { ligada: boolean; ligadaEm: string | null; agora: string; emAndamento: number; doRio: number; deFora: number; podeLigar: boolean }
 
 /**
  * O tom de cada situação.
@@ -71,10 +73,28 @@ const FILTROS = [
   { id: 'invalido', rotulo: 'Inválidos' },
 ] as const
 
+// Sempre no horário do Rio: a página é montada no servidor (em UTC) e depois no navegador; sem o fuso fixo, a hora
+// de uma inscrição feita às 22h mudaria de dia entre um e outro.
+const FUSO = 'America/Sao_Paulo'
+
 function dataCurta(iso: string | null): string {
   if (!iso) return '—'
   const d = new Date(iso)
-  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: FUSO })
+}
+
+/** "14:32", no horário do Rio. */
+function hora(iso: string | null): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: FUSO })
+}
+
+/** "02/12, por volta das 10:40", para a próxima mensagem da sequência (a rotina diária leva alguns minutos). */
+function diaEHora(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', timeZone: FUSO })}, por volta das ${hora(iso)}`
 }
 
 /**
@@ -257,6 +277,7 @@ export function Central({
             podeApagar={podeApagar}
             executar={executar}
             processando={processando}
+            sequencia={sequencia}
           />
 
           {truncada && (
@@ -735,7 +756,40 @@ function FormularioManual({ executar, processando, fechar }: {
   )
 }
 
-function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
+/**
+ * Em que parte da sequência de boas-vindas a pessoa está (30/11/2026): quatro marcas, uma por mensagem, cheias as que
+ * já saíram, e embaixo o que vem a seguir. As marcas nunca falam sozinhas: o rótulo diz o mesmo em palavras.
+ */
+function EtapaDoFunil({ inscrito, sequencia, compacta }: { inscrito: Inscrito; sequencia: Sequencia; compacta?: boolean }) {
+  const ligadaEm = sequencia.ligadaEm ? new Date(sequencia.ligadaEm).getTime() : null
+  const etapa = etapaNoFunil({
+    funil: inscrito.funil ?? null,
+    estado: inscrito.estado,
+    ligada: sequencia.ligada,
+    entrouAntes: ligadaEm === null || new Date(inscrito.created_at).getTime() < ligadaEm,
+  })
+  const proxima = etapa.proximaEm
+    ? (new Date(etapa.proximaEm).getTime() <= new Date(sequencia.agora).getTime() ? `${etapa.detalhe}: sai no próximo envio` : `${etapa.detalhe} em ${diaEHora(etapa.proximaEm)}`)
+    : etapa.detalhe
+  const cor = etapa.tipo === 'concluiu' ? 'bg-success' : etapa.tipo === 'parada' ? 'bg-muted-foreground' : 'bg-primary'
+  return (
+    <div className={cn('text-xs text-muted-foreground', compacta && 'mt-1.5')}>
+      {etapa.tipo !== 'fora' && (
+        <span className="mb-1 flex gap-1" aria-hidden>
+          {Array.from({ length: TOTAL_DE_PASSOS }, (_, n) => (
+            <span key={n} className={cn('h-1.5 w-5 rounded-full', n < etapa.recebidas ? cor : 'bg-border')} />
+          ))}
+        </span>
+      )}
+      <p className={cn('font-medium', etapa.tipo === 'fora' ? 'text-muted-foreground' : 'text-foreground')}>{etapa.rotulo}</p>
+      {proxima && <p>{proxima}</p>}
+      {etapa.regiao && <p>{etapa.regiao}</p>}
+    </div>
+  )
+}
+
+function Tabela({ lista, vazia, buscando, podeApagar, executar, processando, sequencia }: {
+  sequencia: Sequencia
   lista: Inscrito[]
   vazia: boolean
   /** Há termo de busca digitado — muda o que a lista vazia significa. */
@@ -825,9 +879,10 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
             {i.whatsapp && <p className="text-sm tabular-nums text-muted-foreground">WhatsApp {whatsappLegivel(i.whatsapp)}</p>}
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className={cn('rounded-md px-2 py-0.5 font-medium', TOM[i.estado])}>{rotuloDoEstado(i.estado)}</span>
-              <span>desde {dataCurta(i.created_at)}</span>
+              <span className="tabular-nums">desde {dataCurta(i.created_at)} às {hora(i.created_at)}</span>
               <span className="capitalize">· {i.origem}</span>
             </p>
+            <EtapaDoFunil inscrito={i} sequencia={sequencia} compacta />
           </div>
           {acoes(i)}
         </li>
@@ -842,6 +897,7 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
             <th className="px-4 py-3 font-semibold">Origem</th>
             <th className="px-4 py-3 font-semibold">Inscrição</th>
             <th className="px-4 py-3 font-semibold">Confirmação</th>
+            <th className="px-4 py-3 font-semibold">Sequência</th>
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -859,8 +915,13 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando }: {
                 </span>
               </td>
               <td className="px-4 py-3 text-xs capitalize text-muted-foreground">{i.origem}</td>
-              <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">{dataCurta(i.created_at)}</td>
-              <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">{dataCurta(i.confirmado_em)}</td>
+              <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
+                {dataCurta(i.created_at)}<br />{hora(i.created_at)}
+              </td>
+              <td className="px-4 py-3 text-xs tabular-nums text-muted-foreground">
+                {dataCurta(i.confirmado_em)}{i.confirmado_em && <><br />{hora(i.confirmado_em)}</>}
+              </td>
+              <td className="px-4 py-3"><EtapaDoFunil inscrito={i} sequencia={sequencia} /></td>
               <td className="px-4 py-3">{acoes(i)}</td>
             </tr>
           ))}

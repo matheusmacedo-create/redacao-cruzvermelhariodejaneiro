@@ -85,10 +85,19 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     const { count } = await q
     return count ?? 0
   }
-  const [{ data: ajustes }, emAndamento, doRio, deFora] = await Promise.all([
-    admin.from('newsletter_config').select('sequencia_ligada').eq('workspace_id', espaco).maybeSingle(),
+  const [{ data: ajustes }, emAndamento, doRio, deFora, { data: noFunil }] = await Promise.all([
+    admin.from('newsletter_config').select('sequencia_ligada, sequencia_ligada_em').eq('workspace_id', espaco).maybeSingle(),
     contarNaSequencia('andamento'), contarNaSequencia('rj'), contarNaSequencia('fora'),
+    // Em que parte da sequência cada pessoa da lista está (30/11/2026). Pelo espaço, e não pelos ids da tela: 500
+    // ids num filtro estouram o tamanho do endereço da consulta. A linha é pequena, e a lista inteira cabe.
+    admin.from('newsletter_sequencia').select('inscrito_id, inicio, passo, enviado_em, regiao')
+      .eq('workspace_id', espaco).limit(50_000),
   ])
+  const funilPorInscrito = new Map((noFunil ?? []).map((l) => [l.inscrito_id as string, {
+    inicio: String(l.inicio), passo: Number(l.passo), enviado_em: (l.enviado_em as string | null) ?? null,
+    regiao: (l.regiao as 'rj' | 'fora' | null) ?? null,
+  }]))
+  for (const i of inscritos) i.funil = funilPorInscrito.get(i.id) ?? null
 
   // Inscrições por dia, nos últimos 30 dias (lib/newsletter/crescimento.ts). Consulta própria, só do período: a
   // do gráfico mensal traz a base inteira e pode ser cortada pelo teto de linhas do banco (ARQUITETURA §10.8). Do
@@ -150,7 +159,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           remetente: remetente(),
           responderPara: respostaPara() ?? '',
         }}
-        sequencia={{ ligada: ajustes?.sequencia_ligada === true, emAndamento, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
+        sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}
         abaInicial={aba}

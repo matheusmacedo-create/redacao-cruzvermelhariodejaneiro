@@ -2,7 +2,7 @@
  * Confere a sequência de boas-vindas da newsletter: os dias, as variantes por região e as mensagens montadas.
  * Rodar: npx tsx scripts/conferir-newsletter-sequencia.ts
  */
-import { DIAS_DA_SEQUENCIA, TOTAL_DE_PASSOS, mensagemDaSequencia, passoVencido } from '../lib/newsletter/sequencia'
+import { DIAS_DA_SEQUENCIA, TOTAL_DE_PASSOS, etapaNoFunil, mensagemDaSequencia, passoVencido, rodadaSeguinte } from '../lib/newsletter/sequencia'
 import { emailDaSequencia } from '../lib/newsletter/modelo'
 
 let falhas = 0
@@ -47,6 +47,27 @@ ok(p3nada.botao.url === p3fora.botao.url && Boolean(p3nada.rodape?.url.includes(
 const p4rj = mensagemDaSequencia(4, { regiao: 'rj', urlDaRegiao })!, p4fora = mensagemDaSequencia(4, { regiao: 'fora', urlDaRegiao })!
 ok(p4rj.botao.url.includes('/voluntariado/cadastro/') && p4fora.botao.url.includes('/doe/') && !p4fora.rodape, 'a quarta: voluntariado para o Rio, doação para fora')
 ok(mensagemDaSequencia(2, { regiao: 'fora', urlDaRegiao })!.botao.url.endsWith('#minha-lista'), 'a segunda leva à lista da família, com a âncora no fim do endereço')
+
+// A etapa no funil, na lista de inscritos.
+const linha = (passo: number, extra: Partial<{ enviado_em: string | null; regiao: 'rj' | 'fora' | null }> = {}) =>
+  ({ inicio: inicio.toISOString(), passo, enviado_em: passo > 0 ? em(1).toISOString() : null, regiao: null, ...extra })
+const base = { estado: 'confirmado', ligada: true, entrouAntes: false }
+const semLinha = etapaNoFunil({ ...base, funil: null, entrouAntes: true })
+ok(semLinha.tipo === 'fora' && semLinha.detalhe.includes('antes'), 'sem linha: fora da sequência, porque entrou antes')
+ok(etapaNoFunil({ ...base, funil: linha(4, { enviado_em: null, regiao: 'rj' }) }).tipo === 'fora', 'só respondeu a região, sem envio: fora da sequência')
+const fila = etapaNoFunil({ ...base, funil: linha(0) })
+// inicio às 12:00 UTC; a rotina roda às 13:40 UTC: a mensagem que vence às 12:00 sai às 13:40 do mesmo dia.
+const rodada = (dias: number) => new Date(em(dias).getTime() + 100 * 60_000).toISOString()
+ok(rodadaSeguinte(Date.parse('2026-12-03T14:00:00Z')) === Date.parse('2026-12-04T13:40:00Z') && rodadaSeguinte(Date.parse('2026-12-03T13:40:00Z')) === Date.parse('2026-12-03T13:40:00Z'), 'venceu depois da rotina do dia: sai na do dia seguinte')
+ok(fila.tipo === 'fila' && fila.proximaEm === rodada(2) && fila.regiao === '', 'na fila: a primeira no dia 2, sem falar de região')
+const meio = etapaNoFunil({ ...base, funil: linha(2) })
+ok(meio.rotulo === 'Recebeu 2 de 4' && meio.proximaEm === rodada(9) && meio.regiao === 'Não respondeu onde mora', 'recebeu 2: a terceira no dia 9')
+ok(etapaNoFunil({ ...base, funil: linha(1, { regiao: 'rj' }) }).regiao === 'Mora no estado do Rio', 'região respondida aparece')
+ok(etapaNoFunil({ ...base, funil: linha(4) }).tipo === 'concluiu', 'as quatro: concluiu')
+ok(etapaNoFunil({ ...base, ligada: false, funil: linha(1) }).proximaEm === null, 'sequência desligada: não promete data')
+ok(etapaNoFunil({ ...base, estado: 'descadastrado', funil: linha(1) }).tipo === 'parada', 'saiu da lista: parada')
+ok(etapaNoFunil({ ...base, estado: 'pendente', funil: linha(0) }).detalhe.includes('confirmar'), 'sem confirmar: espera a confirmação')
+ok(etapaNoFunil({ ...base, funil: linha(9 as number) }).recebidas === 4 && etapaNoFunil({ ...base, funil: linha(-2) }).recebidas === 0, 'passo torto fica entre 0 e 4')
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\ntudo certo')

@@ -56,7 +56,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia e por mês e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia e por mês e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se mora no estado do Rio), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
