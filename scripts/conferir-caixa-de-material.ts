@@ -86,6 +86,10 @@ ok(comCaixa.includes('<label class="news-material-rotulo" for="news-material-ema
 ok(comCaixa.includes('<p class="news-material-guia" hidden>') && comCaixa.includes('href="/kit-de-emergencia/#baixar"'), 'o link do guia existe, escondido até o envio, a partir da raiz do site')
 ok(comCaixa.includes('.news-material [hidden]{display:none}') && comCaixa.includes('min-height:52px') && comCaixa.includes('font-size:17px'), 'o estilo vem junto: [hidden] some de verdade, campo e botão com 52 px e letra de 17 px')
 ok(comCaixa.includes("window.gtag('event', caixa.getAttribute('data-evento')") && comCaixa.includes('data-evento="kit_pedir"') && comCaixa.includes('data-variante="emergencia"'), 'o script mede o pedido aceito (kit_pedir, com a variante)')
+ok(comCaixa.includes("window.gtag('event', 'material_pedido', { origem: 'materia', tipo: String(d.get('material') || '') || 'newsletter' })"),
+  'o pedido aceito manda também material_pedido, o evento comum que o Google Ads conta (tipo = o material; "newsletter" na caixa de notícias)')
+ok(comCaixa.indexOf("'material_pedido'") > comCaixa.indexOf('if (resp && resp.ok)') && comCaixa.indexOf("'material_pedido'") < comCaixa.indexOf('} else {', comCaixa.indexOf('if (resp && resp.ok)')),
+  'material_pedido só sai com o pedido aceito pela rota, nunca no erro')
 ok(comCaixa.indexOf('class="news-material"') > comCaixa.indexOf('class="news-body"') && comCaixa.indexOf('class="news-material"') < comCaixa.indexOf('class="news-source"'), 'a caixa fica depois do texto e antes da linha "Publicado por"')
 ok((comCaixa.match(/class="news-material"/g) ?? []).length === 1, 'uma caixa só por página')
 ok(problemasDaPagina(comCaixa).length === 0, `a guarda da página aceita a matéria com a caixa: ${problemasDaPagina(comCaixa).join('; ')}`)

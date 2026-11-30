@@ -6,6 +6,7 @@ import { normalizarWhatsapp, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/news
 import { montarCsv } from '../lib/newsletter/csv'
 import { KIT_DE_EMERGENCIA, MANUAL_DE_IDENTIDADE, urlDaListaDaFamilia } from '../lib/newsletter/materiais'
 import { emailDoMaterial } from '../lib/newsletter/modelo'
+import { blocoLigado } from '../lib/site/formulario-newsletter'
 
 let falhas = 0
 function igual(nome: string, obtido: unknown, esperado: unknown) {
@@ -60,6 +61,14 @@ igual('mensagem com lista: link no HTML', com.html.includes('?lista=4-1-0-1#minh
 igual('mensagem com lista: link no texto', com.texto.includes('?lista=4-1-0-1#minha-lista'), true)
 igual('mensagem com lista: o PDF continua', com.html.includes(KIT_DE_EMERGENCIA.arquivo), true)
 igual('mensagem sem lista: nada muda', sem.html.includes('lista da minha família') || sem.texto.includes('?lista='), false)
+
+// A home mede a inscrição aceita como as outras caixas: material_pedido (o que o Google Ads conta) e, com número,
+// whatsapp_deixado. Nada disso pode sair no erro.
+const home = blocoLigado('https://palacio.cruzvermelhariodejaneiro.org/api/newsletter/inscrever')
+const sucesso = home.slice(home.indexOf('if(resp&&resp.ok){'), home.indexOf('else{r.setAttribute'))
+igual('home: material_pedido no sucesso', sucesso.includes("window.gtag('event','material_pedido',{origem:'home',tipo:'newsletter'})"), true)
+igual('home: whatsapp_deixado só com número', sucesso.includes("if(/[0-9]/.test(String(d.get('whatsapp')||'')))window.gtag('event','whatsapp_deixado',{origem:'home'})"), true)
+igual('home: nada medido no erro', home.slice(home.indexOf('else{r.setAttribute')).includes('material_pedido'), false)
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\ntudo certo')
