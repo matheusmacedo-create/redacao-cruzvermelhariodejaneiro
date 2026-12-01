@@ -9,6 +9,8 @@ import { ehAudioDeNarracao } from '@/lib/voz/regras'
 import { CSS_DA_CAIXA_DE_MATERIAL, SCRIPT_DA_CAIXA_DE_MATERIAL, caixaDaMateria, htmlDaCaixaDeMaterial, htmlDoAtalhoDoMaterial } from '@/lib/site/caixa-de-material'
 import { CSS_DOS_CONVITES, conviteDaMateria, htmlDaCaixaDeNoticias, htmlDeComoAjudar, htmlDoConvite } from '@/lib/site/convites-da-materia'
 import { editoriaDaMateria } from '@/lib/site/editorias'
+import { ligarAssuntos } from '@/lib/site/links-de-assunto'
+import { trocarEnderecosQueMudaram } from '@/lib/site/enderecos-que-mudaram'
 export { escapar } from '@/lib/site/esqueleto'
 import { CAMINHO_DAS_ACOES, dataDaAcaoLegivel } from '@/lib/site/marca-de-acao'
 
@@ -389,7 +391,13 @@ export function montarPaginaDoArtigo(dados: DadosDoArtigo): string {
   const imagemPrioritaria = blocoCapa?.type === 'image' && arquivoDaCapa?.webp?.length
     ? { srcset: arquivoDaCapa.webp.map((v) => `${v.nome} ${v.largura}w`).join(', '), sizes: TAMANHOS, tipo: 'image/webp' }
     : undefined
-  const htmlDoCorpo = renderBlocos(corpoBlocos, ctx, dados.rastreio?.botao)
+  // Os links de assunto (lib/site/links-de-assunto.ts): a primeira vez que o texto cita uma busca do mapa, ela aponta
+  // para a página principal dessa busca. Só no site do Rio (o mapa é de páginas dele) e nunca no advertorial da escola.
+  // Antes, os links para fontes oficiais que mudaram de endereço (lib/site/enderecos-que-mudaram.ts), em todo site.
+  const ligarAoMapa = !dados.rastreio && HOSTS_DO_SITE.has(new URL(origem).hostname.toLowerCase())
+  const consertados = trocarEnderecosQueMudaram(corpoBlocos)
+  const blocosDoCorpo = ligarAoMapa ? ligarAssuntos(consertados, { caminho: new URL(canonica).pathname }).blocos : consertados
+  const htmlDoCorpo = renderBlocos(blocosDoCorpo, ctx, dados.rastreio?.botao)
 
   // As fotos da página, na ordem, com o endereço público e as medidas. A
   // primeira é o og:image — a miniatura que o WhatsApp e o Facebook mostram —,

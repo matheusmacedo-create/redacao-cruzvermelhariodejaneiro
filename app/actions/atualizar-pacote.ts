@@ -10,7 +10,8 @@ import { resumoDasMudancas, validarAtualizacao } from '@/lib/publicacao/atualiza
 /**
  * Importação no modo "atualizar": corrige por JSON a matéria de um pacote que
  * já existe, achado pelo `mestre.slug` (formato em
- * lib/publicacao/atualizar-pacote.ts).
+ * lib/publicacao/atualizar-pacote.ts) ou, quando o mestre não guarda o
+ * endereço, pela página publicada no site com esse endereço.
  *
  * As mesmas duas etapas da criação (app/actions/importar-pacote.ts), porque
  * as fotos só sobem depois de se saber que o arquivo vale e que o pacote
@@ -43,7 +44,13 @@ export type ResultadoDaConferenciaDeAtualizacao = {
 
 const conteudoDe = (form: FormData) => String(form.get('json') ?? '')
 
-/** O pacote (não arquivado) deste espaço com este endereço. Nenhum ou mais de um é erro. */
+/**
+ * O pacote (não arquivado) deste espaço com este endereço. Nenhum ou mais de um é erro.
+ *
+ * Primeiro pelo `mestre.slug`. Matérias mais antigas foram publicadas com o mestre sem endereço (em 30/11/2026 eram
+ * 20, entre elas a da homologação do bombeiro civil e a do CICV): o endereço só ficou na peça do site. Para elas, a
+ * procura segue o caminho da publicação: a peça com esse endereço e o destino "site" que aponta para ela.
+ */
 async function acharPacotePeloSlug(workspaceId: string, slug: string) {
   const supabase = await createClient()
   // O slug foi validado ([a-z0-9-]): entra no filtro sem escapar.
@@ -55,13 +62,49 @@ async function acharPacotePeloSlug(workspaceId: string, slug: string) {
     .eq('mestre->>slug', slug)
     .limit(2)
   if (error) throw new Error('Não foi possível procurar a matéria.')
-  if (!data?.length) {
+  let achados = data ?? []
+  if (!achados.length) achados = await pacotesPelaPaginaPublicada(workspaceId, slug)
+  if (!achados.length) {
     throw new Error(`Nenhum pacote em Publicações tem o endereço “${slug}”. Confira o slug; para criar uma matéria nova, tire o "modo": "atualizar". Nada foi alterado.`)
   }
-  if (data.length > 1) {
+  if (achados.length > 1) {
     throw new Error(`Há mais de um pacote com o endereço “${slug}”. Arquive o que sobra antes de atualizar. Nada foi alterado.`)
   }
-  return data[0]
+  return achados[0]
+}
+
+/** Os pacotes cujo destino "site" publicou a peça com este endereço (o mestre deles não guarda o slug). */
+async function pacotesPelaPaginaPublicada(workspaceId: string, slug: string) {
+  const supabase = await createClient()
+  const { data: pecas, error: erroDaPeca } = await supabase
+    .from('content_pieces').select('id')
+    .eq('workspace_id', workspaceId)
+    .eq('slug', slug)
+    .limit(2)
+  if (erroDaPeca) throw new Error('Não foi possível procurar a matéria.')
+  if (!pecas?.length) return []
+  const ids = pecas.map((p) => String(p.id))
+  const { data: destinos, error: erroDoDestino } = await supabase
+    .from('package_destinations').select('package_id,extras')
+    .eq('workspace_id', workspaceId)
+    .eq('canal', 'site_web')
+    .in('extras->>contentId', ids)
+  if (erroDoDestino) throw new Error('Não foi possível procurar a matéria.')
+  const pacoteIds = [...new Set((destinos ?? []).map((d) => String(d.package_id)))]
+  if (!pacoteIds.length) return []
+  const { data: pacotes, error } = await supabase
+    .from('social_packages')
+    .select('id,titulo_interno,mestre,mestre_file_ids')
+    .eq('workspace_id', workspaceId)
+    .neq('status', 'arquivado')
+    .in('id', pacoteIds)
+    .limit(2)
+  if (error) throw new Error('Não foi possível procurar a matéria.')
+  // Um mestre que guarda OUTRO endereço não é desta página: o slug dele manda.
+  return (pacotes ?? []).filter((p) => {
+    const proprio = (p.mestre as Record<string, unknown> | null)?.slug
+    return typeof proprio !== 'string' || !proprio.trim() || proprio === slug
+  })
 }
 
 export async function conferirAtualizacao(formData: FormData): Promise<ResultadoDaConferenciaDeAtualizacao> {

@@ -730,6 +730,25 @@ tem a caixa do kit — é a inscrição comum da rota, com `origem=materia` e o 
 (3) “Como ajudar” na coluna lateral, com doação e voluntariado em botões. O chapéu da matéria passou a ser a editoria.
 Matéria já no ar só ganha isso ao ser regerada. `npx tsx scripts/conferir-convites-da-materia.ts` confere.
 
+**Links de assunto no texto** (01/12/2026, `lib/site/links-de-assunto.ts`). Para cada busca que o site quer ganhar há
+uma página principal (a que o Google já mostra primeiro, ou o guia feito para ela). Na hora de montar a página, a
+primeira vez que o texto cita uma frase do mapa `LIGACOES_DE_ASSUNTO` e a matéria ainda não liga para a principal, a
+frase vira link para ela: no máximo 4 por matéria, um por parágrafo e um por página principal, nunca para a própria
+matéria, fora de intertítulo, citação, negrito, link e da seção de fontes; a frase mais longa do mapa ganha, e frase
+seguida de palavra com maiúscula (nome de curso) fica de fora. Só no site do Rio e nunca no advertorial; nenhuma
+principal é a matrícula ou a escola (achado C7). O banco não muda: regerar as páginas aplica o mapa às antigas. O
+raciocínio de cada linha está em `docs/seo-links-internos-2026-11.md`, no repositório do site.
+`npx tsx scripts/conferir-links-de-assunto.ts` confere a regra e o mapa.
+
+**Endereços oficiais que mudaram** (01/12/2026, `lib/site/enderecos-que-mudaram.ts`). Fonte oficial que mudou de
+endereço (o SAMU 192 do Ministério da Saúde, em 19 matérias; o "Saiba como agir" do MDR) é trocada na hora de montar
+a página, em todo site. Só entra endereço conferido nos dois lados: o antigo dando 404 e o novo dizendo o mesmo.
+
+**Importação "atualizar" de matéria antiga** (01/12/2026, `app/actions/atualizar-pacote.ts`). O pacote é achado pelo
+`mestre.slug`; quando o mestre não guarda o endereço (20 matérias publicadas antes de o campo existir, entre elas a
+da homologação do bombeiro civil e a do CICV), a procura segue a publicação: a peça com esse endereço e o destino
+"site" do pacote que aponta para ela.
+
 **Caixa da lista do kit** (09/11/2026). Desde 11/11/2026 são dois materiais: as matérias da variante `emergencia`
 entregam `kit-de-emergencia`, e as da variante `primeiros-socorros` entregam `kit-de-primeiros-socorros`, que também
 é pedido na página `/kit-de-primeiros-socorros/` do site; o que segue vale para os dois. Nas matérias listadas em `lib/site/caixa-de-material.ts` (18 na ronda de
