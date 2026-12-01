@@ -55,6 +55,7 @@
  *
  * Módulo puro (roda também no navegador, na prévia do hub). Conferido em scripts/conferir-caixa-de-material.ts.
  */
+import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
 import { escapar } from '@/lib/site/esqueleto'
 import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import {
@@ -380,9 +381,14 @@ export const CSS_DA_CAIXA_DE_MATERIAL = `.news-material{margin:40px 0 0;padding:
  * de e-mail do site — guias, matérias e home —, para o GA4. Para o Google Ads vai, também só com o pedido aceito, a
  * conversão direta `CONVERSAO_DO_GOOGLE_ADS` (acima); nenhum evento do GA4 desta caixa deve ser importado lá, senão o
  * mesmo pedido conta duas vezes. Sem gtag, nada é enviado.
+ *
+ * Origem da visita (30/11/2026): o pedido leva `medicao` (o "sim" para estatística no aviso de cookies) e, só com ele,
+ * `visita` (a campanha e se a chegada foi por clique num anúncio), lidas por FUNCAO_ORIGEM_DA_VISITA
+ * (lib/newsletter/origem-da-visita.ts). É o que a tela da Newsletter compara com o Google Ads.
  */
 export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
       (function(){
+        ${FUNCAO_ORIGEM_DA_VISITA}
         var caixa = document.querySelector('.news-material'); if (!caixa || !window.fetch) return;
         var f = caixa.querySelector('form'), r = caixa.querySelector('.news-material-recado'), guia = caixa.querySelector('.news-material-guia');
         if (!f || !r) return;
@@ -396,8 +402,9 @@ export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
           ev.preventDefault();
           var b = f.querySelector('button[type=submit]'), rotulo = b.textContent, d = new FormData(f);
           b.disabled = true; b.textContent = 'Enviando…'; r.removeAttribute('data-erro'); r.textContent = '';
+          var o = origemDaVisita();
           fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia', whatsapp: String(d.get('whatsapp') || ''), consentimento_whatsapp: d.get('consentimento_whatsapp') === '1' }) })
+            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia', whatsapp: String(d.get('whatsapp') || ''), consentimento_whatsapp: d.get('consentimento_whatsapp') === '1', medicao: o.medicao, visita: o.visita }) })
             .then(function(x){ return x.json().catch(function(){ return {}; }); })
             .then(function(resp){
               if (resp && resp.ok) {

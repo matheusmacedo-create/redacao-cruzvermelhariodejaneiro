@@ -11,6 +11,7 @@ import { emailDeBoasVindas, emailDoMaterial } from '@/lib/newsletter/modelo'
 import { materialPorId, urlDaListaDaFamilia } from '@/lib/newsletter/materiais'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
 import { decidirInscricao, LIMITE_POR_IP, HORAS_ENTRE_ENTREGAS, type InscritoExistente } from '@/lib/newsletter/decisao'
+import { origemDaVisita } from '@/lib/newsletter/origem-da-visita'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -88,6 +89,8 @@ const RECADO_SEM_ENVIO = RECADO
 type Campos = {
   email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown
   whatsapp: unknown; consentimentoWhatsapp: unknown; lista: unknown
+  /** O "sim" para estatística no aviso de cookies e a origem da visita (lib/newsletter/origem-da-visita.ts). Só por JSON. */
+  medicao: unknown; visita: unknown
 }
 
 /**
@@ -102,7 +105,8 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
   if (tipo.includes('application/json')) {
     const corpo = await request.json().catch(() => ({})) as Record<string, unknown>
     return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem,
-      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista }
+      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista,
+      medicao: corpo.medicao, visita: corpo.visita }
   }
   const form = await request.formData().catch(() => null)
   return {
@@ -115,6 +119,9 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
     whatsapp: form?.get('whatsapp') ?? undefined,
     consentimentoWhatsapp: form?.get('consentimento_whatsapp') ?? undefined,
     lista: form?.get('lista') ?? undefined,
+    // Sem JavaScript a caixa não lê o aviso de cookies: a inscrição fica sem a informação (medicao_aceita nulo).
+    medicao: undefined,
+    visita: undefined,
   }
 }
 
@@ -334,6 +341,10 @@ export async function POST(request: NextRequest) {
     consentimento_ip: ip,
     consentimento_agente: agente,
     ...colunasDoWhatsapp,
+    // De onde veio a visita (30/11/2026): só com "sim" para estatística no aviso de cookies; sem ele, só
+    // medicao_aceita = false. É o que a tela compara com o Google Ads. Vai sempre, inteira: no reingresso de quem
+    // saiu, a visita que vale é a do pedido novo, e origem sem medição o banco recusa.
+    ...origemDaVisita(campos.medicao, campos.visita),
   }
 
   const { data: gravado, error } = decisao.atualizar

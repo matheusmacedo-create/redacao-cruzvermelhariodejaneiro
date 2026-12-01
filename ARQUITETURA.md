@@ -799,6 +799,23 @@ site, o caminho continua sendo o pacote. A página principal ficou em três abas
 se achar problema, vira aviso no alto e ponto na aba. No celular a lista de inscritos é em cartões, não em tabela.
 Conferência: `npx tsx scripts/conferir-newsletter-edicao.ts`.
 
+**De onde veio a inscrição** (30/11/2026). Em 30/11 a tela tinha 9 inscrições no dia e o Google Ads, 1 conversão; a
+conta só fechou cruzando à mão com o GA4. Agora as caixas que gravam contato (material e notícias das matérias,
+`SCRIPT_DA_CAIXA_DE_MATERIAL`; a home, `blocoLigado`; e, no repositório do site, a caixa dos guias e a home) mandam
+junto `medicao` (o "sim" para estatística no aviso de cookies, lido em `window.cvrjMedicao`) e, só com ele, `visita`:
+utm_source, utm_medium, utm_campaign, utm_content e `clique` = `google` ou `meta` quando o endereço tem gclid, gbraid,
+wbraid ou fbclid. O identificador do clique não sai do navegador. A função do navegador é uma só,
+`FUNCAO_ORIGEM_DA_VISITA` (`lib/newsletter/origem-da-visita.ts`), sem barra invertida para caber igual no Python do
+site; o site tem cópias dela, texto por texto. A rota (`origemDaVisita`) confere de novo, descarta origem sem
+`medicao: true` e grava seis colunas em `newsletter_inscritos` (migração `20261130204000`): `medicao_aceita` (nulo =
+não informou: inscrição antiga, manual, importada ou página em cache) e `visita_fonte`, `_meio`, `_campanha`,
+`_conteudo` e `_anuncio` (`google`/`meta`, também pela utm de mídia paga). O banco recusa origem sem a medição aceita.
+Na aba "Inscritos", o quadro “De onde vieram” (`origemPorDia`, 7 dias) mostra total, quem aceitou a medição e quem veio
+de anúncio do Google, a coluna que se compara com a conversão "Cadastro no site" do Google Ads; a diferença que sobra
+é de desenho (dia do clique, fuso de Noronha, atraso do Google, clique antigo com volta por outro caminho). A entrega
+a quem já está na lista (`entregar`) não muda a linha e não grava origem. Conferência:
+`npx tsx scripts/conferir-newsletter-origem.ts` e `scripts/conferir-newsletter-crescimento.ts`.
+
 **Chat.** As páginas usam a versão (`?v=`) que a home usa, lida da home na hora
 (`chat-do-site.ts`); sem ela, saem sem o chat. **Redirecionamentos** 301 de notícias:
 `REDIRECIONAMENTOS_DAS_NOTICIAS` em `cache-do-site.ts` (vazio até alguém preencher).

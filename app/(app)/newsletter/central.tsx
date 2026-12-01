@@ -15,7 +15,7 @@ import {
   reenviarConvitesPendentes,
 } from '@/app/actions/newsletter'
 import { DIAS_DA_SEQUENCIA, TOTAL_DE_PASSOS, etapaNoFunil, mensagemDaSequencia, type NoFunil } from '@/lib/newsletter/sequencia'
-import { resumoDosDias, type Dia } from '@/lib/newsletter/crescimento'
+import { resumoDosDias, temOrigemInformada, type Dia, type OrigemDoDia } from '@/lib/newsletter/crescimento'
 
 export type Inscrito = {
   id: string
@@ -112,7 +112,7 @@ const ABAS = [
 type Aba = (typeof ABAS)[number]['id']
 
 export function Central({
-  contagens, inscritos, truncada, limiteDaTela, meses, dias, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
+  contagens, inscritos, truncada, limiteDaTela, meses, dias, origem, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
 }: {
   contagens: Contagens
   inscritos: Inscrito[]
@@ -120,6 +120,7 @@ export function Central({
   limiteDaTela: number
   meses: Mes[]
   dias: Dia[]
+  origem: OrigemDoDia[]
   historico: Edicao[]
   envio: { configurado: boolean; remetente: string; responderPara: string }
   sequencia: Sequencia
@@ -225,6 +226,7 @@ export function Central({
 
       <div id="painel-inscritos" role="tabpanel" hidden={aba !== 'inscritos'} className="space-y-5">
         <PorDia dias={dias} total={contagens.total} />
+        <DeOndeVieram origem={origem} />
         <Crescimento meses={meses} total={contagens.total} />
 
         <Card>
@@ -657,6 +659,66 @@ function PorDia({ dias, total }: { dias: Dia[]; total: number }) {
             </div>
           )
         })}
+      </div>
+    </Card>
+  )
+}
+
+/**
+ * De onde vieram as inscrições dos últimos 7 dias (lib/newsletter/crescimento.ts, origemPorDia), para comparar com o
+ * Google Ads (30/11/2026).
+ *
+ * Uma tabela de quatro colunas curtas, que cabe em 390 px: o dia, o total, quem aceitou a medição no aviso de
+ * cookies e, destes, quem veio de anúncio do Google. A última coluna é a que se compara com a conversão "Cadastro no
+ * site" do Google Ads; o texto abaixo diz por que os dois podem diferir um pouco. Dia em que nenhuma inscrição informa
+ * a origem (antes da mudança, manual, página antiga) mostra um traço, e não zero: zero diria que ninguém veio.
+ * Só aparece depois que a primeira inscrição com a origem chegou.
+ */
+function DeOndeVieram({ origem }: { origem: OrigemDoDia[] }) {
+  if (!temOrigemInformada(origem)) return null
+  const linhas = [...origem].reverse()
+  const semInformacao = origem.reduce((s, d) => s + d.semInformacao, 0)
+  const daMeta = origem.reduce((s, d) => s + d.anuncioMeta, 0)
+  return (
+    <Card data-ajuda="newsletter.origem" className="p-5">
+      <h2 className="font-semibold">De onde vieram</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Últimos 7 dias, horário de Brasília. A origem só fica registrada para quem aceitou a medição no aviso de cookies do site.
+      </p>
+      <table className="mt-4 w-full text-left text-base">
+        <thead>
+          <tr className="border-b border-border text-xs text-muted-foreground">
+            <th scope="col" className="py-2 pr-2 font-medium">Dia</th>
+            <th scope="col" className="py-2 pr-2 text-right font-medium">Inscrições</th>
+            <th scope="col" className="py-2 pr-2 text-right font-medium">Aceitaram a medição</th>
+            <th scope="col" className="py-2 text-right font-medium">Do anúncio do Google</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((d) => {
+            const informado = d.comMedicao + d.semMedicao > 0
+            return (
+              <tr key={d.chave} className="border-b border-border last:border-0">
+                <th scope="row" className="py-2.5 pr-2 font-medium tabular-nums">{d.rotulo}</th>
+                <td className="py-2.5 pr-2 text-right tabular-nums">{d.quantos}</td>
+                <td className="py-2.5 pr-2 text-right tabular-nums">{informado ? d.comMedicao : '—'}</td>
+                <td className="py-2.5 text-right text-lg font-bold tabular-nums">{informado ? d.anuncioGoogle : '—'}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+        <p>
+          <strong className="font-semibold text-foreground">Para comparar com o Google Ads,</strong> use a última coluna: ela é o que a conversão
+          “Cadastro no site” deve mostrar. Pode diferir um pouco, porque o Google Ads conta no dia do clique no anúncio, no horário de Noronha
+          (uma hora à frente de Brasília), e conta também quem clicou num anúncio dias antes e voltou ao site por outro caminho.
+        </p>
+        <p>O Google não vê quem não aceitou a medição, e por isso não conta essas inscrições.</p>
+        {daMeta > 0 && <p>{daMeta === 1 ? '1 inscrição veio de anúncio da Meta (Facebook ou Instagram): ela não entra' : `${daMeta} inscrições vieram de anúncio da Meta (Facebook ou Instagram): elas não entram`} no Google Ads.</p>}
+        {semInformacao > 0 && (
+          <p>{semInformacao === 1 ? '1 inscrição não informa' : `${semInformacao} inscrições não informam`} a origem: são de antes desta mudança, feitas à mão ou de página antiga ainda guardada no navegador.</p>
+        )}
       </div>
     </Card>
   )

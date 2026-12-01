@@ -20,6 +20,8 @@
  *     idêntico, byte a byte.
  */
 
+import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
+
 /** A seção decorativa que está no ar hoje, reconhecida pela âncora abaixo. */
 const ABERTURA = '<section class="newsletter-section">'
 const FECHAMENTO = '</section>'
@@ -49,6 +51,11 @@ export type Resultado =
  * as caixas de e-mail do site e o único que o Google Ads conta como conversão
  * principal; e `whatsapp_deixado` quando a pessoa deixou o número. A cópia no
  * ar fica em site/index.html, no repositório do site: mudou aqui, mudar lá.
+ *
+ * Origem da visita (30/11/2026): o pedido leva `medicao` e, só com "sim" para
+ * estatística no aviso de cookies, `visita` (FUNCAO_ORIGEM_DA_VISITA, de
+ * lib/newsletter/origem-da-visita.ts). É o que a tela da Newsletter compara
+ * com o Google Ads.
  */
 export function blocoLigado(urlDaRota: string): string {
   return `<section class="newsletter-section" ${MARCA}>
@@ -89,6 +96,7 @@ export function blocoLigado(urlDaRota: string): string {
       </div>
       <script>
       (function(){
+        ${FUNCAO_ORIGEM_DA_VISITA}
         var f=document.getElementById('newsletter-form'),r=document.getElementById('newsletter-recado')
         var z=f&&f.querySelector('input[name=whatsapp]'),za=f&&f.querySelector('.newsletter-aceite-zap'),zc=za&&za.querySelector('input')
         function verZap(){if(!z||!za)return;var tem=/[0-9]/.test(z.value);za.hidden=!tem;zc.required=tem;if(!tem)zc.checked=false}
@@ -98,9 +106,9 @@ export function blocoLigado(urlDaRota: string): string {
           ev.preventDefault()
           var b=f.querySelector('button[type=submit]'),rot=b.textContent
           b.disabled=true;b.textContent='Enviando…';r.removeAttribute('data-erro');r.textContent=''
-          var d=new FormData(f)
+          var d=new FormData(f),o=origemDaVisita()
           fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({nome:d.get('nome'),email:d.get('email'),site:d.get('site'),consentimento:d.get('consentimento')==='1',whatsapp:String(d.get('whatsapp')||''),consentimento_whatsapp:d.get('consentimento_whatsapp')==='1'})})
+            body:JSON.stringify({nome:d.get('nome'),email:d.get('email'),site:d.get('site'),consentimento:d.get('consentimento')==='1',whatsapp:String(d.get('whatsapp')||''),consentimento_whatsapp:d.get('consentimento_whatsapp')==='1',medicao:o.medicao,visita:o.visita})})
             .then(function(x){return x.json().catch(function(){return{}})})
             .then(function(resp){
               if(resp&&resp.ok){
