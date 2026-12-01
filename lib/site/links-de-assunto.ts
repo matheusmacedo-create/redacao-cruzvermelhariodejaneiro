@@ -110,7 +110,7 @@ export const LIGACOES_DE_ASSUNTO: readonly LigacaoDeAssunto[] = [
   { alvo: '/noticias/o-que-fazer-quando-o-bebe-engasga/', termos: ['engasgo em bebê', 'bebê engasga'] },
   { alvo: '/noticias/insolacao-sintomas-e-o-que-fazer/', termos: ['insolação', 'golpe de calor'] },
   { alvo: '/principios-fundamentais/', termos: ['princípios fundamentais'] },
-  { alvo: '/noticias/federacao-internacional-da-cruz-vermelha-o-que-e/', termos: ['federação internacional das sociedades da cruz vermelha'] },
+  { alvo: '/noticias/federacao-internacional-da-cruz-vermelha-o-que-e/', termos: ['federação internacional das sociedades da cruz vermelha e do crescente vermelho'] },
   { alvo: '/noticias/sinais-de-avc-como-reconhecer-e-quando-ligar-192/', termos: ['suspeita de avc', 'sinais de avc', 'acidente vascular cerebral'] },
   { alvo: '/noticias/curso-de-primeiros-socorros-basico-para-o-dia-a-dia-em-casa/', termos: ['curso de primeiros socorros básico'] },
   { alvo: '/brigada-de-incendio/', termos: ['brigada de incêndio', 'brigadas de incêndio', 'curso de brigadista'] },
@@ -134,7 +134,6 @@ export type LigacaoFeita = { alvo: string; termo: string }
 type Trecho = { indice: number; inicio: number; fim: number; termo: string }
 
 const LETRA_OU_NUMERO = /[\p{L}\p{N}]/u
-const MAIUSCULA = /\p{Lu}/u
 /** Intertítulo que abre a seção de fontes (já dobrado: minúsculas e sem acento). */
 const INTERTITULO_DE_FONTES = /^(fontes?|referencias)\b/
 
@@ -151,14 +150,17 @@ export function dobrar(texto: string): string {
   return saida
 }
 
-/** O endereço como o mapa o escreve: só o caminho, sem consulta nem âncora, com a barra no fim. */
+/**
+ * O endereço como o mapa o escreve: só o caminho, em minúsculas, sem consulta, âncora nem "index.html", com a barra no
+ * fim. Aceita o domínio com ou sem "www", com a porta 443 e sem o "https:" ("//cruzvermelhariodejaneiro.org/...").
+ */
 export function caminhoDoLink(href: string): string | null {
   let caminho = href.trim()
-  const comDominio = /^https?:\/\/(www\.)?cruzvermelhariodejaneiro\.org(?=[/?#]|$)/i.exec(caminho)
+  const comDominio = /^(?:https?:)?\/\/(www\.)?cruzvermelhariodejaneiro\.org(?::443)?(?=[/?#]|$)/i.exec(caminho)
   if (comDominio) caminho = caminho.slice(comDominio[0].length) || '/'
   if (!caminho.startsWith('/') || caminho.startsWith('//')) return null
-  caminho = caminho.replace(/[?#].*$/, '')
-  if (!/\.[a-z0-9]+$/i.test(caminho) && !caminho.endsWith('/')) caminho += '/'
+  caminho = caminho.replace(/[?#].*$/, '').replace(/\/index\.html?$/i, '/').toLowerCase()
+  if (!/\.[a-z0-9]+$/.test(caminho) && !caminho.endsWith('/')) caminho += '/'
   return caminho
 }
 
@@ -186,6 +188,19 @@ export function caminhosJaLigados(blocos: ContentBlock[]): Set<string> {
   return ligados
 }
 
+/** O texto do trecho como a regra o lê: em NFC, para o acento separado da letra (texto colado de PDF) não esconder a frase. */
+const textoDoTrecho = (t: InlineToken) => (t.type === 'text' ? t.text.normalize('NFC') : '')
+
+/** Trecho com cara de endereço ("https://…", "www.…"): o link no meio dele quebraria o endereço. */
+function dentroDeEndereco(original: string, inicio: number, fim: number): boolean {
+  let a = inicio
+  while (a > 0 && !/\s/.test(original[a - 1])) a--
+  let b = fim
+  while (b < original.length && !/\s/.test(original[b])) b++
+  const pedaco = original.slice(a, b).toLowerCase()
+  return pedaco.includes('://') || pedaco.startsWith('www.')
+}
+
 /** As ocorrências inteiras de uma frase (já dobrada) num texto (já dobrado): palavra inteira nas duas pontas. */
 function ocorrencias(original: string, texto: string, procurado: string): Array<[number, number]> {
   const achadas: Array<[number, number]> = []
@@ -196,28 +211,59 @@ function ocorrencias(original: string, texto: string, procurado: string): Array<
     const fim = inicio + procurado.length
     const antes = inicio > 0 ? original[inicio - 1] : ''
     const depois = fim < original.length ? original[fim] : ''
-    if (!LETRA_OU_NUMERO.test(antes) && !LETRA_OU_NUMERO.test(depois)) achadas.push([inicio, fim])
+    if (!LETRA_OU_NUMERO.test(antes) && !LETRA_OU_NUMERO.test(depois) && !dentroDeEndereco(original, inicio, fim)) achadas.push([inicio, fim])
     de = inicio + 1
   }
   return achadas
 }
 
 /**
- * A primeira ocorrência de um dos termos nos trechos de texto solto; empate na posição, ganha o mais longo.
- * Fica de fora a ocorrência que é pedaço de uma frase mais longa do mapa (`todos`) e a que é começo de nome próprio.
+ * O que a regra precisa saber de um trecho de texto, calculado UMA vez por trecho (e não uma vez por linha do mapa:
+ * com 79 linhas, refazer isso deixava a prévia do hub cerca de 100 ms mais lenta a cada tecla): onde cada frase do mapa
+ * aparece. Uma ocorrência que está dentro de uma frase mais longa do mapa não vale.
  */
-function acharTermo(tokens: InlineToken[], termos: readonly string[], todos: readonly string[]): Trecho | null {
+type Analise = { achados: Map<string, Array<[number, number]>>; todas: Array<[number, number]> }
+
+function analisar(t: InlineToken, todos: readonly string[], cache: WeakMap<InlineToken, Analise>): Analise {
+  const pronta = cache.get(t)
+  if (pronta) return pronta
+  const original = textoDoTrecho(t)
+  const texto = dobrar(original)
+  const achados = new Map<string, Array<[number, number]>>()
+  const todas: Array<[number, number]> = []
+  for (const termo of todos) {
+    const lista = ocorrencias(original, texto, termo)
+    if (lista.length) { achados.set(termo, lista); todas.push(...lista) }
+  }
+  const analise = { achados, todas }
+  cache.set(t, analise)
+  return analise
+}
+
+/** O texto que vem logo depois de uma posição: o resto do trecho e, se ele acabar, o começo do trecho seguinte. */
+function textoSeguinte(tokens: InlineToken[], indice: number, fim: number): string {
+  const resto = textoDoTrecho(tokens[indice]).slice(fim)
+  const proximo = tokens[indice + 1]
+  if (!proximo || resto.trim()) return resto
+  return resto + (proximo.type === 'text' ? proximo.text : textoDosTrechos(proximo.children))
+}
+
+/**
+ * A primeira ocorrência de um dos termos nos trechos de texto solto; empate na posição, ganha o mais longo.
+ * Fica de fora a ocorrência que é pedaço de uma frase mais longa do mapa e a que é começo de nome próprio (a palavra
+ * seguinte começa com maiúscula, mesmo em negrito ou depois de espaço não separável).
+ */
+function acharTermo(tokens: InlineToken[], termos: readonly string[], todos: readonly string[], cache: WeakMap<InlineToken, Analise>): Trecho | null {
   for (let indice = 0; indice < tokens.length; indice++) {
     const t = tokens[indice]
     if (t.type !== 'text') continue
-    const texto = dobrar(t.text)
-    // As frases mais longas do mapa que aparecem neste trecho: uma ocorrência dentro de uma delas não vale.
-    const longas = todos.flatMap((outro) => ocorrencias(t.text, texto, outro))
+    const { achados, todas } = analisar(t, todos, cache)
+    if (!achados.size) continue
     let melhor: Trecho | null = null
     for (const termo of termos) {
-      for (const [inicio, fim] of ocorrencias(t.text, texto, dobrar(termo))) {
-        if (t.text[fim] === ' ' && MAIUSCULA.test(t.text[fim + 1] ?? '')) continue
-        if (longas.some(([i, f]) => i <= inicio && f >= fim && f - i > fim - inicio)) continue
+      for (const [inicio, fim] of achados.get(dobrar(termo)) ?? []) {
+        if (/^[\s\u00a0]+\p{Lu}/u.test(textoSeguinte(tokens, indice, fim))) continue
+        if (todas.some(([i, f]) => i <= inicio && f >= fim && f - i > fim - inicio)) continue
         if (!melhor || inicio < melhor.inicio || (inicio === melhor.inicio && fim > melhor.fim)) melhor = { indice, inicio, fim, termo }
         break
       }
@@ -230,9 +276,10 @@ function acharTermo(tokens: InlineToken[], termos: readonly string[], todos: rea
 function comLink(tokens: InlineToken[], trecho: Trecho, alvo: string): InlineToken[] {
   const t = tokens[trecho.indice]
   if (t.type !== 'text') return tokens
-  const antes = t.text.slice(0, trecho.inicio)
-  const palavra = t.text.slice(trecho.inicio, trecho.fim)
-  const depois = t.text.slice(trecho.fim)
+  const texto = textoDoTrecho(t)
+  const antes = texto.slice(0, trecho.inicio)
+  const palavra = texto.slice(trecho.inicio, trecho.fim)
+  const depois = texto.slice(trecho.fim)
   const novos: InlineToken[] = []
   if (antes) novos.push({ type: 'text', text: antes })
   novos.push({ type: 'link', text: palavra, href: alvo, children: [{ type: 'text', text: palavra }] })
@@ -253,6 +300,7 @@ export function ligarAssuntos(
   const proprio = caminhoDoLink(opcoes.caminho)
   const ligados = caminhosJaLigados(blocos)
   const todos = [...new Set(ligacoes.flatMap((l) => l.termos.map(dobrar)))]
+  const cache = new WeakMap<InlineToken, Analise>()
   const saida = blocos.slice()
   const usados = new Set<string>()
   const feitas: LigacaoFeita[] = []
@@ -276,7 +324,7 @@ export function ligarAssuntos(
       if (daSecaoDeFontes.has(i)) continue
       if (bloco.type === 'text') {
         if (usados.has(`${i}`)) continue
-        const trecho = acharTermo(bloco.inline, termos, todos)
+        const trecho = acharTermo(bloco.inline, termos, todos, cache)
         if (!trecho) continue
         saida[i] = { ...bloco, inline: comLink(bloco.inline, trecho, alvo) }
         usados.add(`${i}`)
@@ -287,7 +335,7 @@ export function ligarAssuntos(
       if (bloco.type === 'list') {
         for (let j = 0; j < bloco.items.length; j++) {
           if (usados.has(`${i}:${j}`)) continue
-          const trecho = acharTermo(bloco.items[j], termos, todos)
+          const trecho = acharTermo(bloco.items[j], termos, todos, cache)
           if (!trecho) continue
           const items = bloco.items.slice()
           items[j] = comLink(items[j], trecho, alvo)

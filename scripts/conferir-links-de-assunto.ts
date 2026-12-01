@@ -145,11 +145,46 @@ const ligar = (md: string, caminho = '/noticias/uma-materia/', maximo?: number) 
   ok(r.feitas.length === 1 && emTexto(r.blocos).endsWith('Tenha o [kit de emergência](/kit-de-emergencia/).'), 'a seção de fontes fica como está, até o próximo intertítulo')
 }
 
+// 3c. Bordas que um revisor achou (01/12/2026).
+{
+  const nfd = 'A homologação leva semanas.'.normalize('NFD')
+  const r = ligar(nfd)
+  ok(emTexto(r.blocos).includes('[homologação](/noticias/homologacao-de-bombeiro-civil-no-cbmerj-como-funciona/)'), 'acento separado da letra (NFD, texto colado de PDF) também acha a frase')
+}
+{
+  const r = ligar('Faça o curso de bombeiro civil **Avançado** da escola.')
+  ok(r.feitas.length === 0, 'nome próprio também quando a palavra seguinte está em negrito')
+  const r2 = ligar('Faça o curso de bombeiro civil\u00a0Avançado da escola.')
+  ok(r2.feitas.length === 0, 'e depois de espaço não separável')
+}
+{
+  const r = ligar('Fonte: https://www.exemplo.gov.br/kit-de-emergência/bombeiro-civil (acesso em 2026). Tenha o kit de emergência.')
+  ok(emTexto(r.blocos).includes('Tenha o [kit de emergência](/kit-de-emergencia/)') && !emTexto(r.blocos).includes('br/['), 'endereço escrito solto no texto não ganha link no meio')
+}
+{
+  for (const href of ['/curso-de-bombeiro-civil/index.html', 'https://cruzvermelhariodejaneiro.org:443/curso-de-bombeiro-civil/', '//cruzvermelhariodejaneiro.org/curso-de-bombeiro-civil/', '/Curso-De-Bombeiro-Civil/']) {
+    const r = ligar(`Veja o [guia](${href}). O bombeiro civil trabalha.`)
+    ok(r.feitas.length === 0, `já liga para a principal também com ${href}`)
+  }
+}
+{
+  // A prévia do hub monta a página a cada tecla: a regra tem de ser rápida com o mapa inteiro.
+  const paragrafo = 'Ao ver alguém passar mal, mantenha a calma, veja se o local é seguro e peça ajuda. ' .repeat(6)
+  const corpo = Array.from({ length: 40 }, (_, i) => `## Parte ${i}\n\n${paragrafo}`).join('\n\n')
+  const blocos = parseContentBlocks(corpo)
+  const t0 = performance.now()
+  for (let i = 0; i < 5; i++) ligarAssuntos(blocos, { caminho: '/noticias/x/' })
+  const ms = (performance.now() - t0) / 5
+  console.log(`  (${corpo.length} caracteres, ${LIGACOES_DE_ASSUNTO.length} linhas do mapa: ${ms.toFixed(1)} ms por matéria)`)
+  ok(ms < 40, 'matéria de 20 mil caracteres com o mapa inteiro em menos de 40 ms')
+}
+
 // 4. Utilitários.
 ok(dobrar('Homologação É') === 'homologacao e' && dobrar('Ação').length === 'Ação'.length, 'dobrar: sem acento e do mesmo tamanho')
 ok(caminhoDoLink('https://www.cruzvermelhariodejaneiro.org/doe?x=1#a') === '/doe/', 'caminho: domínio, consulta e âncora saem; a barra entra')
 ok(caminhoDoLink('https://exemplo.org/doe/') === null && caminhoDoLink('//exemplo.org/') === null, 'caminho: link de fora não é do site')
 ok(caminhoDoLink('/guias/kit.pdf') === '/guias/kit.pdf', 'caminho: arquivo fica sem barra')
+ok(caminhoDoLink('https://cruzvermelhariodejaneiro.org:443/Doe/index.html') === '/doe/' && caminhoDoLink('//cruzvermelhariodejaneiro.org/doe') === '/doe/', 'caminho: porta, "//", maiúsculas e index.html')
 
 // 5. A página montada.
 const base = {
