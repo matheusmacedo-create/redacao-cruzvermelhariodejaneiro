@@ -77,6 +77,7 @@ export async function noticiasPublicadas(workspaceId: string): Promise<NoticiaPu
     if ((data ?? []).length < POR_LEITURA) break
   }
   const saida: NoticiaPublicada[] = []
+  const advertoriais = await advertoriaisDoEspaco(workspaceId)
   for (const p of linhas) {
     const url = enderecoNoSite(p.site_url)
     if (!url) continue
@@ -90,9 +91,27 @@ export async function noticiasPublicadas(workspaceId: string): Promise<NoticiaPu
       capa: (p.site_cover_url as string | null) ?? undefined,
       publicadaEm: publicada,
       atualizadaEm: editada.getTime() > publicada.getTime() ? editada : publicada,
+      divulgacao: advertoriais.has(p.id as string),
     })
   }
   return saida
+}
+
+/**
+ * As matérias que são advertorial da escola (o mesmo critério de
+ * rastreioDaMateria): no índice, ficam fora da primeira página. Só leitura.
+ * Se a leitura falhar, devolve vazio — o índice cai na lista fixa
+ * MATERIAS_DE_CURSO, em vez de não sair.
+ */
+async function advertoriaisDoEspaco(workspaceId: string): Promise<Set<string>> {
+  try {
+    const { data, error } = await createAdminClient().from('escola_pecas').select('content_id')
+      .eq('workspace_id', workspaceId).eq('tipo', 'advertorial').not('content_id', 'is', null)
+    if (error) return new Set()
+    return new Set((data ?? []).map((l) => String(l.content_id)))
+  } catch {
+    return new Set()
+  }
 }
 
 /**

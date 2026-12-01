@@ -49,6 +49,11 @@ export type NoticiaDoIndice = {
    * da menor para a maior. Sem elas o cartão usa o JPEG canônico.
    */
   capaVersoes?: { largura: number; url: string }[]
+  /**
+   * Advertorial da escola (tem peça `advertorial` em escola_pecas): fica fora
+   * da primeira página e sai no caderno de cursos, como as de MATERIAS_DE_CURSO.
+   */
+  divulgacao?: boolean
 }
 
 /** As larguras das versões WebP (as mesmas de LARGURAS_WEBP em imagens-da-materia.ts, que é só do servidor). */
@@ -260,7 +265,27 @@ export const MATERIAS_DE_CURSO = new Set([
   'curso-de-primeiros-socorros-domine-com-poucas-aulas',
 ])
 
-const ehDeCurso = (n: NoticiaDoIndice) => MATERIAS_DE_CURSO.has(n.url.replace(/\/+$/, '').split('/').pop() ?? '')
+/**
+ * Vende curso: está na lista acima OU é advertorial marcado no banco. A lista
+ * sozinha deixava escapar todo advertorial novo — em 30/11/2026 o
+ * "Desfibrilador obrigatório no RJ" (Divulgação de curso) abria a página
+ * como manchete, com o chapéu "Rio de Janeiro".
+ */
+const ehDeCurso = (n: NoticiaDoIndice) =>
+  Boolean(n.divulgacao) || MATERIAS_DE_CURSO.has(n.url.replace(/\/+$/, '').split('/').pop() ?? '')
+
+const CADERNO_DE_CURSOS = ORDEM_DOS_CADERNOS.find((e) => e.id === 'cursos')!
+
+/** A editoria no índice: matéria que vende curso vai para o caderno de cursos, diga o título o que disser. */
+export const editoriaNoIndice = (n: NoticiaDoIndice): Editoria =>
+  ehDeCurso(n) ? CADERNO_DE_CURSOS : editoriaDaMateria(n.titulo, n.url)
+
+/**
+ * A linha do tempo só mostra o que saiu nos últimos dias: um post de três
+ * meses atrás no fim da página diz ao visitante que a filial parou
+ * (em 30/11/2026 o mais novo era de 03/09). Sem nada recente, a seção some.
+ */
+export const DIAS_DA_LINHA_DO_TEMPO = 45
 
 /** Uma edição do jornal: o que vai em cada parte da página. Cada matéria aparece uma vez só. */
 export type Edicao = {
@@ -297,7 +322,7 @@ export function montarEdicao(ordenadas: NoticiaDoIndice[]): Edicao {
 
   const cadernos: Edicao['cadernos'] = []
   for (const editoria of ORDEM_DOS_CADERNOS) {
-    const daEditoria = (n: NoticiaDoIndice) => editoriaDaMateria(n.titulo, n.url).id === editoria.id
+    const daEditoria = (n: NoticiaDoIndice) => editoriaNoIndice(n).id === editoria.id
     const candidatas = livres().filter(daEditoria)
     if (candidatas.length < CADERNO_MIN) continue
     // O destaque é a mais nova com foto; as demais seguem em ordem.
@@ -341,7 +366,7 @@ export function paginaDeNoticias(
     const srcset = versoes.map((v) => `${escapar(v.url)} ${v.largura}w`).join(', ')
     return `<figure><picture><source type="image/webp" srcset="${srcset}" sizes="${TAMANHOS[lugar]}">${img}</picture></figure>`
   }
-  const chapeu = (n: NoticiaDoIndice) => `<span class="kicker">${escapar(editoriaDaMateria(n.titulo, n.url).nome)}</span>`
+  const chapeu = (n: NoticiaDoIndice) => `<span class="kicker">${escapar(ehDeCurso(n) ? 'Divulgação de curso' : editoriaNoIndice(n).nome)}</span>`
   const quando = (n: NoticiaDoIndice) => `<time datetime="${n.publicadaEm.toISOString()}">${dataLegivel(n.publicadaEm)}</time>`
   const linhaFina = (n: NoticiaDoIndice, classe = '') =>
     n.descricao?.trim() ? `<p${classe ? ` class="${classe}"` : ''}>${escapar(n.descricao.trim())}</p>` : ''
@@ -474,7 +499,9 @@ export function paginaDeNoticias(
   // teste que sobraram no histórico não entram: numa primeira página de
   // jornal, "fdsfdsfds" custa credibilidade.
   const lixoDeTeste = /^(teste\d*|test\d*|fdsf|asdf|qwer|xxx+)/i
+  const desde = agora.getTime() - DIAS_DA_LINHA_DO_TEMPO * 86_400_000
   const linhaLimpa = linhaDoTempo.filter((i) => {
+    if (i.quando.getTime() < desde) return false
     const resumo = resumoDoPost(i.texto).trim()
     return resumo === '' || !lixoDeTeste.test(resumo)
   })

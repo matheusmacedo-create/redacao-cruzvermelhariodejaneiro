@@ -433,6 +433,7 @@ export async function publicarMateria(pedido: PedidoDePublicacao): Promise<Resul
           capaAltura: pagina.capa?.altura,
           publicadaEm: publicadoEm,
           atualizadaEm: modificadoEm,
+          divulgacao: Boolean(rastreio),
         })
       } catch { vitrine = undefined }
     })
