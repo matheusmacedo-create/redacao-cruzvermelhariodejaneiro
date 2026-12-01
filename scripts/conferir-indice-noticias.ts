@@ -3,7 +3,8 @@
  *   npx tsx scripts/conferir-indice-noticias.ts
  */
 import { editoriaDaMateria, ORDEM_DOS_CADERNOS } from '../lib/site/editorias'
-import { MATERIAS_DE_CURSO, montarEdicao, paginaDeNoticias, type NoticiaDoIndice } from '../lib/site/indice-noticias'
+import type { ItemDaLinha } from '../lib/site/linha-do-tempo'
+import { DIAS_DA_LINHA_DO_TEMPO, MATERIAS_DE_CURSO, editoriaNoIndice, montarEdicao, paginaDeNoticias, type NoticiaDoIndice } from '../lib/site/indice-noticias'
 
 let falhas = 0
 function confere(nome: string, ok: boolean, detalhe = '') {
@@ -30,6 +31,17 @@ const ESPERADO: [string, string][] = [
   ['Restabelecimento de laços familiares: como funciona', 'movimento'],
   ['Deam Digital RJ: como denunciar violência doméstica online', 'rio'],
   ['7 de Setembro', 'rio'],
+  // Antes caíam no caderno geral "Rio de Janeiro" (revisão de 30/11/2026).
+  ['Hemorragia: o que fazer até o socorro chegar', 'primeiros-socorros'],
+  ['Cadeia de sobrevivência: os elos e o que cada um significa', 'primeiros-socorros'],
+  ['Como usar o DEA: o que é e quem pode usar', 'primeiros-socorros'],
+  ['Desidratação: sintomas e o que fazer no calor', 'primeiros-socorros'],
+  ['Omissão de socorro: o que diz a lei a quem presencia', 'primeiros-socorros'],
+  ['Queimadura de água-viva: o que fazer e o que evitar', 'primeiros-socorros'],
+  ['Cruz Vermelha neutralidade: o que significa na prática', 'movimento'],
+  ['Vazamento de gás: o que fazer ao sentir cheiro de gás', 'emergencias'],
+  ['Plano de emergência contra incêndio: o que é o PECIP', 'emergencias'],
+  ['Probabilidade de escorregamento: como ler o aviso', 'emergencias'],
 ]
 for (const [titulo, id] of ESPERADO) {
   const achou = editoriaDaMateria(titulo).id
@@ -63,6 +75,12 @@ confere('o arquivo segue da mais nova para a mais velha', edicao.arquivo.every((
 
 const sem = montarEdicao([])
 confere('edição vazia não quebra', !sem.manchete && sem.arquivo.length === 0)
+// Advertorial marcado no banco (fora da lista fixa) também sai da primeira página.
+const comAdvertorial = noticias.map((n, i) => (i === 1 ? { ...n, divulgacao: true } : n))
+const edicaoAdv = montarEdicao(comAdvertorial)
+const naCapaAdv = [edicaoAdv.manchete!, ...edicaoAdv.secundarias, ...edicaoAdv.ultimas]
+confere('advertorial marcado fica fora da primeira página', !naCapaAdv.includes(comAdvertorial[1]))
+confere('advertorial marcado vai para o caderno de cursos', editoriaNoIndice(comAdvertorial[1]).id === 'cursos')
 const soCurso = montarEdicao([noticias[0]])
 confere('só matéria de curso: ela abre mesmo assim', soCurso.manchete === noticias[0])
 
@@ -73,6 +91,11 @@ confere('todas as matérias estão no HTML, sem depender de script', noticias.ev
 confere('cada matéria tem um link só no corpo', noticias.every((n) => html.split(`<a href="${n.url}"`).length + html.split(`class="manchete" href="${n.url}"`).length + html.split(`class="destaque" href="${n.url}"`).length === 4), `${links.length} links`)
 confere('um h1 só', (html.match(/<h1/g) ?? []).length === 1)
 confere('só a capa da manchete carrega com prioridade', (html.match(/fetchpriority="high"/g) ?? []).length === 1)
+// 4. A linha do tempo: só o recente.
+const post = (dias: number) => ({ canal: 'facebook', texto: `Post de ${dias} dias`, quando: new Date(base - dias * 86_400_000) }) satisfies ItemDaLinha
+confere('linha do tempo velha some', !paginaDeNoticias(noticias, new Date(base), [post(DIAS_DA_LINHA_DO_TEMPO + 1)]).includes('Linha do tempo'))
+const comRecente = paginaDeNoticias(noticias, new Date(base), [post(2), post(DIAS_DA_LINHA_DO_TEMPO + 30)])
+confere('linha do tempo mostra só o recente', comRecente.includes('Post de 2 dias') && !comRecente.includes(`Post de ${DIAS_DA_LINHA_DO_TEMPO + 30} dias`))
 confere('a página vazia avisa', paginaDeNoticias([]).includes('As primeiras notícias estão a caminho.'))
 
 console.log(falhas ? `\n${falhas} falha(s).` : '\nTudo certo.')
