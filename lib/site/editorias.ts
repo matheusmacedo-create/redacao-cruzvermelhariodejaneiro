@@ -34,11 +34,11 @@ const REGRAS: { editoria: Editoria; padrao: RegExp }[] = [
   },
   {
     editoria: { id: 'movimento', nome: 'História e Movimento' },
-    padrao: /convenc(ao|oes) de genebra|protocolos adicionais|\bdih\b|dunant|solferino|\bcicv\b|comite internacional|federacao internacional|\bifrc\b|cristal vermelho|crescente vermelho|emblema|guerra|oswaldo cruz|gripe espanhola|hospital da cruz vermelha|escola de enfermagem|e ong|em farmacia|lacos familiares/,
+    padrao: /convenc(ao|oes) de genebra|protocolos adicionais|\bdih\b|dunant|solferino|\bcicv\b|comite internacional|federacao internacional|\bifrc\b|cristal vermelho|crescente vermelho|emblema|guerra|oswaldo cruz|gripe espanhola|hospital da cruz vermelha|escola de enfermagem|e ong|em farmacia|lacos familiares|neutralidade/,
   },
   {
     editoria: { id: 'emergencias', nome: 'Emergências e clima' },
-    padrao: /enchente|inundac|alagament|vendaval|deslizament|\braios?\b|sirene|defesa civil|onda de calor|falta de luz|estagios operacionais|plano familiar|leptospirose|dengue|ressaca|temporal|chuva/,
+    padrao: /enchente|inundac|alagament|vendaval|deslizament|\braios?\b|sirene|defesa civil|onda de calor|falta de luz|estagios operacionais|plano familiar|leptospirose|dengue|ressaca|temporal|chuva|vazamento de gas|cheiro de gas/,
   },
   {
     editoria: { id: 'cuidado', nome: 'Cuidado com idosos' },
@@ -46,7 +46,7 @@ const REGRAS: { editoria: Editoria; padrao: RegExp }[] = [
   },
   {
     editoria: { id: 'primeiros-socorros', nome: 'Primeiros socorros' },
-    padrao: /primeiros socorros|lei lucas|engasg|desmai|infarto|\bavc\b|picada|fratura|choque eletrico|afogament|sangrament|insolac|bateu a cabeca|acidente|\b192\b/,
+    padrao: /primeiros socorros|lei lucas|engasg|desmai|infarto|\bavc\b|picada|fratura|choque eletrico|afogament|sangrament|insolac|bateu a cabeca|acidente|\b192\b|queimadura|agua viva/,
   },
 ]
 
