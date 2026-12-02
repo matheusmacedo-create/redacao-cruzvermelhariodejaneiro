@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-  normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido,
+  normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido, origemDaInscricao,
   TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP,
 } from '@/lib/newsletter/inscricao'
 import {
@@ -334,8 +334,10 @@ export async function POST(request: NextRequest) {
     // Quem saiu e voltou tem o registro de saída limpo: marcou o aceite de novo, e o pedido novo é o que vale.
     descadastrado_em: null,
     // De onde veio: a caixa de material e a caixa "Receba as notícias" (lib/site/convites-da-materia.ts, que manda
-    // origem=materia) ficam no fim das matérias; a inscrição comum, na home. Qualquer outro valor conta como home.
-    origem: material || campos.origem === 'materia' ? ('materia' as const) : ('home' as const),
+    // origem=materia) ficam no fim das matérias; o cadastro de voluntário do site manda "voluntariado", e o convite em
+    // janela das páginas do site, "popup" (02/12/2026); a inscrição comum, na home. Qualquer outro valor conta como home
+    // (origemDaInscricao, em lib/newsletter/inscricao.ts).
+    origem: origemDaInscricao(campos.origem, Boolean(material)),
     // O texto que a pessoa leu e aceitou: o do material, quando o pedido veio da caixa dele.
     consentimento_texto: material?.consentimento ?? TEXTO_DO_CONSENTIMENTO,
     consentimento_ip: ip,

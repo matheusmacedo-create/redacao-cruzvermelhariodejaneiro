@@ -244,8 +244,8 @@ const NEWSLETTER: GuiaDaArea = {
     {
       id: 'origem',
       pergunta: 'O que quer dizer a coluna “Origem”?',
-      resposta: '“Home” é quem se inscreveu pelo formulário da página inicial do site. “Manual” é quem alguém da equipe acrescentou com “Acrescentar”; nesse caso fica registrado quem acrescentou e que declarou ter o consentimento da pessoa.',
-      termos: ['origem', 'home', 'manual', 'de onde veio'],
+      resposta: 'De onde a pessoa se inscreveu:\n\n• “Home”: pelo formulário da página inicial do site.\n• “Materia”: pela caixa do fim de uma matéria ou de um guia, muitas vezes pedindo um material, como a lista do kit de emergência.\n• “Voluntariado”: no cadastro de voluntário do site, marcando a caixa da newsletter ou aceitando o convite que aparece no fim do cadastro.\n• “Popup”: pela janela de convite que aparece nas páginas do site.\n• “Manual”: alguém da equipe acrescentou com “Acrescentar”; nesse caso fica registrado quem acrescentou e que declarou ter o consentimento da pessoa.\n\nEm todas, menos a manual, a própria pessoa marcou a autorização, e o texto que ela aceitou fica guardado.',
+      termos: ['origem', 'home', 'manual', 'de onde veio', 'voluntariado', 'voluntário', 'popup', 'pop-up', 'janela', 'matéria'],
     },
     {
       id: 'de-onde-vieram',
