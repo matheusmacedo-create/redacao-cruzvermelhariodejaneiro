@@ -110,7 +110,38 @@ export function normalizarNome(bruto: unknown): string {
  * É uma autorização à parte da do e-mail: são dois canais, e quem autoriza um não autorizou o outro. A caixa do site
  * (scripts/gerar_institucional.py, lá) mostra este texto letra por letra, e uma cópia fica gravada na linha da pessoa.
  */
-export { TEXTO_DO_CONSENTIMENTO_WHATSAPP } from './materiais'
+import { TEXTO_DO_CONSENTIMENTO_WHATSAPP } from './materiais'
+
+export { TEXTO_DO_CONSENTIMENTO_WHATSAPP }
+
+/**
+ * O aceite único do convite em janela do site (02/12/2026, pedido do Matheus: "apenas uma caixa de aceite").
+ *
+ * No convite (site/newsletter/popup.js, lá) o WhatsApp e o e-mail são obrigatórios e a pessoa marca UMA caixa, com este
+ * texto, que nomeia os dois canais e diz como parar em cada um. O formulário manda `aceite: "unico"`, e a rota grava
+ * este texto nas duas colunas (a do e-mail e a do WhatsApp): o registro é o que ela leu. As outras caixas do site
+ * continuam com as duas autorizações separadas, porque nelas o WhatsApp é opcional.
+ */
+export const TEXTO_DO_CONSENTIMENTO_UNICO =
+  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a me enviar notícias, campanhas, orientações e avisos '
+  + 'de cursos pelo WhatsApp, no número informado, e por e-mail. Sei que posso parar a qualquer momento: respondendo à '
+  + 'mensagem no WhatsApp ou pelo link presente em todos os e-mails.'
+
+/**
+ * Os textos gravados como prova do aceite, conforme o formulário de onde o pedido veio.
+ *
+ * O aceite único só vale com o número junto e fora do pedido de material (a caixa de material tem o texto dela).
+ * Qualquer outro pedido fica com os textos separados, inclusive o de uma página antiga em cache.
+ */
+export function textosDoAceite(aceite: unknown, temWhatsapp: boolean, textoDoMaterial?: string | null): {
+  unico: boolean; email: string; whatsapp: string
+} {
+  if (textoDoMaterial) return { unico: false, email: textoDoMaterial, whatsapp: TEXTO_DO_CONSENTIMENTO_WHATSAPP }
+  const unico = aceite === 'unico' && temWhatsapp
+  return unico
+    ? { unico, email: TEXTO_DO_CONSENTIMENTO_UNICO, whatsapp: TEXTO_DO_CONSENTIMENTO_UNICO }
+    : { unico, email: TEXTO_DO_CONSENTIMENTO, whatsapp: TEXTO_DO_CONSENTIMENTO_WHATSAPP }
+}
 
 /**
  * Normaliza um número de WhatsApp brasileiro.

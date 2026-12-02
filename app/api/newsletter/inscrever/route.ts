@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido, origemDaInscricao,
-  TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP,
+  textosDoAceite,
 } from '@/lib/newsletter/inscricao'
 import {
   espacoDaNewsletter, urlDeSaida, urlDeSaidaEmUmClique, cabecalhosDeCors,
@@ -89,6 +89,8 @@ const RECADO_SEM_ENVIO = RECADO
 type Campos = {
   email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown
   whatsapp: unknown; consentimentoWhatsapp: unknown; lista: unknown
+  /** "unico" quando o formulário mostrou uma caixa só para o e-mail e o WhatsApp (o convite em janela do site). Só por JSON. */
+  aceite: unknown
   /** O "sim" para estatística no aviso de cookies e a origem da visita (lib/newsletter/origem-da-visita.ts). Só por JSON. */
   medicao: unknown; visita: unknown
 }
@@ -105,7 +107,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
   if (tipo.includes('application/json')) {
     const corpo = await request.json().catch(() => ({})) as Record<string, unknown>
     return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem,
-      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista,
+      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista, aceite: corpo.aceite,
       medicao: corpo.medicao, visita: corpo.visita }
   }
   const form = await request.formData().catch(() => null)
@@ -119,6 +121,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
     whatsapp: form?.get('whatsapp') ?? undefined,
     consentimentoWhatsapp: form?.get('consentimento_whatsapp') ?? undefined,
     lista: form?.get('lista') ?? undefined,
+    aceite: undefined,
     // Sem JavaScript a caixa não lê o aviso de cookies: a inscrição fica sem a informação (medicao_aceita nulo).
     medicao: undefined,
     visita: undefined,
@@ -194,7 +197,10 @@ export async function POST(request: NextRequest) {
   if (whatsapp === null) {
     return responder(false, 'Confira o WhatsApp digitado, com o DDD. Se preferir, deixe o campo em branco.', 400)
   }
-  if (whatsapp && !caixaMarcada(campos.consentimentoWhatsapp)) {
+  // No convite em janela do site a caixa é uma só e vale para os dois canais (aceite único, 02/12/2026): marcada, o
+  // WhatsApp está autorizado junto, e o texto gravado é o que a pessoa leu (textosDoAceite).
+  const textos = textosDoAceite(campos.aceite, Boolean(whatsapp), material?.consentimento)
+  if (whatsapp && !textos.unico && !caixaMarcada(campos.consentimentoWhatsapp)) {
     return responder(false, 'Marque a autorização do WhatsApp ou apague o número.', 400)
   }
 
@@ -216,7 +222,7 @@ export async function POST(request: NextRequest) {
   } = whatsapp
     ? {
         whatsapp,
-        whatsapp_consentimento_texto: TEXTO_DO_CONSENTIMENTO_WHATSAPP,
+        whatsapp_consentimento_texto: textos.whatsapp,
         whatsapp_consentido_em: new Date().toISOString(),
         whatsapp_consentimento_ip: ip,
       }
@@ -348,7 +354,7 @@ export async function POST(request: NextRequest) {
     // (origemDaInscricao, em lib/newsletter/inscricao.ts).
     origem: origemDaInscricao(campos.origem, Boolean(material)),
     // O texto que a pessoa leu e aceitou: o do material, quando o pedido veio da caixa dele.
-    consentimento_texto: material?.consentimento ?? TEXTO_DO_CONSENTIMENTO,
+    consentimento_texto: textos.email,
     consentimento_ip: ip,
     consentimento_agente: agente,
     ...colunasDoWhatsapp,

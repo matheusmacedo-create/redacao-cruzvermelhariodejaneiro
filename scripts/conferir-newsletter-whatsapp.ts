@@ -2,7 +2,7 @@
  * Confere a normalização do WhatsApp das caixas de material e as colunas novas do CSV (29/11/2026).
  * Rodar: npx tsx scripts/conferir-newsletter-whatsapp.ts
  */
-import { normalizarWhatsapp, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
+import { normalizarWhatsapp, textosDoAceite, TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_UNICO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
 import { montarCsv } from '../lib/newsletter/csv'
 import { KIT_DE_EMERGENCIA, MANUAL_DE_IDENTIDADE, urlDaListaDaFamilia } from '../lib/newsletter/materiais'
 import { emailDoMaterial } from '../lib/newsletter/modelo'
@@ -37,6 +37,18 @@ igual('não é texto', normalizarWhatsapp(21987654321), null)
 // O que sai tem de passar na regra do banco (a migração cvrj_newsletter_whatsapp).
 igual('formato do banco', /^55[1-9][1-9]9[0-9]{8}$/.test(normalizarWhatsapp('21 98765-4321') ?? ''), true)
 igual('o aceite cita o canal', TEXTO_DO_CONSENTIMENTO_WHATSAPP.includes('WhatsApp'), true)
+
+// O aceite único do convite em janela do site: uma caixa, um texto, gravado nas duas colunas.
+igual('aceite único cita os dois canais', TEXTO_DO_CONSENTIMENTO_UNICO.includes('WhatsApp') && TEXTO_DO_CONSENTIMENTO_UNICO.includes('e-mail'), true)
+igual('aceite único diz como parar nos dois', TEXTO_DO_CONSENTIMENTO_UNICO.includes('respondendo') && TEXTO_DO_CONSENTIMENTO_UNICO.includes('link'), true)
+igual('único com número: e-mail', textosDoAceite('unico', true).email, TEXTO_DO_CONSENTIMENTO_UNICO)
+igual('único com número: WhatsApp', textosDoAceite('unico', true).whatsapp, TEXTO_DO_CONSENTIMENTO_UNICO)
+igual('único sem número não vale', textosDoAceite('unico', false).email, TEXTO_DO_CONSENTIMENTO)
+igual('único sem número não dispensa a caixa do WhatsApp', textosDoAceite('unico', false).unico, false)
+igual('sem o campo, textos separados', textosDoAceite(undefined, true).whatsapp, TEXTO_DO_CONSENTIMENTO_WHATSAPP)
+igual('valor estranho, textos separados', textosDoAceite(true, true).unico, false)
+igual('material fica com o texto dele', textosDoAceite('unico', true, 'texto do material').email, 'texto do material')
+igual('material não aceita o único', textosDoAceite('unico', true, 'texto do material').unico, false)
 
 const base = { email: 'a@b.org', nome: 'Ana', estado: 'confirmado', origem: 'materia', created_at: '2026-11-29T12:00:00Z', confirmado_em: null, descadastrado_em: null, consentimento_texto: 't', consentimento_ip: null }
 const csv = montarCsv([{ ...base, whatsapp: '5521987654321', whatsapp_consentido_em: '2026-11-29T12:00:00Z', whatsapp_consentimento_texto: 'x' }, base])
