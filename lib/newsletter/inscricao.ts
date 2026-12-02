@@ -20,6 +20,25 @@ export const TEXTO_DO_CONSENTIMENTO =
   + 'e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista '
   + 'a qualquer momento pelo link presente em todas as mensagens.'
 
+/**
+ * De onde veio a inscrição: o valor gravado em `newsletter_inscritos.origem`.
+ *
+ * O pedido traz o campo `origem`, e só os valores desta lista passam; qualquer outro (ou nenhum) é a caixa da home,
+ * como sempre foi. Pedido de material é sempre "materia", venha de onde vier: a caixa do material fica nas matérias
+ * e nos guias. Desde 02/12/2026 o site manda também:
+ *  - "voluntariado": a caixa opcional do cadastro de voluntário e o convite que abre no fim dele;
+ *  - "popup": o convite em janela das páginas do site (site/newsletter/popup.js, lá).
+ * Valor novo aqui pede, antes, a migração que o acrescenta à regra `newsletter_inscritos_origem_check`.
+ */
+export const ORIGENS_PEDIDAS = ['materia', 'voluntariado', 'popup'] as const
+export type OrigemDaInscricao = 'home' | (typeof ORIGENS_PEDIDAS)[number]
+
+export function origemDaInscricao(pedida: unknown, pediuMaterial: boolean): OrigemDaInscricao {
+  if (pediuMaterial) return 'materia'
+  const valor = typeof pedida === 'string' ? pedida.trim() : ''
+  return (ORIGENS_PEDIDAS as readonly string[]).includes(valor) ? (valor as OrigemDaInscricao) : 'home'
+}
+
 /** Limites do protocolo (RFC 5321), não invenção nossa. */
 const MAX_TOTAL = 254
 const MAX_LOCAL = 64

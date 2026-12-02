@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
-  normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido,
+  normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido, origemDaInscricao,
   TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP,
 } from '@/lib/newsletter/inscricao'
 import {
@@ -258,6 +258,15 @@ export async function POST(request: NextRequest) {
     if (decisao.porque === 'limite-de-ip') {
       console.warn(`[newsletter] limite de ${LIMITE_POR_IP} inscrições/hora atingido pelo IP ${ip}`)
     }
+    // Já está na lista pelo e-mail e deixou o WhatsApp agora (02/12/2026: o convite em janela e o cadastro de voluntário
+    // do site pedem os dois, porque e-mail rende pouco com o público da filial). Até aqui o número se perdia. Grava só
+    // se a linha continua confirmada e ainda não tem número, a mesma regra da entrega do material: o que ela autorizou
+    // antes fica como está, e um número já gravado não é trocado por um pedido sem sessão. A resposta não muda.
+    if (decisao.porque === 'ja-confirmado' && whatsapp && existente) {
+      const { error: erroDoWhatsapp } = await admin.from('newsletter_inscritos')
+        .update(colunasDoWhatsapp).eq('id', existente.id as string).eq('estado', 'confirmado').is('whatsapp', null)
+      if (erroDoWhatsapp) console.error('[newsletter] falha ao gravar o WhatsApp de quem já estava na lista:', erroDoWhatsapp.message)
+    }
     return responder(true, recado)
   }
 
@@ -334,8 +343,10 @@ export async function POST(request: NextRequest) {
     // Quem saiu e voltou tem o registro de saída limpo: marcou o aceite de novo, e o pedido novo é o que vale.
     descadastrado_em: null,
     // De onde veio: a caixa de material e a caixa "Receba as notícias" (lib/site/convites-da-materia.ts, que manda
-    // origem=materia) ficam no fim das matérias; a inscrição comum, na home. Qualquer outro valor conta como home.
-    origem: material || campos.origem === 'materia' ? ('materia' as const) : ('home' as const),
+    // origem=materia) ficam no fim das matérias; o cadastro de voluntário do site manda "voluntariado", e o convite em
+    // janela das páginas do site, "popup" (02/12/2026); a inscrição comum, na home. Qualquer outro valor conta como home
+    // (origemDaInscricao, em lib/newsletter/inscricao.ts).
+    origem: origemDaInscricao(campos.origem, Boolean(material)),
     // O texto que a pessoa leu e aceitou: o do material, quando o pedido veio da caixa dele.
     consentimento_texto: material?.consentimento ?? TEXTO_DO_CONSENTIMENTO,
     consentimento_ip: ip,
