@@ -258,6 +258,15 @@ export async function POST(request: NextRequest) {
     if (decisao.porque === 'limite-de-ip') {
       console.warn(`[newsletter] limite de ${LIMITE_POR_IP} inscrições/hora atingido pelo IP ${ip}`)
     }
+    // Já está na lista pelo e-mail e deixou o WhatsApp agora (02/12/2026: o convite em janela e o cadastro de voluntário
+    // do site pedem os dois, porque e-mail rende pouco com o público da filial). Até aqui o número se perdia. Grava só
+    // se a linha continua confirmada e ainda não tem número, a mesma regra da entrega do material: o que ela autorizou
+    // antes fica como está, e um número já gravado não é trocado por um pedido sem sessão. A resposta não muda.
+    if (decisao.porque === 'ja-confirmado' && whatsapp && existente) {
+      const { error: erroDoWhatsapp } = await admin.from('newsletter_inscritos')
+        .update(colunasDoWhatsapp).eq('id', existente.id as string).eq('estado', 'confirmado').is('whatsapp', null)
+      if (erroDoWhatsapp) console.error('[newsletter] falha ao gravar o WhatsApp de quem já estava na lista:', erroDoWhatsapp.message)
+    }
     return responder(true, recado)
   }
 
