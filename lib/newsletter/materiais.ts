@@ -801,6 +801,35 @@ export const CURSO_DE_BABA: Material = {
   },
 }
 
+/**
+ * O cartaz de desengasgo (03/12/2026), da série da Lei nº 15.556/2026 no site institucional. Pedido só na página
+ * /cartaz-de-desengasgo/: nenhuma matéria ganha a caixa. É um cartaz provisório da filial, e não o modelo oficial
+ * da lei (a forma depende de regulamento): nenhum texto daqui pode chamá-lo de "cartaz da lei" nem de "oficial".
+ */
+export const CARTAZ_DE_DESENGASGO: Material = {
+  id: 'cartaz-de-desengasgo',
+  nome: 'o cartaz de desengasgo',
+  arquivo: `${SITE}/cartaz-de-desengasgo/cartaz-de-desengasgo-cruz-vermelha-rj.pdf`,
+  guia: `${SITE}/cartaz-de-desengasgo/#baixar`,
+  rotuloDoGuia: 'guia do cartaz de desengasgo',
+  consentimento:
+    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz de desengasgo e, depois, '
+    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
+    + 'presente em todas as mensagens.',
+  recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
+  recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia do cartaz de desengasgo, no nosso site.',
+  evento: 'desengasgo_pedir',
+  email: {
+    assunto: 'Seu cartaz de desengasgo (PDF)',
+    chamada: 'Toque no botão para baixar o passo a passo do desengasgo em adulto, criança e bebê.',
+    titulo: 'Seu cartaz de desengasgo',
+    descricao: 'São três folhas em PDF: duas para imprimir e afixar, com o passo a passo do desengasgo em adulto, criança e bebê e um lugar para escrever o endereço do local, e uma com todas as fontes. É um cartaz provisório da filial, e não o modelo oficial da Lei nº 15.556/2026.',
+    botao: 'Baixar o cartaz em PDF',
+    objeto: 'o cartaz',
+    convite: 'Quer entender cada passo?',
+  },
+}
+
 const MATERIAIS: readonly Material[] = [
   KIT_DE_EMERGENCIA, MANUAL_DE_IDENTIDADE, KIT_DE_PRIMEIROS_SOCORROS, KIT_LEI_LUCAS, ROTEIRO_PLANO_DE_CONTINGENCIA,
   MOCHILA_DE_EMERGENCIA, QUANDO_LIGAR_192, VERAO_SEGURO, PLANO_FAMILIAR,
@@ -809,6 +838,7 @@ const MATERIAIS: readonly Material[] = [
   PRESSAO_ALTA_E_BAIXA, QUEIMADURAS, EL_NINO,
   CURSO_DE_PRIMEIROS_SOCORROS, CURSO_DE_CUIDADOR_DE_IDOSOS, PROFISSAO_CUIDADOR_DE_IDOSOS, CURSO_DE_BOMBEIRO_CIVIL,
   BRIGADA_DE_INCENDIO, COMO_SER_SOCORRISTA, CURSO_DE_BABA,
+  CARTAZ_DE_DESENGASGO,
 ]
 
 /** O id vai em endereço e em atributo de HTML: nada além disto. */
