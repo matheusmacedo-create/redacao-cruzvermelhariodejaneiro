@@ -2500,6 +2500,45 @@ ser texto solto, o contato passa a dizer o que cobre, e a seleção de um envio 
   importação, apagar o espaço) e `npx tsx scripts/conferir-imprensa-cadastro.ts` (vocabulário,
   critério das listas, avisos do envio, colunas novas da importação, marcas da ficha).
 
+### 7.41 Captação com empresas e prestação de contas de campanha (`/captacao`, 04/12/2026)
+
+Nasce com a **Campanha do Desengasgo**: a Lei 15.556/2026 (art. 3º) obriga restaurantes, bares, lanchonetes e
+similares a manter afixado, em local visível, cartaz com as manobras de desobstrução das vias aéreas; entra em vigor
+180 dias depois da publicação (DOU de 30/11/2026, fim de maio de 2027, conta nossa). A filial capta apoio de empresas
+para imprimir e entregar o cartaz, treinar equipes e levar a campanha a escolas, e presta contas até o fechamento.
+
+- **Uma página, dois papéis.** `cruzvermelhariodejaneiro.org/desengasgo/` é o pedido de apoio e a prestação de contas
+  no mesmo endereço: números, a lei, o que a campanha faz, cotas, apoiadores, cronograma, entregas, uso do dinheiro,
+  formulário de proposta, perguntas e fontes. É gerada aqui (`lib/captacao/pagina.ts`, com o esqueleto do site) e
+  enviada por FTP (`lib/captacao/publicacao.ts`). O texto fixo mora no código; o que muda vem do banco.
+- **Banco** (`20261204120000_cvrj_captacao_campanha.sql`): `captacao_campanhas` (metas, cotas em jsonb, publicação,
+  fechamento), `captacao_apoiadores`, `captacao_resultados` (as entregas), `captacao_etapas`, `captacao_aplicacoes` e
+  `captacao_propostas`. RLS: só admin lê; escrita só pelo servidor. Sem RPC e sem trilha pública nesta fase.
+- **Regras** (`lib/captacao/regras.ts`, puro; `npx tsx scripts/conferir-captacao.ts [pasta]` confere e, com a pasta,
+  grava as páginas de exemplo): apoiador só vai à página com apoio confirmado ou recebido E `publico`; o valor de cada
+  empresa nunca aparece, só o total; "recebido" soma só `situacao = 'recebido'`; entrega e gasto não aceitam data
+  futura (o futuro é do cronograma); encerrar exige texto de fechamento.
+- **Publicação.** Nada vai ao site antes do primeiro "Publicar a página no site". Depois, toda action regera a página
+  (`atualizarSeNoAr`); se o FTP falhar, o lançamento fica gravado e a tela mostra aviso com "Atualizar a página no
+  site". `/captacao/previa` devolve o mesmo HTML da publicação (§10.5). A pasta `desengasgo` entrou na lista fechada
+  da porta do FTP (`PASTAS_PERMITIDAS_NA_RAIZ`), e `enviarArquivoDaCampanha` só aceita `.htaccess` e
+  `apoiadores/<12 hex>.(png|jpg|webp)`. O logo é conferido pelos bytes, tem até 400 KB e nome tirado do SHA-256.
+  A página entra no `sitemap.xml` depois de publicada (`lib/captacao/mapa.ts`, chamado pela vitrine).
+- **Formulário público**: `POST /api/publico/campanha/proposta` (fora do `proxy`, CORS só para o site). Armadilha,
+  limite de 4 pedidos por hora por IP contado no banco, aceite gravado (`ACEITE_DA_PROPOSTA`, o mesmo texto que a
+  página mostra). Grava em `captacao_propostas` e avisa os administradores por `notificar()` (categoria financeiro).
+  Nenhum pagamento passa pela página: a equipe fecha o apoio por fora.
+- **Tela** (`app/(app)/captacao`, `components/app/captacao/`): aba de Transparência no menu, permissão
+  `captacao.gerenciar` (só admin). Abas: Resumo, Apoiadores, Entregas, Cronograma, Uso do dinheiro, Pedidos de
+  proposta, Metas e fechamento.
+- **Regras de conteúdo que o código guarda** (cabeçalho de `pagina.ts`): nenhum cartaz é chamado de "oficial" (a lei
+  remete a forma a regulamento, que não saiu); a data de vigência é dita como conta nossa; número só entra se alguém
+  lançou a entrega. Quando o regulamento sair, rever o texto de `secaoDaLei()` e das perguntas.
+- **Outra campanha**: slug novo em `CAMPANHAS` (`regras.ts`), a pasta na porta do FTP, e o conteúdo fixo hoje preso em
+  `pagina.ts` precisa virar um módulo por campanha. A tela e o banco já recebem o slug.
+- **O que não existe**: pagamento na página, versão em inglês e espanhol, registro na trilha pública, e leitura para
+  quem não é admin.
+
 ## 8. Integrações externas
 
 ### 8.1 Upload-Post

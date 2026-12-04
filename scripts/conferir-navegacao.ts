@@ -51,7 +51,7 @@ for (const [caminho, esperado] of casos) {
   if (acende !== esperado) erros.push(`${caminho} deveria acender ${esperado} no menu, acende ${acende}`)
 }
 const abas = familiaDaArea('/canais-oficiais').map((a) => a.href).join(' ')
-if (abas !== '/transparencia /canais-oficiais /trilha-publica') erros.push(`abas de Transparência: ${abas}`)
+if (abas !== '/transparencia /canais-oficiais /captacao /trilha-publica') erros.push(`abas de Transparência: ${abas}`)
 // Resultados e Histórico não pedem permissão: as duas abas aparecem para todos.
 if (familiaDaArea('/impacto', () => false).length !== 2) erros.push('Resultados › Histórico devia ter as duas abas para todos')
 if (familiaDaArea('/transparencia', () => false).length) erros.push('abas de Transparência aparecem para quem não tem permissão')

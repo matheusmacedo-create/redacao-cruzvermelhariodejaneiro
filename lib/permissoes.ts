@@ -66,6 +66,8 @@ export const PERMISSOES = {
   'espaco.reiniciar': { grupo: 'Administração', rotulo: 'Apagar todos os dados do espaço', papeis: ['admin'] },
   'trilha.ver': { grupo: 'Administração', rotulo: 'Acompanhar a trilha pública: registros verificáveis, lotes diários e carimbos', papeis: ['admin'] },
   'transparencia.gerenciar': { grupo: 'Administração', rotulo: 'Publicar documentos e parcerias no portal de transparência e a página de canais oficiais', papeis: ['admin'] },
+  // Só admin: a tela guarda valores de apoio e o contato de quem pediu proposta (dado pessoal), e o RLS das tabelas captacao_* só deixa admin ler.
+  'captacao.gerenciar': { grupo: 'Administração', rotulo: 'Cuidar das campanhas de captação com empresas: apoiadores, entregas, cronograma, uso do dinheiro e a página no site', papeis: ['admin'] },
   'mapa.editar': { grupo: 'Administração', rotulo: 'Atualizar o mapa do ecossistema: marcar pendências resolvidas e mudar o estado de cada parte', papeis: ['admin', 'editor'] },
 
   // Site e publicação
