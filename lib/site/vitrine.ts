@@ -16,6 +16,7 @@ import { prepararChatDoSite } from '@/lib/site/chat-do-site'
 import { medidasDoCabecalho } from '@/lib/site/medidas-da-imagem'
 import { itensPublicosDoAcervo } from '@/lib/acervo/dados'
 import { entradasDoAcervoNoMapa } from '@/lib/acervo/paginas'
+import { entradasDaCampanhaNoMapa } from '@/lib/captacao/mapa'
 
 /**
  * A vitrine do site: o índice de notícias, o sitemap e o robots.
@@ -455,11 +456,15 @@ export async function regerarMapaDoSite(
   }
   let acervo: EntradaDoMapa[] = []
   try { acervo = entradasDoAcervoNoMapa(await itensPublicosDoAcervo(workspaceId)) } catch { /* o mapa sai sem o acervo desta vez */ }
+  // A página da campanha de captação (/desengasgo/) entra só depois de publicada em /captacao.
+  let campanha: EntradaDoMapa[] = []
+  try { campanha = await entradasDaCampanhaNoMapa(workspaceId) } catch { /* o mapa sai sem a campanha desta vez */ }
   const entradas: EntradaDoMapa[] = [
     ...paginasFixas(),
     ...(temAcoes ? [{ url: `${ORIGEM_DO_SITE}${CAMINHO_DAS_ACOES}` }] : []),
     ...lista.map((n) => ({ url: n.url, modificadaEm: n.atualizadaEm })),
     ...acervo,
+    ...campanha,
   ]
   await enviarNaRaizDoSite(client, raiz, 'sitemap.xml', gerarSitemap(entradas))
   await enviarNaRaizDoSite(client, raiz, 'robots.txt', gerarRobots())

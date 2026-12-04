@@ -47,7 +47,8 @@ publicados por caminhos diferentes, em momentos diferentes.
 
 `lib/publicacao/ftp.ts` e `lib/site/publicar-materia.ts` gravam no `public_html`
 do site, só em pastas de uma lista fechada: as notícias (`/noticias/`),
-`/acoes/`, `/acervo/`, `/transparencia/`, `/canais-oficiais/` e os arquivos da
+`/acoes/`, `/acervo/`, `/transparencia/`, `/canais-oficiais/`, `/desengasgo/`
+(a página da Campanha do Desengasgo, ARQUITETURA §7.41) e os arquivos da
 trilha dentro de `/verificar/`. Também regeram o `sitemap.xml` e o `robots.txt`
 do site (`lib/site/sitemap.ts`). Variáveis: `FTP_HOST`, `FTP_USER`,
 `FTP_PASSWORD`, `FTP_BASE_DIR`, `SITE_PUBLIC_BASE_URL`.
@@ -55,6 +56,11 @@ do site (`lib/site/sitemap.ts`). Variáveis: `FTP_HOST`, `FTP_USER`,
 O repositório do site **nunca escreve nessas pastas**: `site/noticias/` e
 `site/sitemap.xml` estão no `.gitignore` de lá. O `site/robots.txt` de lá tem de
 ser igual ao que `lib/site/sitemap.ts` gera.
+
+O formulário de `/desengasgo/` manda o pedido de proposta das empresas para
+`POST /api/publico/campanha/proposta` daqui. A política de privacidade do site
+(repositório do site, `politicas.json`) descreve essa coleta: mudou o que o
+formulário pede, muda a política lá, em português, inglês e espanhol.
 
 ### 2.2 O Palácio copia do site
 

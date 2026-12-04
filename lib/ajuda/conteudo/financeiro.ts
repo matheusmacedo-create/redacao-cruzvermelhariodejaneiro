@@ -1151,4 +1151,141 @@ const MAPA: GuiaDaArea = {
   relacionadas: ['/transparencia', '/usuarios', '/configuracoes'],
 }
 
-export const guias: GuiaDaArea[] = [FINANCEIRO, TRANSPARENCIA, CANAIS, TRILHA, MAPA]
+// ---------------------------------------------------------------- Campanha do Desengasgo (captação)
+
+const CAPTACAO: GuiaDaArea = {
+  href: '/captacao',
+  paraQueServe: 'A Campanha do Desengasgo por dentro: as empresas que apoiam, cada entrega de cartazes e cada treinamento, o cronograma até o fechamento e o uso do dinheiro. O que se lança aqui é o que a página da campanha no site mostra. Os pedidos de proposta que as empresas mandam pelo site também chegam aqui.',
+  quemUsa: 'Só administradores: a tela guarda o valor de cada apoio e o contato de quem pediu proposta. Quem fez uma entrega passa os números a um administrador.',
+  naPratica: {
+    titulo: 'Da proposta ao nome na página',
+    passos: [
+      'Uma rede de restaurantes preenche o formulário da página da campanha; a administração recebe o aviso e o pedido aparece em “Pedidos de proposta”.',
+      'A equipe responde, fecha o apoio e cadastra a empresa em “Apoiadores”, como “Confirmado”.',
+      'Com a autorização da empresa, marca “Pode aparecer na página do site” e envia o logo.',
+      'No sábado, voluntários entregam 120 cartazes na Lapa; a entrega é lançada em “Entregas” e os números da página sobem na hora.',
+    ],
+    resultado: 'A empresa vê o próprio nome ao lado do que o apoio pagou, e qualquer pessoa acompanha a campanha até o fechamento.',
+  },
+  tour: [
+    {
+      titulo: 'Campanha do Desengasgo',
+      texto: 'Aqui você cuida da campanha que leva o cartaz do desengasgo a bares, restaurantes e escolas. O que você lança nesta tela aparece na página da campanha no site.',
+    },
+    {
+      alvo: 'captacao.publicacao',
+      titulo: 'A página no site',
+      texto: 'Nada vai ao site antes de você publicar. “Ver a prévia” mostra a página como ela vai ficar. Depois da primeira publicação, cada lançamento atualiza a página sozinho.',
+      lado: 'bottom',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'captacao.abas',
+      titulo: 'As partes da campanha',
+      texto: 'Apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Cada aba é uma lista: toque no botão de novo, preencha e salve.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'captacao.resumo',
+      titulo: 'O resumo',
+      texto: 'Os números somados e, em “O que falta”, o que ainda precisa ser feito para a página ficar completa.',
+      seAusente: 'pular',
+    },
+  ],
+  tarefas: [
+    {
+      id: 'publicar-pagina',
+      titulo: 'Publicar a página da campanha pela primeira vez',
+      passos: [
+        'Em “Metas e fechamento”, preencha as metas e as cotas de apoio e toque em “Salvar”.',
+        'Em “Cronograma”, cadastre as etapas dos próximos meses com “Nova etapa”.',
+        'No alto da tela, toque em “Ver a prévia” e leia a página inteira.',
+        'Se estiver tudo certo, toque em “Publicar a página no site”.',
+        'Espere o recado “Página publicada no site.” e abra o endereço para conferir.',
+      ],
+      dica: 'Depois de publicada, a página se atualiza sozinha a cada lançamento. O botão vira “Atualizar a página no site”.',
+    },
+    {
+      id: 'novo-apoiador',
+      titulo: 'Cadastrar uma empresa apoiadora',
+      exemplo: 'A Padaria Boa Mesa fechou a cota Prata e autorizou o uso do logo: a empresa entra como “Recebido”, com a caixa da página marcada e o logo enviado.',
+      passos: [
+        'Abra a aba “Apoiadores” e toque em “Novo apoiador”.',
+        'Preencha a “Empresa” e escolha a “Situação do apoio”.',
+        'Informe a “Cota” e o “Valor em dinheiro (R$)”, ou descreva o “Apoio em serviço ou material”.',
+        'Se a empresa autorizou, envie o “Logo” e marque “Pode aparecer na página do site”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'O valor de cada empresa nunca aparece na página. Ela mostra só o total recebido.',
+    },
+    {
+      id: 'nova-entrega',
+      titulo: 'Lançar uma entrega de cartazes ou um treinamento',
+      passos: [
+        'Abra a aba “Entregas” e toque em “Nova entrega”.',
+        'Escolha o “Dia” e o “Tipo”.',
+        'Em “O que foi feito”, escreva uma linha, como vai aparecer na página.',
+        'Preencha os números que foram contados: “Cartazes entregues”, “Estabelecimentos” e “Pessoas presentes”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'Conte só o que foi contado de verdade. A página não mostra estimativa.',
+    },
+    {
+      id: 'responder-pedido',
+      titulo: 'Responder a um pedido de proposta',
+      passos: [
+        'Abra a aba “Pedidos de proposta”. Os novos têm a borda vermelha.',
+        'Toque no e-mail ou no telefone do pedido para responder à empresa.',
+        'Mude a “Situação” para “Em contato” e, se quiser, escreva uma “Anotação”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'Quando o apoio fechar, marque o pedido como “Fechada” e cadastre a empresa em “Apoiadores”.',
+    },
+    {
+      id: 'encerrar-campanha',
+      titulo: 'Encerrar a campanha',
+      passos: [
+        'Abra a aba “Metas e fechamento”.',
+        'Em “Fechamento da campanha”, preencha “Encerrada em” e o “Texto de fechamento”.',
+        'Se o relatório final já está em Transparência, cole o endereço dele em “Link do relatório final”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'A página continua no ar com os números, os apoiadores e as contas. Só o pedido de apoio e o formulário saem.',
+    },
+  ],
+  perguntas: [
+    {
+      id: 'apoiador-nao-aparece',
+      pergunta: 'Cadastrei a empresa e ela não aparece na página. Por quê?',
+      resposta: 'A página mostra só quem está como “Confirmado” ou “Recebido” e tem a caixa “Pode aparecer na página do site” marcada. Confira os dois na ficha da empresa. Se a página ainda não foi publicada, publique no alto da tela.',
+      termos: ['não aparece', 'sumiu', 'apoiador', 'logo'],
+    },
+    {
+      id: 'site-nao-atualizou',
+      pergunta: 'Apareceu um aviso dizendo que o site não foi atualizado. E agora?',
+      resposta: 'O lançamento está gravado; só a página do site ficou para trás. Toque em “Atualizar a página no site”, no aviso ou no alto da tela.',
+      termos: ['Gravado, mas a página no site não foi atualizada', 'FTP', 'site não respondeu'],
+    },
+    {
+      id: 'recebido-ou-confirmado',
+      pergunta: 'Qual a diferença entre “Confirmado” e “Recebido”?',
+      resposta: '“Confirmado” é o apoio combinado que ainda não foi pago. “Recebido” é o dinheiro que já entrou. Só o recebido entra no total da prestação de contas; o confirmado aparece à parte.',
+      termos: ['situação do apoio', 'a receber', 'total recebido'],
+    },
+    {
+      id: 'esconder-valores',
+      pergunta: 'Dá para não mostrar os valores na página?',
+      resposta: 'Dá. Em “Metas e fechamento”, desmarque “Mostrar os valores na página” e salve. A página passa a dizer que os valores saem no relatório de fechamento. Continue lançando os gastos, para o relatório.',
+      termos: ['ocultar valores', 'esconder', 'prestação de contas'],
+    },
+    {
+      id: 'logo-recusado',
+      pergunta: 'Por que o logo foi recusado?',
+      resposta: 'O logo precisa ser PNG, JPG ou WebP e ter até 400 KB. Peça à empresa uma versão menor, de preferência PNG com fundo transparente.',
+      termos: ['O logo pode ter até 400 KB', 'O logo precisa ser PNG, JPG ou WebP', 'imagem'],
+    },
+  ],
+  relacionadas: ['/transparencia', '/financeiro'],
+}
+
+export const guias: GuiaDaArea[] = [FINANCEIRO, TRANSPARENCIA, CANAIS, CAPTACAO, TRILHA, MAPA]

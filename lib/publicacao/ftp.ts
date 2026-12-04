@@ -398,7 +398,8 @@ export async function regravarPaginaListada(
  * (scripts/gerar_politicas.py), e daqui não se grava por cima delas.
  */
 // 'acoes' é a página "Nossas ações" (lib/site/acoes.ts), que a vitrine regrava a cada publicação.
-const PASTAS_PERMITIDAS_NA_RAIZ = new Set(['transparencia', 'canais-oficiais', 'acoes'])
+// 'desengasgo' é o centro da Campanha do Desengasgo (lib/captacao/pagina.ts), regravado a cada lançamento em /captacao.
+const PASTAS_PERMITIDAS_NA_RAIZ = new Set(['transparencia', 'canais-oficiais', 'acoes', 'desengasgo'])
 
 /**
  * Grava a index.html de uma pasta fixa na raiz do site (ex.: /transparencia/).
@@ -508,6 +509,42 @@ export async function enviarArquivoDoPortal(
   await client.uploadFrom(Readable.from(bytes), destino.slice(destino.lastIndexOf('/') + 1))
   await client.cd('/')
   return destino
+}
+
+/**
+ * Os outros arquivos da pasta de uma campanha de captação (lib/captacao): o
+ * .htaccess e os logos dos apoiadores, com o nome que a action monta (12 hex do
+ * SHA-256 e a extensão conferida pelos bytes). Nome fora do padrão é recusado;
+ * a index.html sobe por enviarPastaFixaNaRaiz.
+ */
+const ARQUIVO_DA_CAMPANHA = /^(\.htaccess|apoiadores\/[0-9a-f]{12}\.(png|jpg|webp))$/
+
+export async function enviarArquivoDaCampanha(
+  client: Client,
+  raiz: string,
+  pasta: 'desengasgo',
+  relativo: string,
+  conteudo: Buffer | string,
+): Promise<string> {
+  if (!PASTAS_PERMITIDAS_NA_RAIZ.has(pasta) || !ARQUIVO_DA_CAMPANHA.test(relativo)) throw new FtpEscopoError(`${pasta}/${relativo}`)
+  const destino = `${raiz.replace(/\/$/, '')}/${pasta}/${relativo}`
+  await client.ensureDir(destino.slice(0, destino.lastIndexOf('/')))
+  const bytes = typeof conteudo === 'string' ? Buffer.from(conteudo, 'utf8') : conteudo
+  await client.uploadFrom(Readable.from(bytes), destino.slice(destino.lastIndexOf('/') + 1))
+  await client.cd('/')
+  return destino
+}
+
+/** Apaga o logo de um apoiador (trocado ou retirado). Arquivo que já não existe não é falha. */
+export async function removerLogoDaCampanha(client: Client, raiz: string, pasta: 'desengasgo', nome: string): Promise<void> {
+  if (!/^[0-9a-f]{12}\.(png|jpg|webp)$/.test(nome)) throw new FtpEscopoError(`${pasta}/apoiadores/${nome}`)
+  try {
+    await client.remove(`${raiz.replace(/\/$/, '')}/${pasta}/apoiadores/${nome}`)
+  } catch (causa) {
+    const texto = causa instanceof Error ? causa.message : String(causa)
+    if (!/550|not found|no such/i.test(texto)) throw causa
+  }
+  await client.cd('/')
 }
 
 /**

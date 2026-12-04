@@ -1,0 +1,223 @@
+'use server'
+
+import { createHash } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { mensagemDoErro } from '@/lib/erro-de-acao'
+import { requirePermissao } from '@/lib/session'
+import { createAdminClient } from '@/lib/supabase/admin'
+import {
+  NOME_DO_LOGO, TAMANHO_MAXIMO_DO_LOGO, ehCampanha, ehSituacaoDaProposta, extensaoDaImagem, lerAplicacao, lerApoiador, lerConfiguracao, lerEtapa, lerResultado,
+  type SlugDaCampanha,
+} from '@/lib/captacao/regras'
+import { atualizarSeNoAr, publicarCampanha } from '@/lib/captacao/publicacao'
+
+/**
+ * Captação com empresas e prestação de contas de campanha (ARQUITETURA §7.41).
+ * Toda action confere a permissão e filtra pelo espaço. Depois de gravar, a
+ * página da campanha no site é regerada sozinha, se já foi publicada uma vez;
+ * se o site não responder, o lançamento fica gravado e a tela avisa.
+ */
+
+type Resultado = { erro?: string; aviso?: string }
+type Admin = ReturnType<typeof createAdminClient>
+type Tabela = 'captacao_apoiadores' | 'captacao_resultados' | 'captacao_etapas' | 'captacao_aplicacoes'
+
+const hojeEmSaoPaulo = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
+
+async function contexto(campanha: string) {
+  const c = await requirePermissao('captacao.gerenciar')
+  if (!ehCampanha(campanha)) throw new Error('Campanha não encontrada.')
+  return { workspaceId: c.workspace.id as string, ator: c.user.id as string, admin: createAdminClient(), slug: campanha as SlugDaCampanha }
+}
+
+function erroDoBanco(error: { message?: string; code?: string }, padrao: string): never {
+  if (error.code === '23514') throw new Error('Algum campo passou do tamanho permitido ou está fora da lista.')
+  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('A migração da captação (cvrj_captacao_campanha) ainda não foi aplicada neste banco.')
+  console.error('[captacao]', error.message)
+  throw new Error(padrao)
+}
+
+/** Regera a página no site, se ela já está no ar; a falha do FTP vira aviso, nunca erro. */
+async function refletirNoSite(workspaceId: string, slug: SlugDaCampanha, arquivos?: Parameters<typeof atualizarSeNoAr>[2]): Promise<string | undefined> {
+  try {
+    await atualizarSeNoAr(workspaceId, slug, arquivos)
+    return undefined
+  } catch (causa) {
+    return `Gravado, mas a página no site não foi atualizada agora (${mensagemDoErro(causa, 'o FTP não respondeu')}). Use “Atualizar a página no site”.`
+  }
+}
+
+async function gravar(admin: Admin, tabela: Tabela, workspaceId: string, slug: SlugDaCampanha, id: string | null, dados: Record<string, unknown>, ator: string | null): Promise<string> {
+  if (id) {
+    const { data, error } = await admin.from(tabela).update(dados).eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível salvar.')
+    if (!data) throw new Error('Registro não encontrado.')
+    return id
+  }
+  const { data, error } = await admin.from(tabela).insert({ ...dados, workspace_id: workspaceId, campanha: slug, ...(ator ? { criado_por: ator } : {}) }).select('id').single()
+  if (error) erroDoBanco(error, 'Não foi possível salvar.')
+  return data.id as string
+}
+
+async function apagar(admin: Admin, tabela: Tabela, workspaceId: string, slug: SlugDaCampanha, id: string) {
+  const { data, error } = await admin.from(tabela).delete().eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
+  if (error) erroDoBanco(error, 'Não foi possível excluir.')
+  if (!data) throw new Error('Registro não encontrado.')
+}
+
+// ---------------------------------------------------------------- apoiadores
+
+/** O logo vem no próprio formulário (até 400 KB): confere os bytes e dá ao arquivo um nome que muda com o conteúdo. */
+async function lerLogo(formData: FormData): Promise<{ nome: string; bytes: Buffer } | null> {
+  const arquivo = formData.get('logo')
+  if (!(arquivo instanceof File) || arquivo.size === 0) return null
+  if (arquivo.size > TAMANHO_MAXIMO_DO_LOGO) throw new Error('O logo pode ter até 400 KB. Peça à empresa uma versão menor, em PNG.')
+  const bytes = Buffer.from(await arquivo.arrayBuffer())
+  const extensao = extensaoDaImagem(bytes)
+  if (!extensao) throw new Error('O logo precisa ser PNG, JPG ou WebP.')
+  return { nome: `${createHash('sha256').update(bytes).digest('hex').slice(0, 12)}.${extensao}`, bytes }
+}
+
+export async function salvarApoiador(campanha: string, id: string | null, formData: FormData): Promise<Resultado & { id?: string }> {
+  try {
+    const { workspaceId, ator, admin, slug } = await contexto(campanha)
+    const { dados, erros } = lerApoiador(formData)
+    if (!dados) throw new Error(erros.join(' '))
+    const logo = await lerLogo(formData)
+    const removerLogo = formData.get('remover_logo') === 'on' && !logo
+
+    let logoAntigo: string | null = null
+    if (id) {
+      const { data: atual } = await admin.from('captacao_apoiadores').select('logo_arquivo').eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).maybeSingle()
+      if (!atual) throw new Error('Apoiador não encontrado.')
+      logoAntigo = typeof atual.logo_arquivo === 'string' && NOME_DO_LOGO.test(atual.logo_arquivo) ? atual.logo_arquivo : null
+    }
+    const mudaLogo = Boolean(logo) || removerLogo
+    const salvo = await gravar(admin, 'captacao_apoiadores', workspaceId, slug, id, { ...dados, ...(mudaLogo ? { logo_arquivo: logo?.nome ?? null } : {}) }, ator)
+
+    // O logo antigo só sai do site se nenhum outro apoiador usa o mesmo arquivo (o nome vem do conteúdo).
+    let apagarAntigo: string | null = null
+    if (mudaLogo && logoAntigo && logoAntigo !== logo?.nome) {
+      const { count } = await admin.from('captacao_apoiadores').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('campanha', slug).eq('logo_arquivo', logoAntigo)
+      if (!count) apagarAntigo = logoAntigo
+    }
+    const aviso = await refletirNoSite(workspaceId, slug, mudaLogo ? { logo: logo ?? undefined, logoAntigo: apagarAntigo } : undefined)
+    revalidatePath('/captacao')
+    return { id: salvo, aviso }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível salvar o apoiador.') }
+  }
+}
+
+export async function excluirApoiador(campanha: string, id: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    const { data: atual } = await admin.from('captacao_apoiadores').select('logo_arquivo').eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).maybeSingle()
+    await apagar(admin, 'captacao_apoiadores', workspaceId, slug, id)
+    let logoAntigo: string | null = typeof atual?.logo_arquivo === 'string' && NOME_DO_LOGO.test(atual.logo_arquivo) ? atual.logo_arquivo : null
+    if (logoAntigo) {
+      const { count } = await admin.from('captacao_apoiadores').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).eq('campanha', slug).eq('logo_arquivo', logoAntigo)
+      if (count) logoAntigo = null
+    }
+    const aviso = await refletirNoSite(workspaceId, slug, logoAntigo ? { logoAntigo } : undefined)
+    revalidatePath('/captacao')
+    return { aviso }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível excluir o apoiador.') }
+  }
+}
+
+// ---------------------------------------------------------------- entregas, cronograma e uso do dinheiro
+
+async function salvarLinha(campanha: string, tabela: Tabela, id: string | null, ler: (hoje: string) => { dados?: object; erros: string[] }, padrao: string): Promise<Resultado & { id?: string }> {
+  try {
+    const { workspaceId, ator, admin, slug } = await contexto(campanha)
+    const { dados, erros } = ler(hojeEmSaoPaulo())
+    if (!dados) throw new Error(erros.join(' '))
+    // captacao_etapas não tem criado_por: o cronograma é da campanha, não de quem digitou.
+    const salvo = await gravar(admin, tabela, workspaceId, slug, id, dados as Record<string, unknown>, tabela === 'captacao_etapas' ? null : ator)
+    const aviso = await refletirNoSite(workspaceId, slug)
+    revalidatePath('/captacao')
+    return { id: salvo, aviso }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, padrao) }
+  }
+}
+
+async function excluirLinha(campanha: string, tabela: Tabela, id: string, padrao: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    await apagar(admin, tabela, workspaceId, slug, id)
+    const aviso = await refletirNoSite(workspaceId, slug)
+    revalidatePath('/captacao')
+    return { aviso }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, padrao) }
+  }
+}
+
+export async function salvarResultado(campanha: string, id: string | null, formData: FormData) {
+  return salvarLinha(campanha, 'captacao_resultados', id, (hoje) => lerResultado(formData, hoje), 'Não foi possível salvar a entrega.')
+}
+export async function excluirResultado(campanha: string, id: string) {
+  return excluirLinha(campanha, 'captacao_resultados', id, 'Não foi possível excluir a entrega.')
+}
+export async function salvarEtapa(campanha: string, id: string | null, formData: FormData) {
+  return salvarLinha(campanha, 'captacao_etapas', id, () => lerEtapa(formData), 'Não foi possível salvar a etapa.')
+}
+export async function excluirEtapa(campanha: string, id: string) {
+  return excluirLinha(campanha, 'captacao_etapas', id, 'Não foi possível excluir a etapa.')
+}
+export async function salvarAplicacao(campanha: string, id: string | null, formData: FormData) {
+  return salvarLinha(campanha, 'captacao_aplicacoes', id, (hoje) => lerAplicacao(formData, hoje), 'Não foi possível salvar o gasto.')
+}
+export async function excluirAplicacao(campanha: string, id: string) {
+  return excluirLinha(campanha, 'captacao_aplicacoes', id, 'Não foi possível excluir o gasto.')
+}
+
+// ---------------------------------------------------------------- metas, cotas e fechamento
+
+export async function salvarConfiguracao(campanha: string, formData: FormData): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    const { dados, erros } = lerConfiguracao(formData)
+    if (!dados) throw new Error(erros.join(' '))
+    const { error } = await admin.from('captacao_campanhas').upsert({ workspace_id: workspaceId, slug, ...dados }, { onConflict: 'workspace_id,slug' })
+    if (error) erroDoBanco(error, 'Não foi possível salvar a campanha.')
+    const aviso = await refletirNoSite(workspaceId, slug)
+    revalidatePath('/captacao')
+    return { aviso }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível salvar a campanha.') }
+  }
+}
+
+/** A primeira publicação e o "Atualizar a página no site": sobe a página com o que está no banco agora. */
+export async function publicarPaginaDaCampanha(campanha: string): Promise<Resultado> {
+  try {
+    const { workspaceId, slug } = await contexto(campanha)
+    await publicarCampanha(workspaceId, slug)
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível publicar a página no site.') }
+  }
+}
+
+// ---------------------------------------------------------------- pedidos de proposta
+
+export async function atualizarProposta(campanha: string, id: string, situacao: string, anotacao: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    if (!ehSituacaoDaProposta(situacao)) throw new Error('Situação inválida.')
+    const nota = anotacao.trim()
+    if (nota.length > 2000) throw new Error('A anotação pode ter até 2.000 caracteres.')
+    const { data, error } = await admin.from('captacao_propostas').update({ situacao, anotacao: nota }).eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível salvar o pedido.')
+    if (!data) throw new Error('Pedido não encontrado.')
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível salvar o pedido.') }
+  }
+}
