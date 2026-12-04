@@ -14,6 +14,7 @@ ok(origemDaInscricao('materia', false) === 'materia', '"Receba as notícias" das
 ok(origemDaInscricao('voluntariado', false) === 'voluntariado', 'cadastro de voluntário: voluntariado')
 ok(origemDaInscricao('popup', false) === 'popup', 'convite em janela do site: popup')
 ok(origemDaInscricao(' popup ', false) === 'popup', 'espaço em volta não atrapalha')
+ok(origemDaInscricao('desengasgo', false) === 'desengasgo', 'cadastro de estabelecimento na Campanha do Desengasgo: desengasgo')
 ok(origemDaInscricao('voluntariado', true) === 'materia', 'pedido de material é sempre materia')
 ok(origemDaInscricao(undefined, true) === 'materia', 'material sem origem: materia')
 ok(origemDaInscricao('manual', false) === 'home', 'manual só pela tela da equipe, nunca pela rota pública')
@@ -21,9 +22,9 @@ ok(origemDaInscricao('importado', false) === 'home', 'importado também não vem
 ok(origemDaInscricao('Popup', false) === 'home', 'maiúscula não é o valor combinado: home')
 ok(origemDaInscricao({ origem: 'popup' }, false) === 'home', 'valor que não é texto: home')
 
-// A regra do banco (migração 20261202150000_cvrj_newsletter_origem_voluntariado_popup) aceita estes valores, e a rota
+// A regra do banco (migração 20261204200000_cvrj_captacao_estabelecimentos) aceita estes valores, e a rota
 // não pode gravar nenhum fora dela.
-const DO_BANCO = ['home', 'materia', 'pagina', 'importado', 'manual', 'voluntariado', 'popup']
+const DO_BANCO = ['home', 'materia', 'pagina', 'importado', 'manual', 'voluntariado', 'popup', 'desengasgo']
 ok(ORIGENS_PEDIDAS.every((o) => DO_BANCO.includes(o)), 'toda origem aceita pela rota existe na regra do banco')
 
 console.log(falhas ? `\n${falhas} falha(s)` : '\ntudo certo')

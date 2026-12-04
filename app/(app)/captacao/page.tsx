@@ -10,6 +10,8 @@ import { tituloDaArea } from '@/lib/navegacao'
 import { origemDoSite } from '@/lib/auditoria/consulta'
 import { CAMINHO_DA_CAMPANHA } from '@/lib/captacao/pagina'
 import { lerCampanha } from '@/lib/captacao/publicacao'
+import { lerEstabelecimentos } from '@/lib/captacao/estabelecimentos-servidor'
+import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
 import { ehSituacaoDaProposta, resumir, type SlugDaCampanha } from '@/lib/captacao/regras'
 
 export const metadata = { title: tituloDaArea('/captacao') }
@@ -38,14 +40,17 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
   // Leitura pelo cliente da pessoa: o RLS dessas tabelas só deixa admin ler.
   let tudo: Awaited<ReturnType<typeof lerCampanha>>
   let propostas: PropostaNaTela[]
+  let estabelecimentos: EstabelecimentoNoBanco[]
   try {
-    const [campanha, pedidos] = await Promise.all([
+    const [campanha, pedidos, cadastrados] = await Promise.all([
       lerCampanha(supabase as unknown as Parameters<typeof lerCampanha>[0], workspaceId, CAMPANHA),
       supabase.from('captacao_propostas').select('id,empresa,cnpj,contato,email,telefone,interesse,mensagem,situacao,anotacao,created_at')
         .eq('workspace_id', workspaceId).eq('campanha', CAMPANHA).order('created_at', { ascending: false }).limit(300),
+      lerEstabelecimentos(supabase as unknown as Parameters<typeof lerEstabelecimentos>[0], workspaceId, CAMPANHA),
     ])
     if (pedidos.error) throw new Error(pedidos.error.message)
     tudo = campanha
+    estabelecimentos = cadastrados
     propostas = (pedidos.data ?? []).filter((p) => ehSituacaoDaProposta(p.situacao)).map((p) => ({
       id: p.id as string, empresa: p.empresa as string, cnpj: (p.cnpj as string | null) ?? null, contato: p.contato as string, email: p.email as string,
       telefone: (p.telefone as string) ?? '', interesse: (p.interesse as string) ?? '', mensagem: (p.mensagem as string) ?? '',
@@ -53,7 +58,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     }))
   } catch (causa) {
     console.error('[captacao] leitura:', causa instanceof Error ? causa.message : causa)
-    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se a migração da captação (cvrj_captacao_campanha, em supabase/migrations) já foi aplicada neste banco.</p></div></Card></div>
+    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha e cvrj_captacao_estabelecimentos, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
   }
 
   const abaInicial: Aba = typeof aba === 'string' && (ABAS_VALIDAS as string[]).includes(aba) ? (aba as Aba) : 'resumo'
@@ -69,6 +74,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
         etapas={tudo.etapas}
         aplicacoes={tudo.aplicacoes}
         propostas={propostas}
+        estabelecimentos={estabelecimentos}
         resumo={resumir(tudo)}
         publicadaEm={(tudo.linha?.publicada_em as string | null) ?? null}
         atualizadaEm={(tudo.linha?.atualizada_no_site_em as string | null) ?? null}

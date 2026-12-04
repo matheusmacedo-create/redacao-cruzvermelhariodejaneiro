@@ -1182,7 +1182,7 @@ const CAPTACAO: GuiaDaArea = {
     {
       alvo: 'captacao.abas',
       titulo: 'As partes da campanha',
-      texto: 'Apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Cada aba é uma lista: toque no botão de novo, preencha e salve.',
+      texto: 'Estabelecimentos, apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Os estabelecimentos se cadastram sozinhos pelo site; nas outras abas, toque no botão de novo, preencha e salve.',
       seAusente: 'pular',
     },
     {
@@ -1204,6 +1204,18 @@ const CAPTACAO: GuiaDaArea = {
         'Espere o recado “Página publicada no site.” e abra o endereço para conferir.',
       ],
       dica: 'Depois de publicada, a página se atualiza sozinha a cada lançamento. O botão vira “Atualizar a página no site”.',
+    },
+    {
+      id: 'ponto-do-estabelecimento',
+      titulo: 'Pôr no mapa um estabelecimento que o mapa não achou',
+      exemplo: 'O Bar do Zé se cadastrou pelo site e autorizou o mapa, mas o endereço não foi localizado: o cartão dele mostra “Sem ponto no mapa”.',
+      passos: [
+        'Abra a aba “Estabelecimentos”.',
+        'Abra o endereço do estabelecimento no Google Maps, toque e segure no local e copie os dois números que aparecem.',
+        'No cartão do estabelecimento, cole os números em “Ponto no mapa”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'Cadastro falso ou pedido do dono para sair: mude a “Situação” para oculto. Ele sai do mapa, o comprovante deixa de abrir e o QR para de contar.',
     },
     {
       id: 'novo-apoiador',

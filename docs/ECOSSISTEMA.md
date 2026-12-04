@@ -62,6 +62,14 @@ O formulário de `/desengasgo/` manda o pedido de proposta das empresas para
 (repositório do site, `politicas.json`) descreve essa coleta: mudou o que o
 formulário pede, muda a política lá, em português, inglês e espanhol.
 
+A mesma página tem o cadastro de estabelecimentos (`POST /api/publico/campanha/adesao`),
+o mapa (`GET /api/publico/campanha/mapa`) e, pelo `.htaccess` que o Palácio grava na
+pasta, os endereços curtos `/desengasgo/c/<código>` (a leitura do QR do cartaz) e
+`/desengasgo/p/<código>` (o comprovante), que redirecionam para rotas daqui. Esses
+dois caminhos estão impressos nos cartazes: não mudam. Quem marca as ofertas é
+inscrito pela rota da newsletter, com a origem `desengasgo`. A política de
+privacidade do site também descreve esse cadastro e o mapa.
+
 ### 2.2 O Palácio copia do site
 
 - `lib/site/analytics.ts` traz o bloco de medição (GA4 e Pixel, atrás do

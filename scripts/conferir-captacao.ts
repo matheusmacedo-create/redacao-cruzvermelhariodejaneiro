@@ -12,6 +12,11 @@ import {
   type AplicacaoNoBanco, type ApoiadorNoBanco, type Configuracao, type EtapaNoBanco, type ResultadoNoBanco,
 } from '../lib/captacao/regras'
 import { htaccessDaCampanha, paginaDaCampanha, type DadosDaCampanha } from '../lib/captacao/pagina'
+import {
+  ACEITE_DA_ADESAO, ACEITE_DO_MAPA, ALFABETO_DO_CODIGO, codigoDeBytes, consentimentoDaAdesao, dadosDoMapa, ehCodigo, ehRobo, emailDaAdesao, lerAdesao,
+  paginaDoComprovante, pontoValido, urlDoComprovante, urlDoQr, type EstabelecimentoNoBanco,
+} from '../lib/captacao/estabelecimentos'
+import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
 
 let falhas = 0
 function confere(nome: string, ok: boolean, detalhe = '') {
@@ -120,7 +125,9 @@ const etapas: EtapaNoBanco[] = [
 ]
 const dados = (mudancas: Partial<DadosDaCampanha> = {}): DadosDaCampanha => ({
   config, apoiadores: naPagina, entregas: resultados, etapas, aplicacoes, resumo: r,
-  urlDaRota: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/proposta', agora: new Date('2026-12-04T15:00:00Z'), ...mudancas,
+  urlDaRota: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/proposta',
+  participacao: { urlDaAdesao: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/adesao', urlDoMapa: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/mapa', urlDaNewsletter: 'https://palacio.cruzvermelhariodejaneiro.org/api/newsletter/inscrever' },
+  agora: new Date('2026-12-04T15:00:00Z'), ...mudancas,
 })
 const cheia = paginaDaCampanha(dados())
 const vazia = paginaDaCampanha(dados({ config: { ...config, cotas: [], meta_valor: null, meta_cartazes: null, meta_pessoas: null }, apoiadores: [], entregas: [], etapas: [], aplicacoes: [], resumo: resumir({ apoiadores: [], resultados: [], aplicacoes: [] }) }))
@@ -152,6 +159,49 @@ confere('encerrada: os números e os apoiadores continuam', encerrada.includes('
 confere('sem valores: nenhum real na prestação de contas', !/R\$/.test(semValores.slice(semValores.indexOf('id="cd-contas"'), semValores.indexOf('id="apoiar"'))))
 confere('rascunho: indexar=false sai com noindex', paginaDaCampanha(dados({ indexar: false })).includes('noindex'))
 confere('htaccess: HTML sempre revalidado', /no-cache, must-revalidate/.test(htaccessDaCampanha()))
+
+// Estabelecimentos: cadastro pelo site, código do QR, mapa e comprovante.
+const adesao = { nome: 'Bar do Zé', cnpj: '11.222.333/0001-81', responsavel: 'José da Silva', email: 'ze@bardoze.com.br', telefone: '(21) 99999-8888', endereco: 'Rua do Ouvidor, 50', bairro: 'Centro', cidade: 'Rio de Janeiro', cep: '20040-030' }
+const lida = lerAdesao({ ...adesao, mapa: true })
+confere('adesão completa é aceita', Boolean(lida.dados) && lida.dados!.cnpj === '11222333000181' && lida.dados!.uf === 'RJ' && lida.dados!.no_mapa === true && lida.dados!.cep === '20040030')
+confere('adesão: o mapa é opcional e nasce desmarcado', lerAdesao(adesao).dados?.no_mapa === false)
+confere('adesão sem CNPJ é recusada', !lerAdesao({ ...adesao, cnpj: '' }).dados)
+confere('adesão com CNPJ errado é recusada', !lerAdesao({ ...adesao, cnpj: '11.222.333/0001-80' }).dados)
+confere('adesão sem endereço é recusada', !lerAdesao({ ...adesao, endereco: '' }).dados)
+confere('adesão: quebra de linha no nome vira espaço', lerAdesao({ ...adesao, nome: 'Bar\ndo Zé' }).dados?.nome === 'Bar do Zé')
+confere('consentimento gravado: só o mapa marcado leva o aceite do mapa', consentimentoDaAdesao(false) === ACEITE_DA_ADESAO && consentimentoDaAdesao(true).includes(ACEITE_DO_MAPA))
+const codigo = codigoDeBytes(new Uint8Array(Array.from({ length: 24 }, (_, i) => i * 7)))
+confere('código: seis caracteres do alfabeto sem 0/O/1/I/L', ehCodigo(codigo) && !/[01OIL]/.test(ALFABETO_DO_CODIGO))
+confere('código: bytes insuficientes devolvem nulo', codigoDeBytes(new Uint8Array([255, 254, 253])) === null)
+confere('código com letra ambígua ou minúscula é recusado', !ehCodigo('ABCDE0') && !ehCodigo('abcdef') && !ehCodigo('ABCDEFG') && !ehCodigo('ABCDEL'))
+confere('QR e comprovante no domínio do site', urlDoQr('ABCDEF') === 'https://cruzvermelhariodejaneiro.org/desengasgo/c/ABCDEF' && urlDoComprovante('ABCDEF') === 'https://cruzvermelhariodejaneiro.org/desengasgo/p/ABCDEF')
+confere('robô e pré-visualização de link não contam leitura', ehRobo(null) && ehRobo('WhatsApp/2.23') && ehRobo('Googlebot/2.1') && !ehRobo('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1'))
+confere('ponto fora do Brasil é recusado', pontoValido(-22.9, -43.2) && !pontoValido(40.7, -74) && !pontoValido(null, null) && !pontoValido(NaN, -43))
+const est = (m: Partial<EstabelecimentoNoBanco>): EstabelecimentoNoBanco => ({ ...lida.dados!, id: 'e', codigo: 'ABCDEF', lat: -22.9, lng: -43.2, situacao: 'ativo', acessos: 0, criadoEm: '2026-12-04T15:00:00Z', ...m })
+const mapa = dadosDoMapa([
+  est({ id: '1', nome: 'Com ponto', acessos: 12 }),
+  est({ id: '2', nome: 'Não autorizou', no_mapa: false, acessos: 5 }),
+  est({ id: '3', nome: 'Sem ponto', lat: null, lng: null, acessos: 3 }),
+  est({ id: '4', nome: 'Oculto', situacao: 'oculto', acessos: 100 }),
+  est({ id: '5', nome: 'Mais lido', acessos: 40 }),
+])
+confere('mapa: só aparece quem autorizou, tem ponto e está ativo', mapa.pontos.map((p) => p.nome).join() === 'Mais lido,Com ponto')
+confere('mapa: os totais contam os ativos e deixam o oculto de fora', mapa.participantes === 4 && mapa.acessos === 60 && mapa.noMapa === 2)
+confere('mapa: nada do responsável sai nos pontos', !/José|ze@bardoze|99999/.test(JSON.stringify(mapa)))
+const comprovante = paginaDoComprovante({ codigo: 'ABCDEF', nome: 'Bar <do> Zé', cnpj: '11222333000181', endereco: 'Rua do Ouvidor, 50', bairro: 'Centro', cidade: 'Rio de Janeiro', uf: 'RJ', criadoEm: '2026-12-04T15:00:00Z', acessos: 1 }, '<svg viewBox="0 0 1 1"></svg>', '/qr')
+confere('comprovante: nome escapado, CNPJ formatado e data por extenso', comprovante.includes('Bar &lt;do&gt; Zé') && comprovante.includes('11.222.333/0001-81') && comprovante.includes('4 de dezembro de 2026'))
+confere('comprovante: diz participação e não atesta a lei', comprovante.includes('participa da Campanha do Desengasgo') && comprovante.includes('não é um documento de fiscalização') && !/está regular|em conformidade|certificad/i.test(comprovante))
+confere('comprovante: sem dado do responsável e fora dos buscadores', !/José|ze@bardoze/.test(comprovante) && comprovante.includes('noindex'))
+const email = emailDaAdesao({ nome: 'Bar <do> Zé', responsavel: 'José da Silva', codigo: 'ABCDEF' })
+confere('e-mail: primeiro nome, link do comprovante e HTML escapado', email.texto.startsWith('Olá, José.') && email.texto.includes(urlDoComprovante('ABCDEF')) && email.html.includes('Bar &lt;do&gt; Zé'))
+confere('página: seção do mapa com a rota e o cadastro', cheia.includes('data-cd-mapa="https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/mapa"') && cheia.includes('data-cd-adesao'))
+confere('página: os aceites do cadastro são os gravados', cheia.includes(ACEITE_DA_ADESAO) && cheia.includes(ACEITE_DO_MAPA))
+confere('página: as ofertas usam o aceite da newsletter, opcionais e desmarcadas', cheia.includes(TEXTO_DO_CONSENTIMENTO) && cheia.includes(TEXTO_DO_CONSENTIMENTO_WHATSAPP) && !/name="(mapa|ofertas|ofertas_whatsapp)" type="checkbox" (checked|required)/.test(cheia))
+confere('página: o mapa só busca arquivos de fora no clique, com integridade', cheia.includes("integrity='sha384-") && !/<script[^>]+src="https:\/\/unpkg/.test(cheia) && !/<link[^>]+unpkg/.test(cheia))
+confere('página: diz que o número é de leituras do QR', cheia.includes('O número é de leituras do QR, não de pessoas que viram o cartaz'))
+confere('encerrada: o mapa fica, o cadastro sai', encerrada.includes('data-cd-mapa') && !/<form[^>]*data-cd-adesao/.test(encerrada))
+confere('sem as rotas, a página sai sem a seção do mapa', !paginaDaCampanha(dados({ participacao: undefined })).includes('data-cd-mapa'))
+confere('htaccess: endereços curtos do QR e do comprovante vão ao Palácio', htaccessDaCampanha().includes('RewriteRule ^c/([A-Za-z0-9]{6})/?$ https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/c/$1 [R=302,L]') && htaccessDaCampanha().includes('/api/publico/campanha/participante/$1'))
 
 const pasta = process.argv[2]
 if (pasta) {

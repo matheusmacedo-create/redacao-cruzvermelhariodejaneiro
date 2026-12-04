@@ -105,6 +105,11 @@ export function dadosDaPagina(t: TudoDaCampanha): DadosDaCampanha {
     aplicacoes: t.aplicacoes,
     resumo: resumir(t),
     urlDaRota: urlDaRotaDeProposta(),
+    participacao: {
+      urlDaAdesao: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/adesao`,
+      urlDoMapa: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/mapa`,
+      urlDaNewsletter: `https://${DOMINIO_DO_PALACIO}/api/newsletter/inscrever`,
+    },
   }
 }
 
@@ -128,7 +133,7 @@ export async function publicarCampanha(workspaceId: string, slug: SlugDaCampanha
   await withFtp(async (client, config) => {
     const raiz = await raizDoSite(client, config)
     if (arquivos?.logo) await enviarArquivoDaCampanha(client, raiz, slug, `apoiadores/${arquivos.logo.nome}`, arquivos.logo.bytes)
-    await enviarArquivoDaCampanha(client, raiz, slug, '.htaccess', htaccessDaCampanha())
+    await enviarArquivoDaCampanha(client, raiz, slug, '.htaccess', htaccessDaCampanha(DOMINIO_DO_PALACIO))
     await enviarPastaFixaNaRaiz(client, raiz, slug, html)
     if (arquivos?.logoAntigo && arquivos.logoAntigo !== arquivos.logo?.nome) await removerLogoDaCampanha(client, raiz, slug, arquivos.logoAntigo)
   })

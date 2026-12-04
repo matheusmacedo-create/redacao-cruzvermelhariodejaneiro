@@ -2,7 +2,7 @@
 
 import { useId, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { CalendarRange, ChartNoAxesColumn, Eye, Globe, HandCoins, Handshake, Inbox, Loader2, PackageCheck, RefreshCw, Save, Settings2, Upload } from 'lucide-react'
+import { CalendarRange, ChartNoAxesColumn, Eye, Globe, HandCoins, Handshake, Inbox, Loader2, MapPinned, PackageCheck, RefreshCw, Save, Settings2, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { campoClass } from '@/components/app/imprensa/comum'
@@ -14,9 +14,11 @@ import {
   type AplicacaoNoBanco, type ApoiadorNoBanco, type Configuracao, type EtapaNoBanco, type Resumo, type ResultadoNoBanco, type SituacaoDaProposta, type SlugDaCampanha,
 } from '@/lib/captacao/regras'
 import { Apoiadores, Cronograma, Entregas, UsoDoDinheiro } from './fichas'
+import { Estabelecimentos } from './estabelecimentos'
+import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
 
-export type Aba = 'resumo' | 'apoiadores' | 'entregas' | 'cronograma' | 'dinheiro' | 'pedidos' | 'metas'
-export const ABAS_VALIDAS: Aba[] = ['resumo', 'apoiadores', 'entregas', 'cronograma', 'dinheiro', 'pedidos', 'metas']
+export type Aba = 'resumo' | 'estabelecimentos' | 'apoiadores' | 'entregas' | 'cronograma' | 'dinheiro' | 'pedidos' | 'metas'
+export const ABAS_VALIDAS: Aba[] = ['resumo', 'estabelecimentos', 'apoiadores', 'entregas', 'cronograma', 'dinheiro', 'pedidos', 'metas']
 
 export type PropostaNaTela = {
   id: string; empresa: string; cnpj: string | null; contato: string; email: string; telefone: string
@@ -25,6 +27,7 @@ export type PropostaNaTela = {
 
 const ABAS: { id: Aba; rotulo: string; Icone: typeof Globe }[] = [
   { id: 'resumo', rotulo: 'Resumo', Icone: ChartNoAxesColumn },
+  { id: 'estabelecimentos', rotulo: 'Estabelecimentos', Icone: MapPinned },
   { id: 'apoiadores', rotulo: 'Apoiadores', Icone: Handshake },
   { id: 'entregas', rotulo: 'Entregas', Icone: PackageCheck },
   { id: 'cronograma', rotulo: 'Cronograma', Icone: CalendarRange },
@@ -40,7 +43,7 @@ const valorNoCampo = (v: string | null) => (v ? Number(v).toLocaleString('pt-BR'
  * o que a página /desengasgo/ do site mostra; depois da primeira publicação,
  * cada lançamento refaz a página sozinho.
  */
-export function PainelDaCaptacao({ campanha, config, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
+export function PainelDaCaptacao({ campanha, config, estabelecimentos, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
   campanha: SlugDaCampanha
   config: Configuracao
   apoiadores: ApoiadorNoBanco[]
@@ -48,6 +51,7 @@ export function PainelDaCaptacao({ campanha, config, apoiadores, resultados, eta
   etapas: EtapaNoBanco[]
   aplicacoes: AplicacaoNoBanco[]
   propostas: PropostaNaTela[]
+  estabelecimentos: EstabelecimentoNoBanco[]
   resumo: Resumo
   publicadaEm: string | null
   atualizadaEm: string | null
@@ -90,7 +94,7 @@ export function PainelDaCaptacao({ campanha, config, apoiadores, resultados, eta
   }
 
   const novas = propostas.filter((p) => p.situacao === 'nova').length
-  const contagem: Partial<Record<Aba, number>> = { apoiadores: apoiadores.length, entregas: resultados.length, cronograma: etapas.length, dinheiro: aplicacoes.length, pedidos: novas }
+  const contagem: Partial<Record<Aba, number>> = { estabelecimentos: estabelecimentos.length, apoiadores: apoiadores.length, entregas: resultados.length, cronograma: etapas.length, dinheiro: aplicacoes.length, pedidos: novas }
   const comum = { campanha, hoje, aoRecado: (r: Recado) => setRecado(r) }
   const legivel = endereco.replace(/^https?:\/\//, '')
   const painel = (a: Aba) => ({ role: 'tabpanel' as const, id: `${id}-painel-${a}`, 'aria-labelledby': `${id}-aba-${a}`, hidden: aba !== a, tabIndex: -1, className: 'outline-none' })
@@ -134,6 +138,7 @@ export function PainelDaCaptacao({ campanha, config, apoiadores, resultados, eta
       </div>
 
       <div {...painel('resumo')}><ResumoDaCampanha resumo={resumo} config={config} etapas={etapas} irPara={(a) => trocar(a, true)} novas={novas} /></div>
+      <div {...painel('estabelecimentos')}><Estabelecimentos {...comum} estabelecimentos={estabelecimentos} /></div>
       <div {...painel('apoiadores')}><Apoiadores {...comum} apoiadores={apoiadores} cotas={config.cotas} /></div>
       <div {...painel('entregas')}><Entregas {...comum} resultados={resultados} /></div>
       <div {...painel('cronograma')}><Cronograma {...comum} etapas={etapas} /></div>

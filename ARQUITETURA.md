@@ -2539,6 +2539,38 @@ para imprimir e entregar o cartaz, treinar equipes e levar a campanha a escolas,
 - **O que não existe**: pagamento na página, versão em inglês e espanhol, registro na trilha pública, e leitura para
   quem não é admin.
 
+**Estabelecimentos, QR por cartaz e mapa (04/12/2026).** O dono do bar, restaurante ou
+lanchonete se cadastra sozinho na página da campanha; a equipe não lança nada.
+
+- **Banco** (`20261204200000_cvrj_captacao_estabelecimentos.sql`): `captacao_estabelecimentos`
+  (dados, endereço, ponto, `codigo` do QR, `no_mapa`, `situacao`, `acessos`), `captacao_leituras`
+  (contagem por estabelecimento e por dia, sem nada de quem leu) e a função
+  `captacao_contar_leitura(codigo)`, que só o servidor chama. O CNPJ é único por campanha. A
+  newsletter ganhou a origem `desengasgo`.
+- **Regras** em `lib/captacao/estabelecimentos.ts` (puro): leitura do cadastro, código de seis
+  caracteres sem letras ambíguas, os aceites, o que o mapa público recebe, o comprovante e o
+  e-mail. `estabelecimentos-servidor.ts` lê do banco em páginas de mil.
+- **Rotas públicas** em `app/api/publico/campanha/`:
+  - `adesao` (POST): armadilha, limite por IP, CNPJ repetido devolve o comprovante que existe,
+    endereço vira ponto por `localizar()` (Nominatim; sem ponto, a equipe corrige na tela),
+    e-mail de confirmação pelo Resend.
+  - `c/[codigo]` (GET): conta a leitura (robô e pré-visualização de link não contam) e manda ao
+    guia `/rcp-e-manobra-de-heimlich/`. A pessoa é atendida mesmo se a contagem falhar.
+  - `participante/[codigo]` (GET): o comprovante de participação, com o QR; `…/qr` baixa o PNG.
+  - `mapa` (GET): totais e pontos de quem autorizou, cinco minutos no cache da borda.
+- **No site**: o `.htaccess` de `/desengasgo/` manda `c/<código>` e `p/<código>` para as rotas
+  acima, então o QR impresso leva o domínio do site. **O QR impresso é para sempre**: não mude
+  esses dois caminhos nem o formato do código depois que o primeiro cartaz sair.
+- **Página**: a seção "Onde o cartaz já está" lê a rota `mapa`; o Leaflet e as imagens do
+  OpenStreetMap só carregam quando a pessoa toca em "Abrir o mapa" (com integridade conferida).
+  Quem marca as ofertas no cadastro é inscrito na newsletter pela rota de sempre, com o aceite
+  de sempre e a origem `desengasgo`.
+- **O que não se promete**: o comprovante diz que o estabelecimento participa da campanha, não
+  que está regular com a lei; o número é de leituras do QR, não de pessoas. O cartaz em PDF com
+  o QR ainda não é gerado: entra quando a arte existir.
+- **Tela**: aba "Estabelecimentos" em `/captacao` (ocultar, tirar do mapa, corrigir o ponto,
+  excluir).
+
 ## 8. Integrações externas
 
 ### 8.1 Upload-Post

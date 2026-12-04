@@ -10,6 +10,7 @@ import {
   type SlugDaCampanha,
 } from '@/lib/captacao/regras'
 import { atualizarSeNoAr, publicarCampanha } from '@/lib/captacao/publicacao'
+import { ehSituacaoDoEstabelecimento, pontoValido } from '@/lib/captacao/estabelecimentos'
 
 /**
  * Captação com empresas e prestação de contas de campanha (ARQUITETURA §7.41).
@@ -32,7 +33,7 @@ async function contexto(campanha: string) {
 
 function erroDoBanco(error: { message?: string; code?: string }, padrao: string): never {
   if (error.code === '23514') throw new Error('Algum campo passou do tamanho permitido ou está fora da lista.')
-  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('A migração da captação (cvrj_captacao_campanha) ainda não foi aplicada neste banco.')
+  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha ou cvrj_captacao_estabelecimentos) ainda não foi aplicada neste banco.')
   console.error('[captacao]', error.message)
   throw new Error(padrao)
 }
@@ -219,5 +220,50 @@ export async function atualizarProposta(campanha: string, id: string, situacao: 
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível salvar o pedido.') }
+  }
+}
+
+// ---------------------------------------------------------------- estabelecimentos (cadastro pelo site)
+
+/**
+ * O que a equipe pode mudar num estabelecimento que se cadastrou pelo site:
+ * ocultar (sai do mapa, do comprovante e para de contar leituras), tirar ou
+ * pôr no mapa a pedido do dono e corrigir o ponto. O ponto vem como o Google
+ * Maps copia: "-22.9068, -43.1729". Os dados do cadastro em si não mudam aqui.
+ */
+export async function atualizarEstabelecimento(campanha: string, id: string, dados: { situacao: string; noMapa: boolean; ponto: string }): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    if (!ehSituacaoDoEstabelecimento(dados.situacao)) throw new Error('Situação inválida.')
+    const bruto = dados.ponto.trim()
+    let lat: number | null = null
+    let lng: number | null = null
+    if (bruto) {
+      const partes = bruto.split(/[,;\s]+/).filter(Boolean).map((p) => Number(p))
+      if (partes.length !== 2 || !pontoValido(partes[0], partes[1])) throw new Error('O ponto não confere. Cole a latitude e a longitude como o Google Maps copia: -22.9068, -43.1729.')
+      ;[lat, lng] = partes
+    }
+    const { data, error } = await admin.from('captacao_estabelecimentos').update({ situacao: dados.situacao, no_mapa: dados.noMapa, lat, lng })
+      .eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível salvar o estabelecimento.')
+    if (!data) throw new Error('Estabelecimento não encontrado.')
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível salvar o estabelecimento.') }
+  }
+}
+
+/** Apaga o cadastro e as leituras dele (pedido do titular ou cadastro falso). O QR impresso deixa de contar. */
+export async function excluirEstabelecimento(campanha: string, id: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    const { data, error } = await admin.from('captacao_estabelecimentos').delete().eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível excluir o estabelecimento.')
+    if (!data) throw new Error('Estabelecimento não encontrado.')
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível excluir o estabelecimento.') }
   }
 }
