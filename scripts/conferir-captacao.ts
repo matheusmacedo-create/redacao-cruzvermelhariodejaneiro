@@ -17,7 +17,7 @@ import {
   paginaDoComprovante, pontoValido, urlDoComprovante, urlDoQr, type EstabelecimentoNoBanco,
   FALAS, MENSAGEM_DE_CADASTRO, adesaoPeloWhatsapp, chaveDeBytes, chaveNaMensagem, cnpjNaMensagem, dadosDaEmpresa, ehChaveDeEmail, etapaDoFunil, funilDosEstabelecimentos,
   idDoBotaoDaAdesao, lerBotaoDaAdesao, lerRespostaEscrita, linkDoWhatsapp, mensagemDeConfirmacao, paginaDeConfirmacaoInvalida, paginaDeConfirmado, paginaDoQr,
-  pedeCadastroSemCnpj, rotuloDaOrigem,
+  rotuloDaOrigem,
 } from '../lib/captacao/estabelecimentos'
 import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
 
@@ -230,9 +230,9 @@ confere('a mensagem pronta de confirmação devolve a chave', chaveNaMensagem(me
 confere('chave sem a palavra desengasgo não é da campanha', chaveNaMensagem(`meu código é ${chave}`) === null && chaveNaMensagem('Campanha do Desengasgo') === null)
 confere('link do WhatsApp: número só com dígitos e texto codificado', linkDoWhatsapp('+55 (21) 97000-0000', 'Olá: é') === 'https://wa.me/5521970000000?text=Ol%C3%A1%3A%20%C3%A9')
 confere('cadastro pelo WhatsApp: a mensagem pronta com o CNPJ é lida', cnpjNaMensagem(`${MENSAGEM_DE_CADASTRO}11.222.333/0001-81`) === '11222333000181' && cnpjNaMensagem(`${MENSAGEM_DE_CADASTRO}11222333000181`) === '11222333000181')
-confere('CNPJ sozinho só vale quando se pede (número sem conta)', cnpjNaMensagem('11.222.333/0001-81') === null && cnpjNaMensagem('11.222.333/0001-81', { soOCnpj: true }) === '11222333000181' && cnpjNaMensagem('chamado 11222333000181 sem toner', { soOCnpj: true }) === null)
+confere('no número da campanha o CNPJ vale sozinho ou no meio da frase', cnpjNaMensagem('11.222.333/0001-81') === '11222333000181' && cnpjNaMensagem('o cnpj do meu bar é 11222333000181, obrigado') === '11222333000181' && cnpjNaMensagem('bom dia') === null)
 confere('CNPJ com dígito errado não passa', cnpjNaMensagem(`${MENSAGEM_DE_CADASTRO}11.222.333/0001-80`) === null)
-confere('quem fala da campanha sem CNPJ recebe o pedido do CNPJ', pedeCadastroSemCnpj(MENSAGEM_DE_CADASTRO) && pedeCadastroSemCnpj('quero o cartaz do desengasgo') && !pedeCadastroSemCnpj('bom dia') && !pedeCadastroSemCnpj('quero o cartaz'))
+confere('número comprido que não é CNPJ não passa (telefone, 15 dígitos)', cnpjNaMensagem('meu telefone é 5521970000000') === null && cnpjNaMensagem('112223330001811') === null)
 confere('botões: o id leva o CNPJ e a escolha do mapa', lerBotaoDaAdesao(idDoBotaoDaAdesao(true, '11222333000181'))?.noMapa === true && lerBotaoDaAdesao(idDoBotaoDaAdesao(false, '11222333000181'))?.noMapa === false && lerBotaoDaAdesao('dsg:m:11222333000180') === null && lerBotaoDaAdesao('cad:a:0123') === null)
 confere('sem botões: a resposta escrita vale', lerRespostaEscrita('desengasgo sim 11222333000181')?.noMapa === true && lerRespostaEscrita('Desengasgo sem mapa 11.222.333/0001-81')?.noMapa === false && lerRespostaEscrita('sim') === null)
 const empresa = { cnpj: '11222333000181', razaoSocial: 'JOSE DA SILVA BAR LTDA', nomeFantasia: 'BAR DO ZE', endereco: 'RUA, DO OUVIDOR, 50, CENTRO', municipio: 'RIO DE JANEIRO', uf: 'RJ', cep: '20040030', ativa: true }

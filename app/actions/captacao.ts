@@ -11,6 +11,7 @@ import {
 } from '@/lib/captacao/regras'
 import { atualizarSeNoAr, publicarCampanha } from '@/lib/captacao/publicacao'
 import { ehSituacaoDoEstabelecimento, pontoValido } from '@/lib/captacao/estabelecimentos'
+import { configDaCampanha, ligarWebhookDaCampanha } from '@/lib/whatsapp/servidor'
 
 /**
  * Captação com empresas e prestação de contas de campanha (ARQUITETURA §7.41).
@@ -269,6 +270,26 @@ export async function confirmarEstabelecimento(campanha: string, id: string): Pr
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível confirmar o cadastro.') }
+  }
+}
+
+/**
+ * Liga o recebimento do número só da campanha (lib/captacao/whatsapp.ts): cadastra na Kapso o endereço que recebe o
+ * que chega àquele número. O número do Palácio não entra nisso. A página no site só ganha o botão do WhatsApp quando
+ * for atualizada depois.
+ */
+export async function ligarWhatsappDaCampanha(campanha: string): Promise<Resultado> {
+  try {
+    const { workspaceId, ator, admin } = await contexto(campanha)
+    const config = await configDaCampanha(workspaceId)
+    if (!config) throw new Error('Salve primeiro o Phone number ID do número da campanha em Configurações → Integrações, no cartão do WhatsApp. Tem de ser outro número, não o do Palácio.')
+    const r = await ligarWebhookDaCampanha(config, workspaceId)
+    if (r.erro) throw new Error(r.erro)
+    await admin.from('activity_log').insert({ workspace_id: workspaceId, actor_id: ator, action: 'whatsapp_webhook_ligado', entity_type: 'integracao', metadata: { servico: 'kapso', numero: 'campanha' } })
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível ligar o recebimento do número da campanha.') }
   }
 }
 

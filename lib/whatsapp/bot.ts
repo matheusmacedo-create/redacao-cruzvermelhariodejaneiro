@@ -28,7 +28,6 @@ import { comecarPresenca, coordenaAcoes } from './presenca'
 import { comecarViagem, frotaAgora, nivelNoPatrimonio } from './frota'
 import { saldoNoEstoque } from './estoque'
 import { conversaDeProtecao } from './protecao'
-import { atenderDesengasgo, ehDaCampanhaDoDesengasgo } from '@/lib/captacao/whatsapp'
 import { envioAberto, receberMidia } from './envio'
 import { destinoDoDocumento, receberDocumento } from './drive'
 import { lerPastaDaResposta } from './drive-regras'
@@ -142,17 +141,6 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
       // A tentativa conta (e o número se confirma) mesmo com o teto de respostas batido: só a resposta fica de fora.
       const resposta = await respostaAoCodigoDeIda(admin, workspaceId, numero, codigo, pendentes, m.nome)
       if (!(await noTetoDeRespostas(admin, workspaceId, numero))) await entregar(admin, workspaceId, { numero, texto: resposta.texto, tipo: 'bot', userId: resposta.userId }, { config })
-      return
-    }
-
-    // A Campanha do Desengasgo (lib/captacao/whatsapp.ts): quem escreve é o dono de bar ou restaurante, quase sempre um
-    // número que o Palácio não conhece. Só entra a mensagem que fala da campanha (a chave de confirmação, o CNPJ, o
-    // toque nos botões do cadastro); de quem já tem conta, o CNPJ sozinho não basta. O resto segue o caminho de sempre.
-    // A entrada é registrada antes de agir: a mensagem que a Kapso entrega duas vezes não cadastra duas vezes.
-    if (ehDaCampanhaDoDesengasgo(m, { temConta: Boolean(conta) })) {
-      const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: 'desengasgo', enviadaEm: m.enviadaEm })
-      if (!nova || await noTetoDeRespostas(admin, workspaceId, numero)) return
-      for (const s of await atenderDesengasgo(admin, workspaceId, m, { temConta: Boolean(conta) }) ?? []) await entregar(admin, workspaceId, { numero, texto: s.texto, tipo: 'bot', userId: null, interativo: s.interativo }, { config, semFila: true })
       return
     }
 

@@ -54,7 +54,7 @@ export type DadosDaCampanha = {
    * inscrição na newsletter de quem marca as ofertas). Sem elas, a página sai
    * sem a seção do mapa.
    */
-  participacao?: { urlDaAdesao: string; urlDoMapa: string; urlDaNewsletter: string; urlDoCnpj: string; /** O link que abre o WhatsApp do Palácio com a mensagem de cadastro pronta; null sem WhatsApp conectado. */ urlDoWhatsapp: string | null }
+  participacao?: { urlDaAdesao: string; urlDoMapa: string; urlDaNewsletter: string; urlDoCnpj: string; /** O link que abre o WhatsApp da campanha (número só dela) com a mensagem de cadastro pronta; null sem esse número conectado. */ urlDoWhatsapp: string | null }
   agora?: Date
   indexar?: boolean
 }

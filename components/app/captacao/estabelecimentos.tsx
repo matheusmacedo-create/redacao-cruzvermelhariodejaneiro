@@ -2,16 +2,17 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, ExternalLink, Loader2, MapPin, MapPinOff, Save, Trash2 } from 'lucide-react'
+import { BadgeCheck, ExternalLink, Loader2, MapPin, MapPinOff, MessageCircle, Save, Trash2 } from 'lucide-react'
+import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { campoClass } from '@/components/app/imprensa/comum'
 import { Campo, FALHA_DE_REDE, OCUPADO_SEM_PERDER_FOCO, diaEHora, recadoDe, type Recado } from '@/components/app/transparencia/comum'
 import { formatarCnpj } from '@/lib/transparencia/regras'
-import { atualizarEstabelecimento, confirmarEstabelecimento, excluirEstabelecimento } from '@/app/actions/captacao'
+import { atualizarEstabelecimento, confirmarEstabelecimento, excluirEstabelecimento, ligarWhatsappDaCampanha } from '@/app/actions/captacao'
 import {
   enderecoEmLinha, etapaDoFunil, funilDosEstabelecimentos, pontoValido, rotuloDaOrigem, urlDoComprovante,
-  type EstabelecimentoNoBanco, type EtapaDoFunil, type LinhaDoFunil, type SituacaoDoEstabelecimento,
+  type EstabelecimentoNoBanco, type EtapaDoFunil, type LinhaDoFunil, type SituacaoDoEstabelecimento, type WhatsappDaCampanha,
 } from '@/lib/captacao/estabelecimentos'
 import { inteiro, type SlugDaCampanha } from '@/lib/captacao/regras'
 
@@ -50,7 +51,7 @@ function Funil({ total, porOrigem }: { total: LinhaDoFunil; porOrigem: LinhaDoFu
  * equipe não lança nada aqui: confere, corrige o ponto de quem o mapa não
  * achou e oculta cadastro falso.
  */
-export function Estabelecimentos({ estabelecimentos, campanha, aoRecado }: { estabelecimentos: EstabelecimentoNoBanco[]; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
+export function Estabelecimentos({ estabelecimentos, whatsapp, campanha, aoRecado }: { estabelecimentos: EstabelecimentoNoBanco[]; whatsapp: WhatsappDaCampanha; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
   const [busca, setBusca] = useState('')
   const ativos = estabelecimentos.filter((e) => e.situacao === 'ativo')
   const semPonto = ativos.filter((e) => e.no_mapa && !pontoValido(e.lat, e.lng)).length
@@ -70,6 +71,7 @@ export function Estabelecimentos({ estabelecimentos, campanha, aoRecado }: { est
         <li><Card className="p-4"><p className="text-2xl font-semibold tabular-nums">{inteiro(ativos.reduce((s, e) => s + e.acessos, 0))}</p><p className="text-sm text-muted-foreground">leituras do QR</p></Card></li>
       </ul>
       {ativos.length > 0 && <Funil total={funil.total} porOrigem={funil.porOrigem} />}
+      <NumeroDaCampanha whatsapp={whatsapp} campanha={campanha} aoRecado={aoRecado} />
       {semPonto > 0 && (
         <Card className="border-warning/50 bg-warning/5 p-4 text-sm">
           <p className="font-medium">{semPonto} {semPonto === 1 ? 'estabelecimento autorizou o mapa, mas o endereço não foi localizado' : 'estabelecimentos autorizaram o mapa, mas o endereço não foi localizado'}.</p>
@@ -86,6 +88,47 @@ export function Estabelecimentos({ estabelecimentos, campanha, aoRecado }: { est
       </ul>
       {visiveis.length > 200 && <p className="text-sm text-muted-foreground">Mostrando 200 de {inteiro(visiveis.length)}. Use a busca para achar os demais.</p>}
     </div>
+  )
+}
+
+/**
+ * O WhatsApp da campanha é um número só dela: o dono do bar não conversa com o número do Palácio, que é da equipe.
+ * Sem esse número, a página e o cadastro saem sem o botão do WhatsApp (o e-mail continua confirmando).
+ */
+function NumeroDaCampanha({ whatsapp, campanha, aoRecado }: { whatsapp: WhatsappDaCampanha; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
+  const router = useRouter()
+  const [ocupado, iniciar] = useTransition()
+  const ligar = () => iniciar(async () => {
+    try {
+      aoRecado(recadoDe(await ligarWhatsappDaCampanha(campanha), 'Recebimento ligado. Toque em “Atualizar a página no site” para o botão do WhatsApp aparecer lá.'))
+      router.refresh()
+    } catch {
+      aoRecado({ tipo: 'erro', texto: FALHA_DE_REDE })
+    }
+  })
+  const ligado = whatsapp?.recebimento === 'ligado'
+  return (
+    <Card className="flex flex-col gap-2 p-4 text-sm" data-ajuda="captacao-whatsapp">
+      <p className="flex items-center gap-2 font-medium"><MessageCircle className="size-4 shrink-0" aria-hidden />WhatsApp da campanha</p>
+      {!whatsapp ? (
+        <>
+          <p className="text-muted-foreground">Ainda sem número. A campanha usa um número de WhatsApp só dela, separado do número do Palácio. Enquanto ele não estiver aqui, a página e o cadastro ficam sem o botão do WhatsApp, e a confirmação segue pelo e-mail.</p>
+          <p className="text-muted-foreground">Para ligar: conecte o número novo na Kapso e salve o Phone number ID dele em <Link href="/configuracoes/integracoes" className="text-primary underline underline-offset-2">Integrações</Link>, no cartão do WhatsApp, no campo do número da campanha. Depois volte aqui.</p>
+        </>
+      ) : (
+        <>
+          <p>{whatsapp.numero ? <>Número: <span className="font-semibold">{whatsapp.numero}</span></> : 'O número está salvo, mas a Kapso não respondeu qual é agora.'} <span className="text-muted-foreground">· {ligado ? 'recebendo mensagens' : whatsapp.recebimento === 'desconhecido' ? 'não foi possível conferir o recebimento agora' : 'recebimento desligado: quem escreve fica sem resposta'}</span></p>
+          {!ligado && (
+            <div>
+              <Button type="button" onClick={ligar} disabled={ocupado} className="min-h-11">
+                {ocupado ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MessageCircle className="size-4" aria-hidden />}Ligar o recebimento
+              </Button>
+            </div>
+          )}
+          <p className="text-muted-foreground">Este número só cadastra e confirma estabelecimentos. Depois de trocar de número, toque em “Atualizar a página no site”.</p>
+        </>
+      )}
+    </Card>
   )
 }
 

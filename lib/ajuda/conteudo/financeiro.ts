@@ -1229,6 +1229,18 @@ const CAPTACAO: GuiaDaArea = {
       dica: 'Sem a confirmação, as leituras do QR não contam. O estabelecimento só vai ao mapa depois da primeira leitura do QR, com o cartaz na parede: a tabela do funil mostra quantos estão em cada etapa.',
     },
     {
+      id: 'whatsapp-da-campanha',
+      titulo: 'Ligar o WhatsApp da campanha',
+      exemplo: 'A filial conectou na Kapso um número novo, só para a Campanha do Desengasgo, e quer que o botão “Prefiro cadastrar pelo WhatsApp” apareça na página.',
+      passos: [
+        'Em Configurações → Integrações, no cartão do WhatsApp, salve o Phone number ID do número novo no campo do número da campanha.',
+        'Abra a aba “Estabelecimentos” e ache o cartão “WhatsApp da campanha”.',
+        'Confira o número mostrado e toque em “Ligar o recebimento”.',
+        'Toque em “Atualizar a página no site”.',
+      ],
+      dica: 'O número da campanha é separado do número do Palácio, que é só da equipe. Sem ele, a página fica sem o botão do WhatsApp e a confirmação segue pelo e-mail.',
+    },
+    {
       id: 'novo-apoiador',
       titulo: 'Cadastrar uma empresa apoiadora',
       exemplo: 'A Padaria Boa Mesa fechou a cota Prata e autorizou o uso do logo: a empresa entra como “Recebido”, com a caixa da página marcada e o logo enviado.',
