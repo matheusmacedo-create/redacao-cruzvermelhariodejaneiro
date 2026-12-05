@@ -53,6 +53,25 @@ export async function configDoWhatsapp(workspaceId: string): Promise<ConfigDoWha
   }
 }
 
+/**
+ * O número só da Campanha do Desengasgo (lib/captacao/whatsapp.ts): outro número da mesma conta da Kapso, com o
+ * Phone number ID no campo `numeroDaCampanha` do mesmo cartão. O dono de bar ou restaurante nunca conversa com o número
+ * do Palácio, que é da equipe: sem o campo, ou com o mesmo id do Palácio, a campanha fica sem WhatsApp (null). Sem
+ * modelos: a campanha só responde a quem escreveu, dentro da janela de 24 h.
+ */
+export async function configDaCampanha(workspaceId: string): Promise<ConfigDoWhatsapp | null> {
+  try {
+    const campos = await obterCampos(workspaceId, 'kapso')
+    const chave = String(campos?.chave ?? '').trim()
+    const numeroId = String(campos?.numeroDaCampanha ?? '').replace(/\s/g, '')
+    const doPalacio = String(campos?.numeroId ?? '').replace(/\s/g, '')
+    if (chave.length < 8 || !numeroIdValido(numeroId) || numeroId === doPalacio) return null
+    return { provedor: 'kapso', chave, numeroId, modelo: null, modeloCodigo: null, modeloSeguranca: null, wabaId: null }
+  } catch {
+    return null
+  }
+}
+
 // ------------------------------------------------------------------ mensagens
 
 /**
@@ -151,6 +170,15 @@ export const urlDoWebhook = (workspaceId: string) => `${urlBase()}/api/webhooks/
 
 export const ligarWebhook = (config: ConfigDoWhatsapp, workspaceId: string): Promise<{ erro: string | null }> =>
   ligarWebhookKapso(config, workspaceId, urlDoWebhook(workspaceId))
+
+/** O endereço que recebe o que chega ao número da campanha: a mesma rota, com `n=campanha`, que nunca passa pelo bot da equipe. */
+export const urlDoWebhookDaCampanha = (workspaceId: string) => `${urlDoWebhook(workspaceId)}&n=campanha`
+
+export const ligarWebhookDaCampanha = (config: ConfigDoWhatsapp, workspaceId: string): Promise<{ erro: string | null }> =>
+  ligarWebhookKapso(config, workspaceId, urlDoWebhookDaCampanha(workspaceId))
+
+export const situacaoDoWebhookDaCampanha = (config: ConfigDoWhatsapp, workspaceId: string): Promise<EstadoDoWebhook> =>
+  situacaoDoWebhookKapso(config, workspaceId, urlDoWebhookDaCampanha(workspaceId))
 
 export type SituacaoDoWebhook = EstadoDoWebhook
 

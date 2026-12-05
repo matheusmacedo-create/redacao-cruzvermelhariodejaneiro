@@ -2576,14 +2576,22 @@ a equipe não lança nada.
   - `participante/[codigo]` (GET): o comprovante de participação, com o QR e o estado no funil;
     `…/qr` baixa o PNG.
   - `mapa` (GET): totais e pontos de quem ativou e autorizou, cinco minutos no cache da borda.
-- **WhatsApp** (`lib/captacao/whatsapp.ts`, chamado no começo de `atenderMensagem`): dois
+- **WhatsApp** (`lib/captacao/whatsapp.ts`): **um número só da campanha, nunca o do Palácio**
+  (decisão de 05/12/2026: o número do Palácio é da equipe). É outro número da mesma conta da
+  Kapso, com o Phone number ID no campo `numeroDaCampanha` do cartão `kapso` do cofre
+  (`configDaCampanha`; sem o campo, ou igual ao do Palácio, a campanha fica sem WhatsApp e a
+  página sai sem o botão). O recebimento é ligado na aba Estabelecimentos
+  (`ligarWhatsappDaCampanha`) e chega pela mesma rota do webhook com `n=campanha`, com senha
+  própria (derivada do id do número): dali segue só para `atenderNoNumeroDaCampanha`, sem
+  passar pelo bot da equipe, pelo assistente nem pela fila. Dois
   caminhos, os dois começados por quem escreve, então sempre dentro da janela de 24 h e sem
   modelo aprovado. (1) Confirmar o cadastro do site: o botão da página abre a conversa com
   "Confirmar meu cadastro na Campanha do Desengasgo: <chave>". (2) Cadastrar sem sair do
   WhatsApp: a pessoa manda o CNPJ, o bot mostra o que a Receita publica, os aceites e dois
   botões (com e sem mapa); o toque cadastra, já confirmado. A conversa não guarda estado: o id
-  do botão leva o CNPJ. Só entra a mensagem que fala da campanha; de número que já tem conta no
-  Palácio, o CNPJ sozinho não basta. Avisos que partem do Palácio fora da janela (lembrete de
+  do botão leva o CNPJ. O CNPJ vale sozinho ou no meio da frase; qualquer outra mensagem (um
+  "oi", uma foto) recebe a apresentação com o pedido do CNPJ. As entradas e saídas ficam em
+  `whatsapp_mensagens` com o comando `desengasgo`. Avisos que partem do Palácio fora da janela (lembrete de
   ativação, relatório mensal) pedem modelo aprovado na Meta e ainda não existem.
 - **No site**: o `.htaccess` de `/desengasgo/` manda `c/<código>` e `p/<código>` para as rotas
   acima, então o QR impresso leva o domínio do site. **O QR impresso é para sempre**: não mude
@@ -2591,7 +2599,7 @@ a equipe não lança nada.
 - **Página**: duas portas no topo ("Tenho um bar ou restaurante" e "Quero que a minha empresa
   apoie"). A seção "Onde o cartaz já está" lê a rota `mapa`; o Leaflet e as imagens do
   OpenStreetMap só carregam quando a pessoa toca em "Abrir o mapa" (com integridade conferida).
-  O botão "Prefiro cadastrar pelo WhatsApp" só sai com o número do Palácio conectado na hora da
+  O botão "Prefiro cadastrar pelo WhatsApp" só sai com o número da campanha conectado na hora da
   publicação. Quem marca as ofertas no cadastro é inscrito na newsletter pela rota de sempre,
   com o aceite de sempre e a origem `desengasgo`.
 - **O que não se promete**: o comprovante diz que o estabelecimento participa da campanha, não

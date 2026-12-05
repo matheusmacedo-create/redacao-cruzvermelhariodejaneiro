@@ -216,7 +216,10 @@ export function chaveDeBytes(bytes: Uint8Array): string | null {
 export const mensagemDeConfirmacao = (chave: string) => `Confirmar meu cadastro na Campanha do Desengasgo: ${chave}`
 /** A mensagem que o botão "Cadastrar pelo WhatsApp" deixa pronta: a pessoa completa com o CNPJ. */
 export const MENSAGEM_DE_CADASTRO = 'Quero cadastrar meu estabelecimento na Campanha do Desengasgo. CNPJ: '
-export const linkDoWhatsapp = (numeroDoPalacio: string, texto: string) => `https://wa.me/${numeroDoPalacio.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`
+export const linkDoWhatsapp = (numeroDaCampanha: string, texto: string) => `https://wa.me/${numeroDaCampanha.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`
+
+/** O número só da campanha, como a tela de Captação o vê. null: ainda não foi configurado. */
+export type WhatsappDaCampanha = { numero: string | null; recebimento: 'ligado' | 'desligado' | 'outro_endereco' | 'desconhecido' } | null
 
 const falaDaCampanha = (texto: string) => /desengasg/i.test(texto)
 
@@ -228,22 +231,15 @@ export function chaveNaMensagem(texto: string | null | undefined): string | null
 }
 
 /**
- * O CNPJ de quem quer se cadastrar pelo WhatsApp. Vale a mensagem que fala da
- * campanha e traz um CNPJ válido; com `soOCnpj`, vale também a mensagem que é
- * só o CNPJ (quem respondeu ao pedido "mande o CNPJ").
+ * O CNPJ numa mensagem que chegou ao número da campanha: sozinho ou no meio da frase, com ou sem pontuação. O número é
+ * só da campanha, então não se exige a palavra "desengasgo"; o dígito verificador separa o CNPJ de outro número comprido.
  */
-export function cnpjNaMensagem(texto: string | null | undefined, p: { soOCnpj?: boolean } = {}): string | null {
-  const t = String(texto ?? '').trim()
-  if (p.soOCnpj && /^[\d.\/\s-]{14,20}$/.test(t)) return cnpjValido(t)
-  if (!falaDaCampanha(t)) return null
-  const achado = t.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/)
-  return achado ? cnpjValido(achado[0]) : null
-}
-
-/** Quer se cadastrar, mas não mandou o CNPJ: a mensagem fala da campanha e de cartaz ou cadastro. */
-export const pedeCadastroSemCnpj = (texto: string | null | undefined) => {
-  const t = String(texto ?? '')
-  return falaDaCampanha(t) && /cadastr|cartaz|participar/i.test(t)
+export function cnpjNaMensagem(texto: string | null | undefined): string | null {
+  for (const achado of String(texto ?? '').matchAll(/(?<!\d)\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}(?!\d)/g)) {
+    const cnpj = cnpjValido(achado[0])
+    if (cnpj) return cnpj
+  }
+  return null
 }
 
 /** Os botões da resposta do bot: confirmar com ou sem o mapa. O id leva o CNPJ, para a conversa não guardar estado. */

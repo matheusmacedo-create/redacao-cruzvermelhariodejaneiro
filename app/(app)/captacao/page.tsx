@@ -11,6 +11,9 @@ import { origemDoSite } from '@/lib/auditoria/consulta'
 import { CAMINHO_DA_CAMPANHA } from '@/lib/captacao/pagina'
 import { lerCampanha } from '@/lib/captacao/publicacao'
 import { lerEstabelecimentos } from '@/lib/captacao/estabelecimentos-servidor'
+import { configDaCampanha, perfilConectado, situacaoDoWebhookDaCampanha } from '@/lib/whatsapp/servidor'
+import { formatarNumero } from '@/lib/whatsapp/regras'
+import type { WhatsappDaCampanha } from '@/lib/captacao/estabelecimentos'
 import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
 import { ehSituacaoDaProposta, resumir, type SlugDaCampanha } from '@/lib/captacao/regras'
 
@@ -61,6 +64,18 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha e cvrj_captacao_estabelecimentos, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
   }
 
+  // O número só da campanha (nunca o do Palácio): qual é e se o recebimento está ligado. Falha de rede não derruba a tela.
+  let whatsapp: WhatsappDaCampanha = null
+  try {
+    const doNumero = await configDaCampanha(workspaceId)
+    if (doNumero) {
+      const [perfil, recebimento] = await Promise.all([perfilConectado(doNumero), situacaoDoWebhookDaCampanha(doNumero, workspaceId)])
+      whatsapp = { numero: perfil.numero ? formatarNumero(perfil.numero) : null, recebimento }
+    }
+  } catch (causa) {
+    console.warn('[captacao] número da campanha:', causa instanceof Error ? causa.message : causa)
+  }
+
   const abaInicial: Aba = typeof aba === 'string' && (ABAS_VALIDAS as string[]).includes(aba) ? (aba as Aba) : 'resumo'
 
   return (
@@ -75,6 +90,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
         aplicacoes={tudo.aplicacoes}
         propostas={propostas}
         estabelecimentos={estabelecimentos}
+        whatsapp={whatsapp}
         resumo={resumir(tudo)}
         publicadaEm={(tudo.linha?.publicada_em as string | null) ?? null}
         atualizadaEm={(tudo.linha?.atualizada_no_site_em as string | null) ?? null}

@@ -15,7 +15,7 @@ import {
 } from '@/lib/captacao/regras'
 import { Apoiadores, Cronograma, Entregas, UsoDoDinheiro } from './fichas'
 import { Estabelecimentos } from './estabelecimentos'
-import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
+import type { EstabelecimentoNoBanco, WhatsappDaCampanha } from '@/lib/captacao/estabelecimentos'
 
 export type Aba = 'resumo' | 'estabelecimentos' | 'apoiadores' | 'entregas' | 'cronograma' | 'dinheiro' | 'pedidos' | 'metas'
 export const ABAS_VALIDAS: Aba[] = ['resumo', 'estabelecimentos', 'apoiadores', 'entregas', 'cronograma', 'dinheiro', 'pedidos', 'metas']
@@ -43,7 +43,7 @@ const valorNoCampo = (v: string | null) => (v ? Number(v).toLocaleString('pt-BR'
  * o que a página /desengasgo/ do site mostra; depois da primeira publicação,
  * cada lançamento refaz a página sozinho.
  */
-export function PainelDaCaptacao({ campanha, config, estabelecimentos, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
+export function PainelDaCaptacao({ campanha, config, estabelecimentos, whatsapp, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
   campanha: SlugDaCampanha
   config: Configuracao
   apoiadores: ApoiadorNoBanco[]
@@ -52,6 +52,7 @@ export function PainelDaCaptacao({ campanha, config, estabelecimentos, apoiadore
   aplicacoes: AplicacaoNoBanco[]
   propostas: PropostaNaTela[]
   estabelecimentos: EstabelecimentoNoBanco[]
+  whatsapp: WhatsappDaCampanha
   resumo: Resumo
   publicadaEm: string | null
   atualizadaEm: string | null
@@ -138,7 +139,7 @@ export function PainelDaCaptacao({ campanha, config, estabelecimentos, apoiadore
       </div>
 
       <div {...painel('resumo')}><ResumoDaCampanha resumo={resumo} config={config} etapas={etapas} irPara={(a) => trocar(a, true)} novas={novas} /></div>
-      <div {...painel('estabelecimentos')}><Estabelecimentos {...comum} estabelecimentos={estabelecimentos} /></div>
+      <div {...painel('estabelecimentos')}><Estabelecimentos {...comum} estabelecimentos={estabelecimentos} whatsapp={whatsapp} /></div>
       <div {...painel('apoiadores')}><Apoiadores {...comum} apoiadores={apoiadores} cotas={config.cotas} /></div>
       <div {...painel('entregas')}><Entregas {...comum} resultados={resultados} /></div>
       <div {...painel('cronograma')}><Cronograma {...comum} etapas={etapas} /></div>

@@ -5,7 +5,7 @@ import type { createAdminClient } from '@/lib/supabase/admin'
 import { DOMINIO_DO_PALACIO } from '@/lib/dominio'
 import { localizar } from '@/lib/apis-publicas/servidor'
 import type { OrigemDaVisita } from '@/lib/newsletter/origem-da-visita'
-import { configDoWhatsapp, perfilConectado } from '@/lib/whatsapp/servidor'
+import { configDaCampanha, perfilConectado } from '@/lib/whatsapp/servidor'
 import {
   chaveDeBytes, codigoDeBytes, ehSituacaoDoEstabelecimento, enderecoEmLinha, linkDoWhatsapp, pontoValido,
   type Adesao, type CanalDaAdesao, type EstabelecimentoNoBanco,
@@ -59,15 +59,18 @@ export const resumoDaChave = (chave: string) => createHash('sha256').update(`cap
 
 export const urlDeConfirmacao = (chaveDoEmail: string) => `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/confirmar/${chaveDoEmail}`
 
-/** O link que abre o WhatsApp do Palácio com a mensagem pronta; null sem WhatsApp configurado ou conectado. */
+/**
+ * O link que abre o WhatsApp da campanha (o número só dela, nunca o do Palácio) com a mensagem pronta. null sem o
+ * número da campanha configurado ou conectado: a página e a resposta do cadastro saem sem o botão do WhatsApp.
+ */
 export async function linkParaOWhatsapp(workspaceId: string, texto: string): Promise<string | null> {
   try {
-    const config = await configDoWhatsapp(workspaceId)
+    const config = await configDaCampanha(workspaceId)
     if (!config) return null
     const { numero } = await perfilConectado(config)
     return numero ? linkDoWhatsapp(numero, texto) : null
   } catch (causa) {
-    console.warn('[captacao] WhatsApp do Palácio indisponível:', causa instanceof Error ? causa.message : causa)
+    console.warn('[captacao] WhatsApp da campanha indisponível:', causa instanceof Error ? causa.message : causa)
     return null
   }
 }

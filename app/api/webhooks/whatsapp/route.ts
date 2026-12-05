@@ -1,9 +1,10 @@
 import { NextResponse, after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { configDoWhatsapp } from '@/lib/whatsapp/servidor'
+import { configDaCampanha, configDoWhatsapp } from '@/lib/whatsapp/servidor'
 import { assinaturaConfere, CABECALHO_DA_ASSINATURA } from '@/lib/whatsapp/kapso'
 import { lerEventoDaKapso } from '@/lib/whatsapp/regras'
 import { atenderMensagem } from '@/lib/whatsapp/bot'
+import { atenderNoNumeroDaCampanha } from '@/lib/captacao/whatsapp'
 import { concluirEsquecidos } from '@/lib/whatsapp/envio'
 import { processarFila } from '@/lib/whatsapp/fila'
 import { redigirVencidos } from '@/lib/whatsapp/assistente/faxina'
@@ -31,6 +32,11 @@ export const maxDuration = 300
  * assistente termina 20 s antes disso, no máximo, e com menos de 15 s nem
  * começa (sai o texto fixo). No fim, a faxina do assistente redige os planos
  * vencidos (o texto das ações não espera a rotina do dia).
+ *
+ * Com `n=campanha` no endereço, a entrega é do número só da Campanha do
+ * Desengasgo (lib/captacao/whatsapp.ts): confere com a senha daquele número e
+ * segue só para o cadastro de estabelecimentos. O bot da equipe, o assistente
+ * e a fila nunca veem o que chega por ali.
  */
 
 const PRAZO_DO_LOTE_MS = 240_000
@@ -41,7 +47,8 @@ export async function POST(req: Request) {
   const workspaceId = new URL(req.url).searchParams.get('w') ?? ''
   if (!UUID.test(workspaceId)) return new NextResponse(null, { status: 404 })
 
-  const config = await configDoWhatsapp(workspaceId)
+  const daCampanha = new URL(req.url).searchParams.get('n') === 'campanha'
+  const config = daCampanha ? await configDaCampanha(workspaceId) : await configDoWhatsapp(workspaceId)
   if (!config) return new NextResponse(null, { status: 404 })
 
   const cru = await req.text()
@@ -53,6 +60,12 @@ export async function POST(req: Request) {
   if (!evento.mensagens.length) return NextResponse.json({ ok: true, ignorado: evento.evento || 'sem evento' })
 
   const admin = createAdminClient()
+  if (daCampanha) {
+    after(async () => {
+      for (const mensagem of evento.mensagens.slice(0, 20)) await atenderNoNumeroDaCampanha(admin, workspaceId, config, mensagem)
+    })
+    return NextResponse.json({ ok: true })
+  }
   const prazoDoLote = Date.now() + PRAZO_DO_LOTE_MS
   after(async () => {
     for (const mensagem of evento.mensagens.slice(0, 20)) await atenderMensagem(admin, workspaceId, config, mensagem, { prazoDoLote })
