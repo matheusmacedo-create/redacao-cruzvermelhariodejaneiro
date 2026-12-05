@@ -2539,6 +2539,67 @@ para imprimir e entregar o cartaz, treinar equipes e levar a campanha a escolas,
 - **O que não existe**: pagamento na página, versão em inglês e espanhol, registro na trilha pública, e leitura para
   quem não é admin.
 
+**Estabelecimentos, QR por cartaz e mapa (04/12/2026; funil refeito em 05/12/2026).** O dono
+do bar, restaurante ou lanchonete se cadastra sozinho, pela página da campanha ou pelo WhatsApp;
+a equipe não lança nada.
+
+- **O funil tem três marcos, cada um com a sua data**: cadastrado (`created_at`), confirmado
+  (`confirmado_em`: um toque no link do e-mail ou uma mensagem pelo WhatsApp, a prova de que quem
+  cadastrou responde por aquele contato) e ativado (`ativado_em`: a primeira leitura do QR, a
+  prova de que o cartaz está na parede). Leitura de cadastro não confirmado não conta. **Só o
+  ativado vai ao mapa**, e o mapa não mostra leituras por casa (viraria ranking, e o dono leria o
+  próprio QR para subir); elas aparecem só no comprovante.
+- **Banco** (`20261204200000_cvrj_captacao_estabelecimentos.sql`): `captacao_estabelecimentos`
+  (dados, endereço, ponto, `codigo` do QR, `no_mapa`, `situacao`, `acessos`, `canal`, `whatsapp`,
+  os marcos, os resumos SHA-256 das duas chaves de confirmação e a origem da visita, nas mesmas
+  colunas e com a mesma regra da newsletter), `captacao_leituras` (contagem por estabelecimento
+  e por dia, sem nada de quem leu) e a função `captacao_contar_leitura(codigo)`, que só o
+  servidor chama e ativa o cadastro na primeira leitura. O CNPJ é único por campanha. O e-mail é
+  opcional (quem vem pelo WhatsApp não informa), mas um dos dois contatos existe. A newsletter
+  ganhou a origem `desengasgo`.
+- **Regras** em `lib/captacao/estabelecimentos.ts` (puro): leitura do cadastro, código de seis
+  caracteres sem letras ambíguas, os aceites, o que o mapa público recebe, o funil por origem,
+  as chaves, a leitura das mensagens do WhatsApp, as falas do bot, o comprovante, a página do QR
+  e o e-mail. `estabelecimentos-servidor.ts` lê do banco em páginas de mil (sem as chaves) e tem
+  o cadastro e a confirmação, usados pela rota e pelo bot.
+- **Rotas públicas** em `app/api/publico/campanha/`:
+  - `cnpj` (GET): nome e endereço do CNPJ pela BrasilAPI, para o formulário pedir o CNPJ primeiro
+    e preencher o resto. Nada é gravado.
+  - `adesao` (POST): armadilha, limite por IP, CNPJ repetido devolve o comprovante que existe,
+    endereço vira ponto por `localizar()` (Nominatim; sem ponto, a equipe corrige na tela). Manda
+    o e-mail com o link de confirmar (Resend) e devolve o link do WhatsApp com a mensagem pronta.
+  - `confirmar/[chave]` (GET): o link do e-mail. Robô e pré-visualização de link não confirmam.
+  - `c/[codigo]` (GET): conta a leitura (robô e pré-visualização de link não contam) e devolve a
+    página de um minuto, com o nome da casa, o passo a passo, as fontes e as saídas para o guia,
+    o curso e a doação. O passo a passo repete o resumo do guia `/rcp-e-manobra-de-heimlich/` do
+    site: mudou lá, muda em `paginaDoQr`. Com o banco fora do ar, redireciona ao guia.
+  - `participante/[codigo]` (GET): o comprovante de participação, com o QR e o estado no funil;
+    `…/qr` baixa o PNG.
+  - `mapa` (GET): totais e pontos de quem ativou e autorizou, cinco minutos no cache da borda.
+- **WhatsApp** (`lib/captacao/whatsapp.ts`, chamado no começo de `atenderMensagem`): dois
+  caminhos, os dois começados por quem escreve, então sempre dentro da janela de 24 h e sem
+  modelo aprovado. (1) Confirmar o cadastro do site: o botão da página abre a conversa com
+  "Confirmar meu cadastro na Campanha do Desengasgo: <chave>". (2) Cadastrar sem sair do
+  WhatsApp: a pessoa manda o CNPJ, o bot mostra o que a Receita publica, os aceites e dois
+  botões (com e sem mapa); o toque cadastra, já confirmado. A conversa não guarda estado: o id
+  do botão leva o CNPJ. Só entra a mensagem que fala da campanha; de número que já tem conta no
+  Palácio, o CNPJ sozinho não basta. Avisos que partem do Palácio fora da janela (lembrete de
+  ativação, relatório mensal) pedem modelo aprovado na Meta e ainda não existem.
+- **No site**: o `.htaccess` de `/desengasgo/` manda `c/<código>` e `p/<código>` para as rotas
+  acima, então o QR impresso leva o domínio do site. **O QR impresso é para sempre**: não mude
+  esses dois caminhos nem o formato do código depois que o primeiro cartaz sair.
+- **Página**: duas portas no topo ("Tenho um bar ou restaurante" e "Quero que a minha empresa
+  apoie"). A seção "Onde o cartaz já está" lê a rota `mapa`; o Leaflet e as imagens do
+  OpenStreetMap só carregam quando a pessoa toca em "Abrir o mapa" (com integridade conferida).
+  O botão "Prefiro cadastrar pelo WhatsApp" só sai com o número do Palácio conectado na hora da
+  publicação. Quem marca as ofertas no cadastro é inscrito na newsletter pela rota de sempre,
+  com o aceite de sempre e a origem `desengasgo`.
+- **O que não se promete**: o comprovante diz que o estabelecimento participa da campanha, não
+  que está regular com a lei; o número é de leituras do QR, não de pessoas. O cartaz em PDF com
+  o QR ainda não é gerado: entra quando a arte existir.
+- **Tela**: aba "Estabelecimentos" em `/captacao` (o funil por origem, confirmar pela equipe,
+  ocultar, tirar do mapa, corrigir o ponto, excluir).
+
 ## 8. Integrações externas
 
 ### 8.1 Upload-Post

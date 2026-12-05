@@ -1,4 +1,6 @@
 import 'server-only'
+import { MENSAGEM_DE_CADASTRO } from './estabelecimentos'
+import { linkParaOWhatsapp } from './estabelecimentos-servidor'
 
 import type { Client } from 'basic-ftp'
 import { createAdminClient } from '@/lib/supabase/admin'
@@ -96,7 +98,10 @@ export async function lerCampanha(cliente: Admin, workspaceId: string, slug: Slu
 /** O endereço da rota pública do pedido de proposta, no domínio do Palácio. */
 export const urlDaRotaDeProposta = () => `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/proposta`
 
-export function dadosDaPagina(t: TudoDaCampanha): DadosDaCampanha {
+/**
+ * `urlDoWhatsapp`: o link "Prefiro cadastrar pelo WhatsApp" (linkParaOWhatsapp com MENSAGEM_DE_CADASTRO); null tira o botão.
+ */
+export function dadosDaPagina(t: TudoDaCampanha, urlDoWhatsapp: string | null = null): DadosDaCampanha {
   return {
     config: t.config,
     apoiadores: apoiadoresDaPagina(t.apoiadores, t.config.cotas),
@@ -105,6 +110,13 @@ export function dadosDaPagina(t: TudoDaCampanha): DadosDaCampanha {
     aplicacoes: t.aplicacoes,
     resumo: resumir(t),
     urlDaRota: urlDaRotaDeProposta(),
+    participacao: {
+      urlDaAdesao: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/adesao`,
+      urlDoMapa: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/mapa`,
+      urlDaNewsletter: `https://${DOMINIO_DO_PALACIO}/api/newsletter/inscrever`,
+      urlDoCnpj: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/cnpj`,
+      urlDoWhatsapp,
+    },
   }
 }
 
@@ -124,11 +136,11 @@ export async function publicarCampanha(workspaceId: string, slug: SlugDaCampanha
   const admin = createAdminClient()
   const tudo = await lerCampanha(admin, workspaceId, slug)
   await prepararChatDoSite()
-  const html = paginaDaCampanha(dadosDaPagina(tudo))
+  const html = paginaDaCampanha(dadosDaPagina(tudo, await linkParaOWhatsapp(workspaceId, MENSAGEM_DE_CADASTRO)))
   await withFtp(async (client, config) => {
     const raiz = await raizDoSite(client, config)
     if (arquivos?.logo) await enviarArquivoDaCampanha(client, raiz, slug, `apoiadores/${arquivos.logo.nome}`, arquivos.logo.bytes)
-    await enviarArquivoDaCampanha(client, raiz, slug, '.htaccess', htaccessDaCampanha())
+    await enviarArquivoDaCampanha(client, raiz, slug, '.htaccess', htaccessDaCampanha(DOMINIO_DO_PALACIO))
     await enviarPastaFixaNaRaiz(client, raiz, slug, html)
     if (arquivos?.logoAntigo && arquivos.logoAntigo !== arquivos.logo?.nome) await removerLogoDaCampanha(client, raiz, slug, arquivos.logoAntigo)
   })

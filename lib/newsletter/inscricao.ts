@@ -28,9 +28,11 @@ export const TEXTO_DO_CONSENTIMENTO =
  * e nos guias. Desde 02/12/2026 o site manda também:
  *  - "voluntariado": a caixa opcional do cadastro de voluntário e o convite que abre no fim dele;
  *  - "popup": o convite em janela das páginas do site (site/newsletter/popup.js, lá).
+ * Desde 04/12/2026, "desengasgo": quem cadastra o estabelecimento na Campanha do Desengasgo (/desengasgo/, página
+ * gerada aqui por lib/captacao/pagina.ts) e marca as ofertas de cursos.
  * Valor novo aqui pede, antes, a migração que o acrescenta à regra `newsletter_inscritos_origem_check`.
  */
-export const ORIGENS_PEDIDAS = ['materia', 'voluntariado', 'popup'] as const
+export const ORIGENS_PEDIDAS = ['materia', 'voluntariado', 'popup', 'desengasgo'] as const
 export type OrigemDaInscricao = 'home' | (typeof ORIGENS_PEDIDAS)[number]
 
 export function origemDaInscricao(pedida: unknown, pediuMaterial: boolean): OrigemDaInscricao {

@@ -1182,7 +1182,7 @@ const CAPTACAO: GuiaDaArea = {
     {
       alvo: 'captacao.abas',
       titulo: 'As partes da campanha',
-      texto: 'Apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Cada aba é uma lista: toque no botão de novo, preencha e salve.',
+      texto: 'Estabelecimentos, apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Os estabelecimentos se cadastram sozinhos, pelo site ou pelo WhatsApp; nas outras abas, toque no botão de novo, preencha e salve.',
       seAusente: 'pular',
     },
     {
@@ -1204,6 +1204,29 @@ const CAPTACAO: GuiaDaArea = {
         'Espere o recado “Página publicada no site.” e abra o endereço para conferir.',
       ],
       dica: 'Depois de publicada, a página se atualiza sozinha a cada lançamento. O botão vira “Atualizar a página no site”.',
+    },
+    {
+      id: 'ponto-do-estabelecimento',
+      titulo: 'Pôr no mapa um estabelecimento que o mapa não achou',
+      exemplo: 'O Bar do Zé se cadastrou pelo site e autorizou o mapa, mas o endereço não foi localizado: o cartão dele mostra “Sem ponto no mapa”.',
+      passos: [
+        'Abra a aba “Estabelecimentos”.',
+        'Abra o endereço do estabelecimento no Google Maps, toque e segure no local e copie os dois números que aparecem.',
+        'No cartão do estabelecimento, cole os números em “Ponto no mapa”.',
+        'Toque em “Salvar”.',
+      ],
+      dica: 'Cadastro falso ou pedido do dono para sair: mude a “Situação” para oculto. Ele sai do mapa, o comprovante deixa de abrir e o QR para de contar.',
+    },
+    {
+      id: 'confirmar-estabelecimento',
+      titulo: 'Confirmar o cadastro de quem não conseguiu sozinho',
+      exemplo: 'A dona da Lanchonete Sol ligou: fez o cadastro no site, mas não achou o e-mail de confirmação e não usa WhatsApp. O cartão dela mostra “Falta confirmar”.',
+      passos: [
+        'Abra a aba “Estabelecimentos”.',
+        'Confira com a pessoa o nome e o CNPJ do cartão.',
+        'Toque em “Confirmar pela equipe”.',
+      ],
+      dica: 'Sem a confirmação, as leituras do QR não contam. O estabelecimento só vai ao mapa depois da primeira leitura do QR, com o cartaz na parede: a tabela do funil mostra quantos estão em cada etapa.',
     },
     {
       id: 'novo-apoiador',

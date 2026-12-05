@@ -24,6 +24,9 @@
 
 import { escapar, montarPaginaDoSite, noDaOrganizacao, noDoSite, NOME_DO_SITE } from '@/lib/site/esqueleto'
 import { DADOS_DA_FILIAL } from '@/lib/site/juridico'
+import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '@/lib/newsletter/inscricao'
+import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
+import { ACEITE_DA_ADESAO, ACEITE_DO_MAPA } from './estabelecimentos'
 import {
   ACEITE_DA_PROPOSTA, ROTULO_DA_APLICACAO, ROTULO_DA_ETAPA, ROTULO_DO_TIPO, CATEGORIAS_DE_APLICACAO, inteiro, percentual, reaisDeCentavos,
   type AplicacaoNoBanco, type ApoiadorNoBanco, type Configuracao, type EtapaNoBanco, type Resultado as Entrega, type Resumo,
@@ -46,6 +49,12 @@ export type DadosDaCampanha = {
   resumo: Resumo
   /** Endereço completo da rota que recebe o pedido de proposta. */
   urlDaRota: string
+  /**
+   * As rotas do cadastro de estabelecimentos (adesão, pontos do mapa e a
+   * inscrição na newsletter de quem marca as ofertas). Sem elas, a página sai
+   * sem a seção do mapa.
+   */
+  participacao?: { urlDaAdesao: string; urlDoMapa: string; urlDaNewsletter: string; urlDoCnpj: string; /** O link que abre o WhatsApp do Palácio com a mensagem de cadastro pronta; null sem WhatsApp conectado. */ urlDoWhatsapp: string | null }
   agora?: Date
   indexar?: boolean
 }
@@ -165,6 +174,28 @@ const CSS = `
 .cd-filial{font-size:15px;color:#4a5568;max-width:80ch;margin:18px 0 0}
 @media (max-width:900px){.cd-numeros{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-grade{grid-template-columns:1fr}.cd-apoiadores{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.cd-topo .cd-dentro{padding-top:30px;padding-bottom:30px}.cd-secao{padding:36px 0}.cd .cd-botao{width:100%}.cd-contas{grid-template-columns:1fr}.cd-form{grid-template-columns:1fr;padding:18px}.cd-numeros li{padding:14px}.cd-tabela th,.cd-tabela td{padding:10px 12px}}
+.cd [hidden]{display:none!important}
+.cd-mapa-numeros{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 20px;padding:0;list-style:none}
+.cd-mapa-numeros li{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 18px;min-width:150px}
+.cd-mapa-numeros strong{display:block;font-size:30px;line-height:1.1;color:var(--ink)}
+.cd-mapa-numeros span{font-size:15.5px;color:#4a5568}
+.cd-mapa-quadro{height:min(70vh,520px);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:16px 0 0;background:#e8eef3}
+.cd-mapa-lista{list-style:none;margin:20px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.cd-mapa-lista li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.4}
+.cd-mapa-lista b{display:block;color:var(--ink)}
+.cd-mapa-lista span{color:#4a5568;font-size:15px}
+.cd-mapa-nota{font-size:14.5px;color:#4a5568;margin:12px 0 0;max-width:70ch}
+.cd-secao h3#participar{font-size:24px;line-height:1.2;margin:36px 0 12px;color:var(--ink)}
+.cd-passos{margin:0 0 24px;padding:0 0 0 22px;max-width:70ch;font-size:17px;line-height:1.6}
+.cd-passos li{margin:0 0 6px}
+.cd-zap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 24px}
+.cd-zap .cd-miudo{font-size:15px;color:#4a5568}
+.cd-form .cd-grupo{border:0;border-top:1px solid var(--line);margin:4px 0 0;padding:16px 0 0;display:grid;gap:14px}
+.cd-form .cd-grupo legend{font-weight:800;font-size:17px;color:var(--ink);padding:0 8px 0 0}
+.cd-feito{background:#edf7ed;border:1px solid #b7dfb7;border-radius:16px;padding:22px;max-width:720px}
+.cd-feito h3{margin:0 0 8px;font-size:22px;color:#1d5b1d}
+.cd-feito p{margin:8px 0;font-size:17px}
+.cd-feito code{font-size:22px;font-weight:800;letter-spacing:.12em}
 `
 
 function cartaoDeNumero(valor: number, rotulo: string, meta: number | null, rotuloDaMeta: string): string {
@@ -389,6 +420,177 @@ const SCRIPT_DO_FORMULARIO = `<script>
     })();
     </script>`
 
+function secaoDaParticipacao(d: DadosDaCampanha): string {
+  const p = d.participacao
+  if (!p) return ''
+  const formulario = d.config.encerrada_em ? '' : `
+        <h3 id="participar">Cadastre o seu estabelecimento</h3>
+        <ol class="cd-passos">
+          <li>Informe o CNPJ. O nome e o endereço são preenchidos com o que a Receita Federal publica; você só confere.</li>
+          <li>Confirme o cadastro com um toque, no e-mail ou no WhatsApp, e receba o QR do seu cartaz.</li>
+          <li>Afixe o cartaz e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizar, põe o estabelecimento no mapa.</li>
+        </ol>${p.urlDoWhatsapp ? `
+        <p class="cd-zap"><a class="cd-botao cd-botao-vazado" href="${escapar(p.urlDoWhatsapp)}" rel="noopener" data-cd-zap>Prefiro cadastrar pelo WhatsApp</a><span class="cd-miudo">Abre a conversa com a filial. Você manda o CNPJ e confirma por lá.</span></p>` : ''}
+        <form class="cd-form" method="post" action="${escapar(p.urlDaAdesao)}" data-cd-adesao data-cd-newsletter="${escapar(p.urlDaNewsletter)}" data-cd-cnpj="${escapar(p.urlDoCnpj)}">
+          <div class="cd-inteiro"><label for="ce-cnpj">CNPJ do estabelecimento</label><input id="ce-cnpj" name="cnpj" type="text" inputmode="numeric" required minlength="14" maxlength="18" autocomplete="off" aria-describedby="ce-cnpj-nota"><p class="cd-miudo" id="ce-cnpj-nota" role="status" aria-live="polite">Digite os 14 números. O restante é preenchido sozinho.</p></div>
+          <div class="cd-inteiro"><label for="ce-nome">Nome do estabelecimento</label><input id="ce-nome" name="nome" type="text" required minlength="2" maxlength="160" autocomplete="organization"></div>
+          <div class="cd-inteiro"><label for="ce-endereco">Rua e número</label><input id="ce-endereco" name="endereco" type="text" required minlength="3" maxlength="200" autocomplete="street-address"></div>
+          <div><label for="ce-cidade">Cidade <small>(estado do Rio de Janeiro)</small></label><input id="ce-cidade" name="cidade" type="text" required minlength="2" maxlength="100" value="Rio de Janeiro" autocomplete="address-level2"></div>
+          <div><label for="ce-cep">CEP <small>(opcional)</small></label><input id="ce-cep" name="cep" type="text" inputmode="numeric" maxlength="9" autocomplete="postal-code"></div>
+          <div><label for="ce-responsavel">Seu nome</label><input id="ce-responsavel" name="responsavel" type="text" required minlength="2" maxlength="120" autocomplete="name"></div>
+          <div><label for="ce-email">E-mail</label><input id="ce-email" name="email" type="email" required maxlength="254" autocomplete="email"></div>
+          <div class="cd-inteiro"><label for="ce-telefone">Celular com DDD <small>(opcional)</small></label><input id="ce-telefone" name="telefone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></div>
+          <input type="hidden" name="bairro" value="">
+          <div class="cd-armadilha" aria-hidden="true"><label for="ce-site">Não preencha este campo</label><input id="ce-site" name="site" type="text" tabindex="-1" autocomplete="off"></div>
+          <label class="cd-aceite cd-inteiro" for="ce-aceite"><input id="ce-aceite" name="consentimento" type="checkbox" required><span>${escapar(ACEITE_DA_ADESAO)} <a href="/privacidade/">Política de privacidade</a>.</span></label>
+          <fieldset class="cd-grupo cd-inteiro">
+            <legend>Opcional</legend>
+            <label class="cd-aceite" for="ce-mapa"><input id="ce-mapa" name="mapa" type="checkbox"><span>${escapar(ACEITE_DO_MAPA)}</span></label>
+            <label class="cd-aceite" for="ce-ofertas"><input id="ce-ofertas" name="ofertas" type="checkbox"><span>${escapar(TEXTO_DO_CONSENTIMENTO)}</span></label>
+            <label class="cd-aceite" for="ce-whatsapp"><input id="ce-whatsapp" name="ofertas_whatsapp" type="checkbox"><span>${escapar(TEXTO_DO_CONSENTIMENTO_WHATSAPP)} <small>(vale para o celular informado acima)</small></span></label>
+          </fieldset>
+          <p class="cd-recado cd-inteiro" role="status" aria-live="polite" hidden></p>
+          <div class="cd-inteiro"><button class="cd-botao cd-botao-cheio" type="submit">Cadastrar e receber o QR do cartaz</button></div>
+          <p class="cd-miudo cd-inteiro">O comprovante registra a participação na campanha. Ele não substitui a fiscalização do poder público nem atesta o cumprimento da lei.</p>
+        </form>
+        <div class="cd-feito" data-cd-feito hidden tabindex="-1"></div>`
+  return `<section class="cd-secao cd-suave" aria-labelledby="cd-mapa" data-cd-mapa="${escapar(p.urlDoMapa)}">
+      <div class="cd-dentro">
+        <h2 id="cd-mapa">Onde o cartaz já está</h2>
+        <p class="cd-sub">Cada estabelecimento que entra na campanha recebe um cartaz com um QR só dele. Ele entra no mapa quando o QR é lido pela primeira vez, com o cartaz já na parede, e só se autorizou aparecer. O total é de leituras do QR, não de pessoas que viram o cartaz.</p>
+        <ul class="cd-mapa-numeros" hidden>
+          <li><strong data-cd-n="participantes">0</strong><span>estabelecimentos com o cartaz ativo</span></li>
+          <li><strong data-cd-n="acessos">0</strong><span>leituras do QR dos cartazes</span></li>
+        </ul>
+        <p class="cd-mapa-vazio" hidden>Ainda não há estabelecimentos no mapa. ${d.config.encerrada_em ? '' : 'O primeiro pode ser o seu.'}</p>
+        <p><button class="cd-botao cd-botao-vazado cd-mapa-abrir" type="button" hidden>Abrir o mapa</button></p>
+        <div class="cd-mapa-quadro" hidden></div>
+        <p class="cd-mapa-nota" hidden>O mapa usa o OpenStreetMap. Ao abrir, o seu navegador busca as imagens do mapa nos servidores do OpenStreetMap e o programa do mapa em unpkg.com.</p>
+        <ul class="cd-mapa-lista" aria-label="Estabelecimentos no mapa"></ul>${formulario}
+      </div>
+    </section>`
+}
+
+/**
+ * O mapa e o cadastro. Os números e a lista vêm da rota do Palácio; o mapa
+ * (Leaflet + OpenStreetMap) só carrega quando a pessoa pede, porque busca
+ * arquivos em outros servidores. Tudo o que vem da rota entra na página como
+ * texto (textContent), nunca como HTML. Depois do cadastro, quem marcou as
+ * ofertas é inscrito na newsletter pela rota de sempre, com a origem "desengasgo".
+ */
+const SCRIPT_DA_PARTICIPACAO = `<script>
+    (function(){
+      ${FUNCAO_ORIGEM_DA_VISITA}
+      var s=document.querySelector('[data-cd-mapa]');if(!s||!window.fetch)return;
+      var nums=s.querySelector('.cd-mapa-numeros'),vazio=s.querySelector('.cd-mapa-vazio'),lista=s.querySelector('.cd-mapa-lista'),abrir=s.querySelector('.cd-mapa-abrir'),quadro=s.querySelector('.cd-mapa-quadro'),nota=s.querySelector('.cd-mapa-nota'),pontos=[];
+      function n(v){return Number(v||0).toLocaleString('pt-BR');}
+      function el(t,x){var e=document.createElement(t);e.textContent=x;return e;}
+      function carregar(){
+        fetch(s.getAttribute('data-cd-mapa')).then(function(r){return r.json();}).then(function(j){
+          if(!j||!j.ok)return;
+          pontos=j.pontos||[];
+          s.querySelector('[data-cd-n=participantes]').textContent=n(j.participantes);
+          s.querySelector('[data-cd-n=acessos]').textContent=n(j.acessos);
+          nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;abrir.hidden=!pontos.length;
+          lista.textContent='';
+          pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')));lista.appendChild(li);});
+        }).catch(function(){});
+      }
+      carregar();
+      function desenhar(){
+        var L=window.L;if(!L)return;
+        quadro.hidden=false;nota.hidden=false;abrir.hidden=true;
+        var m=L.map(quadro,{scrollWheelZoom:false}).setView([-22.9068,-43.1729],10);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+        var area=[];
+        pontos.forEach(function(p){
+          var c=document.createElement('div');c.appendChild(el('strong',p.nome));c.appendChild(document.createElement('br'));
+          c.appendChild(el('span',[p.endereco,p.bairro,p.cidade].filter(Boolean).join(', ')));
+          L.circleMarker([p.lat,p.lng],{radius:9,color:'#990000',weight:2,fillColor:'#cc0000',fillOpacity:.85}).addTo(m).bindPopup(c);
+          area.push([p.lat,p.lng]);
+        });
+        if(area.length>1)m.fitBounds(area,{padding:[30,30],maxZoom:15});else if(area.length)m.setView(area[0],15);
+      }
+      abrir.addEventListener('click',function(){
+        if(window.L){desenhar();return;}
+        abrir.disabled=true;abrir.textContent='Abrindo o mapa…';
+        var c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';c.integrity='sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H';c.crossOrigin='anonymous';document.head.appendChild(c);
+        var j=document.createElement('script');j.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';j.integrity='sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH';j.crossOrigin='anonymous';
+        j.onload=desenhar;j.onerror=function(){abrir.disabled=false;abrir.textContent='Não foi possível abrir o mapa. Tentar de novo';};
+        document.head.appendChild(j);
+      });
+
+      var f=s.querySelector('[data-cd-adesao]');if(!f)return;
+      var r=f.querySelector('.cd-recado'),b=f.querySelector('button[type=submit]'),feito=s.querySelector('[data-cd-feito]');
+      function dizer(tipo,texto){r.hidden=false;r.setAttribute('data-tipo',tipo);r.textContent=texto;}
+      function marcado(nome){return f.querySelector('[name='+nome+']').checked;}
+      function campo(nome){return f.querySelector('[name='+nome+']');}
+      var zapDaPagina=s.querySelector('[data-cd-zap]');
+      if(zapDaPagina){zapDaPagina.addEventListener('click',function(){if(typeof window.gtag==='function'){window.gtag('event','cadastro_pelo_whatsapp',{campanha:'desengasgo'});}});}
+      // O CNPJ preenche nome e endereço com o que a Receita publica. O que a pessoa já digitou não é trocado.
+      var notaDoCnpj=f.querySelector('#ce-cnpj-nota'),ultimoCnpj='',digitado={};
+      ['nome','endereco','cidade','cep'].forEach(function(k){campo(k).addEventListener('input',function(){digitado[k]=true;});});
+      function buscarCnpj(){
+        var num=campo('cnpj').value.replace(/\\D/g,'');
+        if(num.length!==14||num===ultimoCnpj)return;
+        ultimoCnpj=num;notaDoCnpj.textContent='Buscando os dados na Receita Federal…';
+        fetch(f.getAttribute('data-cd-cnpj')+'?cnpj='+num).then(function(x){return x.json();}).then(function(j){
+          if(!j||!j.ok){notaDoCnpj.textContent=(j&&j.erro)||'Não encontramos este CNPJ agora. Preencha os dados à mão.';return;}
+          if(!j.noEstado){notaDoCnpj.textContent='Este CNPJ é de '+(j.uf||'outro estado')+'. Por enquanto a campanha cadastra só estabelecimentos do estado do Rio de Janeiro.';return;}
+          ['nome','endereco','cidade','cep'].forEach(function(k){if(j[k]&&!digitado[k])campo(k).value=j[k];});
+          notaDoCnpj.textContent='Dados preenchidos com o que a Receita Federal publica. Confira e corrija o que for preciso.';
+        }).catch(function(){notaDoCnpj.textContent='Não foi possível buscar os dados agora. Preencha à mão.';});
+      }
+      campo('cnpj').addEventListener('input',buscarCnpj);campo('cnpj').addEventListener('blur',buscarCnpj);
+      function origem(){try{return typeof origemDaVisita==='function'?origemDaVisita():{};}catch(e){return {};}}
+      f.addEventListener('submit',function(e){
+        e.preventDefault();
+        if(!f.reportValidity())return;
+        var d={};new FormData(f).forEach(function(v,k){d[k]=v;});
+        d.consentimento=marcado('consentimento');d.mapa=marcado('mapa');
+        var ofertas=marcado('ofertas'),zap=marcado('ofertas_whatsapp');
+        if(zap&&!d.telefone){dizer('erro','Para receber pelo WhatsApp, informe o celular com DDD ou desmarque a autorização do WhatsApp.');return;}
+        if(zap&&!ofertas){dizer('erro','Para receber pelo WhatsApp, marque também a autorização do e-mail, logo acima.');return;}
+        delete d.ofertas;delete d.ofertas_whatsapp;
+        var o=origem();if('medicao' in o){d.medicao=o.medicao;if(o.visita)d.visita=o.visita;}
+        b.disabled=true;var antes=b.textContent;b.textContent='Cadastrando…';
+        fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})
+          .then(function(x){return x.json().then(function(j){return{ok:x.ok,j:j};});})
+          .then(function(x){
+            if(!(x.ok&&x.j&&x.j.ok&&x.j.codigo)){
+              if(x.ok&&x.j&&x.j.ok){dizer('ok',x.j.recado||'Cadastro recebido.');return;}
+              dizer('erro',(x.j&&x.j.erro)||'Não foi possível cadastrar agora. Tente de novo em instantes.');return;
+            }
+            feito.textContent='';
+            feito.appendChild(el('h3',x.j.repetido?'Este estabelecimento já está na campanha':x.j.confirmado?'Cadastro feito':'Falta um toque: confirme o cadastro'));
+            if(x.j.recado&&x.j.recado!=='Cadastro recebido.'){feito.appendChild(el('p',x.j.recado));}
+            if(!x.j.confirmado&&!x.j.repetido){
+              feito.appendChild(el('p',x.j.emailEnviado?'Enviamos um e-mail para '+d.email+'. Abra e toque em “Confirmar o cadastro”.'+(x.j.whatsapp?' Se preferir, confirme pelo WhatsApp:':''):(x.j.whatsapp?'Confirme pelo WhatsApp: o botão abre a conversa com a mensagem pronta, é só enviar.':'O e-mail de confirmação não saiu agora. Escreva para contato@cruzvermelhariodejaneiro.org e a equipe confirma o cadastro.')));
+              if(x.j.whatsapp){var pz=document.createElement('p'),z=el('a','Confirmar pelo WhatsApp');z.className='cd-botao cd-botao-cheio';z.href=x.j.whatsapp;z.rel='noopener';pz.appendChild(z);feito.appendChild(pz);}
+              feito.appendChild(el('p','Sem a confirmação, as leituras do QR não contam e o estabelecimento não aparece no mapa.'));
+            }
+            var pc=document.createElement('p');pc.appendChild(document.createTextNode('Código de participação: '));pc.appendChild(el('code',x.j.codigo));feito.appendChild(pc);
+            var pl=document.createElement('p'),a=el('a','Abrir o comprovante e o QR do cartaz');a.className='cd-botao '+(x.j.confirmado||x.j.repetido||!x.j.whatsapp?'cd-botao-cheio':'cd-botao-vazado');a.href=x.j.comprovante;pl.appendChild(a);feito.appendChild(pl);
+            feito.appendChild(el('p','Depois de confirmar, afixe o cartaz e leia o QR com o seu celular: a primeira leitura ativa o cadastro. O cartaz pronto, com a arte, chega pelo contato do cadastro assim que for publicado.'));
+            var aviso=el('p','');feito.appendChild(aviso);
+            feito.hidden=false;f.hidden=true;feito.focus();
+            if(typeof window.gtag==='function'){window.gtag('event','sign_up',{campanha:'desengasgo'});}
+            if(ofertas&&!x.j.repetido){
+              var nl={email:d.email,nome:d.responsavel,consentimento:true,origem:'desengasgo',site:''};
+              if(zap){nl.whatsapp=d.telefone;nl.consentimento_whatsapp=true;}
+              fetch(f.getAttribute('data-cd-newsletter'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nl)})
+                .then(function(y){return y.json().then(function(k){return{ok:y.ok,k:k};});})
+                .then(function(y){aviso.textContent=y.ok&&y.k&&y.k.ok?'Inscrição nas novidades: '+(y.k.recado||'feita.'):'A inscrição nas novidades não foi concluída: '+((y.k&&y.k.erro)||'tente de novo pela página inicial do site.');})
+                .catch(function(){aviso.textContent='A inscrição nas novidades não foi concluída agora. O cadastro do estabelecimento está feito.';});
+            }
+            carregar();
+          })
+          .catch(function(){dizer('erro','Não foi possível cadastrar agora. Confira a conexão e tente de novo.');})
+          .then(function(){b.disabled=false;b.textContent=antes;});
+      });
+    })();
+    </script>`
+
 function secaoDasPerguntas(): string {
   const perguntas: [string, string][] = [
     ['Meu bar ou restaurante precisa esperar a campanha para cumprir a lei?', `Não. O cartaz em PDF é gratuito: <a href="${URL_DO_CARTAZ}">baixe e imprima agora</a>. A campanha existe para levar o cartaz impresso e o treinamento a quem não vai fazer isso sozinho.`],
@@ -435,14 +637,15 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
           <h2>Campanha encerrada em ${dia(c.encerrada_em!)}</h2>
           ${paragrafos(c.fechamento ?? '')}
           ${c.relatorio_url ? `<p><a href="${escapar(c.relatorio_url)}">Ler o relatório final</a></p>` : ''}
-        </div>` : `<p class="cd-lead">A partir do fim de maio de 2027, bares, restaurantes e lanchonetes do Brasil terão de manter à vista o cartaz que ensina a desengasgar. A Cruz Vermelha Brasileira Rio de Janeiro quer que ele chegue impresso, de graça, e com gente treinada para usá-lo. Para isso, precisa do apoio de empresas.</p>
-        <p class="cd-botoes"><a class="cd-botao cd-botao-cheio" href="#apoiar">Quero que a minha empresa apoie</a><a class="cd-botao cd-botao-vazado" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a></p>`}
+        </div>` : `<p class="cd-lead">A partir do fim de maio de 2027, bares, restaurantes e lanchonetes do Brasil terão de manter à vista o cartaz que ensina a desengasgar. A Cruz Vermelha Brasileira Rio de Janeiro quer que ele chegue a todos, de graça, e com gente treinada para usá-lo.</p>
+        <p class="cd-botoes">${d.participacao ? '<a class="cd-botao cd-botao-cheio" href="#participar">Tenho um bar ou restaurante</a>' : `<a class="cd-botao cd-botao-cheio" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a>`}<a class="cd-botao cd-botao-vazado" href="#apoiar">Quero que a minha empresa apoie</a></p>`}
         <p class="cd-atualizada">Página atualizada em ${diaPorExtenso(agora)}.</p>
       </div>
     </div>
     ${secaoDosNumeros(d)}
     ${secaoDaLei()}
     ${secaoDoQueFaz()}
+    ${secaoDaParticipacao(d)}
     ${secaoDoApoio(d)}
     ${secaoDosApoiadores(d)}
     ${secaoDoCronograma(d)}
@@ -463,7 +666,7 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
     cssExtra: CSS,
     agora,
     indexar: d.indexar,
-    scriptsDoFim: encerrada ? undefined : SCRIPT_DO_FORMULARIO,
+    scriptsDoFim: [encerrada ? '' : SCRIPT_DO_FORMULARIO, d.participacao ? SCRIPT_DA_PARTICIPACAO : ''].filter(Boolean).join('\n    ') || undefined,
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -486,7 +689,7 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
 }
 
 /** .htaccess da pasta da campanha: HTML sempre revalidado e logos com cache longo (o nome muda com o conteúdo). */
-export function htaccessDaCampanha(): string {
+export function htaccessDaCampanha(dominioDoPalacio = 'palacio.cruzvermelhariodejaneiro.org'): string {
   return `# Gerado pelo Palácio Virtual — cruzvermelhariodejaneiro.org
 # HTML sempre revalidado: os números mudam a cada entrega.
 <IfModule mod_headers.c>
@@ -496,6 +699,13 @@ export function htaccessDaCampanha(): string {
   <FilesMatch "\\.(png|jpg|webp)$">
     Header set Cache-Control "public, max-age=31536000, immutable"
   </FilesMatch>
+</IfModule>
+# Os endereços curtos do cartaz: a leitura do QR (c/) e o comprovante (p/).
+# Quem conta a leitura e mostra o comprovante é o Palácio.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^c/([A-Za-z0-9]{6})/?$ https://${dominioDoPalacio}/api/publico/campanha/c/$1 [R=302,L]
+  RewriteRule ^p/([A-Za-z0-9]{6})/?$ https://${dominioDoPalacio}/api/publico/campanha/participante/$1 [R=302,L]
 </IfModule>
 `
 }
