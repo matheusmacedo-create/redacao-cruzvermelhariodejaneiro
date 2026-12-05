@@ -14,6 +14,7 @@ import { lerEstabelecimentos } from '@/lib/captacao/estabelecimentos-servidor'
 import { configDaCampanha, perfilConectado, situacaoDoWebhookDaCampanha } from '@/lib/whatsapp/servidor'
 import { formatarNumero } from '@/lib/whatsapp/regras'
 import type { WhatsappDaCampanha } from '@/lib/captacao/estabelecimentos'
+import type { ContatoNaTela, PedidoNaTela } from '@/components/app/captacao/contato'
 import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
 import { ehSituacaoDaProposta, resumir, type SlugDaCampanha } from '@/lib/captacao/regras'
 
@@ -29,6 +30,8 @@ const hojeEmSaoPaulo = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Ameri
  * apoiadoras, entregas, cronograma, uso do dinheiro, pedidos de proposta e as
  * metas. O que se lança aqui é o que a página /desengasgo/ do site mostra.
  */
+const haUmaSemana = () => new Date(Date.now() - 7 * 86_400_000).toISOString()
+
 export default async function CaptacaoPage({ searchParams }: { searchParams: Promise<{ aba?: string | string[] }> }) {
   const context = await requireWorkspace()
   if (!pode(context.role, 'captacao.gerenciar')) {
@@ -44,16 +47,32 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
   let tudo: Awaited<ReturnType<typeof lerCampanha>>
   let propostas: PropostaNaTela[]
   let estabelecimentos: EstabelecimentoNoBanco[]
+  let contato: ContatoNaTela
   try {
-    const [campanha, pedidos, cadastrados] = await Promise.all([
+    const [campanha, pedidos, cadastrados, pedidosDosDonos, enviadas] = await Promise.all([
       lerCampanha(supabase as unknown as Parameters<typeof lerCampanha>[0], workspaceId, CAMPANHA),
       supabase.from('captacao_propostas').select('id,empresa,cnpj,contato,email,telefone,interesse,mensagem,situacao,anotacao,created_at')
         .eq('workspace_id', workspaceId).eq('campanha', CAMPANHA).order('created_at', { ascending: false }).limit(300),
       lerEstabelecimentos(supabase as unknown as Parameters<typeof lerEstabelecimentos>[0], workspaceId, CAMPANHA),
+      // O contato depois do cartaz: o que os donos pediram pelos botões das mensagens e quantas mensagens saíram na semana.
+      supabase.from('captacao_pedidos').select('id,tipo,created_at,estabelecimento_id').eq('workspace_id', workspaceId).eq('situacao', 'novo').order('created_at', { ascending: false }).limit(200),
+      supabase.from('captacao_contatos').select('id', { count: 'exact', head: true }).eq('workspace_id', workspaceId).gte('enviado_em', haUmaSemana()),
     ])
     if (pedidos.error) throw new Error(pedidos.error.message)
     tudo = campanha
     estabelecimentos = cadastrados
+    if (pedidosDosDonos.error) throw new Error(pedidosDosDonos.error.message)
+    const porId = new Map(cadastrados.map((e) => [e.id, e]))
+    contato = {
+      ligado: tudo.linha?.contato_ligado === true,
+      enviadasNaSemana: enviadas.count ?? 0,
+      pararam: cadastrados.filter((e) => e.contatoParadoEm).length,
+      foraDoMapa: cadastrados.filter((e) => e.renovacaoVencidaEm).length,
+      pedidos: (pedidosDosDonos.data ?? []).flatMap((p): PedidoNaTela[] => {
+        const e = porId.get(p.estabelecimento_id as string)
+        return e ? [{ id: p.id as string, tipo: p.tipo as PedidoNaTela['tipo'], criadoEm: p.created_at as string, nome: e.nome, responsavel: e.responsavel, email: e.email, telefone: e.telefone, whatsapp: e.whatsapp }] : []
+      }),
+    }
     propostas = (pedidos.data ?? []).filter((p) => ehSituacaoDaProposta(p.situacao)).map((p) => ({
       id: p.id as string, empresa: p.empresa as string, cnpj: (p.cnpj as string | null) ?? null, contato: p.contato as string, email: p.email as string,
       telefone: (p.telefone as string) ?? '', interesse: (p.interesse as string) ?? '', mensagem: (p.mensagem as string) ?? '',
@@ -61,7 +80,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     }))
   } catch (causa) {
     console.error('[captacao] leitura:', causa instanceof Error ? causa.message : causa)
-    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha e cvrj_captacao_estabelecimentos, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
+    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos e cvrj_captacao_contato, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
   }
 
   // O número só da campanha (nunca o do Palácio): qual é e se o recebimento está ligado. Falha de rede não derruba a tela.
@@ -91,6 +110,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
         propostas={propostas}
         estabelecimentos={estabelecimentos}
         whatsapp={whatsapp}
+        contato={contato}
         resumo={resumir(tudo)}
         publicadaEm={(tudo.linha?.publicada_em as string | null) ?? null}
         atualizadaEm={(tudo.linha?.atualizada_no_site_em as string | null) ?? null}

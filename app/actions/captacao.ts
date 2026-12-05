@@ -34,7 +34,7 @@ async function contexto(campanha: string) {
 
 function erroDoBanco(error: { message?: string; code?: string }, padrao: string): never {
   if (error.code === '23514') throw new Error('Algum campo passou do tamanho permitido ou está fora da lista.')
-  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha ou cvrj_captacao_estabelecimentos) ainda não foi aplicada neste banco.')
+  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos ou cvrj_captacao_contato) ainda não foi aplicada neste banco.')
   console.error('[captacao]', error.message)
   throw new Error(padrao)
 }
@@ -290,6 +290,37 @@ export async function ligarWhatsappDaCampanha(campanha: string): Promise<Resulta
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível ligar o recebimento do número da campanha.') }
+  }
+}
+
+// ---------------------------------------------------------------- o contato depois do cartaz (lib/captacao/contato.ts)
+
+/** Liga ou desliga as mensagens automáticas. Desligado, a rotina diária não envia nada; o que já saiu não se repete ao religar. */
+export async function ligarContatoDaCampanha(campanha: string, ligado: boolean): Promise<Resultado> {
+  try {
+    const { workspaceId, ator, admin, slug } = await contexto(campanha)
+    const { error } = await admin.from('captacao_campanhas').upsert({ workspace_id: workspaceId, slug, contato_ligado: ligado === true }, { onConflict: 'workspace_id,slug' })
+    if (error) erroDoBanco(error, 'Não foi possível mudar as mensagens automáticas.')
+    await admin.from('activity_log').insert({ workspace_id: workspaceId, actor_id: ator, action: ligado ? 'captacao_contato_ligado' : 'captacao_contato_desligado', entity_type: 'captacao', metadata: { campanha: slug } })
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível mudar as mensagens automáticas.') }
+  }
+}
+
+/** Marca como atendido o que o dono pediu por um botão da mensagem (ajuda, treinamento, cartaz novo, aviso de que fechou). */
+export async function atenderPedidoDoEstabelecimento(campanha: string, id: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin } = await contexto(campanha)
+    const { data, error } = await admin.from('captacao_pedidos').update({ situacao: 'atendido', atendido_em: new Date().toISOString() })
+      .eq('id', id).eq('workspace_id', workspaceId).eq('situacao', 'novo').select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível marcar o pedido.')
+    if (!data) throw new Error('Este pedido já estava atendido ou não existe mais.')
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível marcar o pedido.') }
   }
 }
 

@@ -61,6 +61,10 @@
       "schedule": "40 13 * * *"
     },
     {
+      "path": "/api/captacao/rotina",
+      "schedule": "20 13 * * *"
+    },
+    {
       "path": "/api/google/ads-conferencia",
       "schedule": "7 10 * * 1-5"
     }

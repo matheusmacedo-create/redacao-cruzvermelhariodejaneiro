@@ -1241,6 +1241,28 @@ const CAPTACAO: GuiaDaArea = {
       dica: 'O número da campanha é separado do número do Palácio, que é só da equipe. Sem ele, a página fica sem o botão do WhatsApp e a confirmação segue pelo e-mail.',
     },
     {
+      id: 'contato-depois-do-cartaz',
+      titulo: 'Ligar as mensagens automáticas da campanha',
+      exemplo: 'A campanha começou a receber cadastros e a filial quer que cada estabelecimento receba os lembretes para colar o cartaz e, depois, o relatório mensal das leituras do QR.',
+      passos: [
+        'Abra a aba “Depois do cartaz”.',
+        'Em “As mensagens”, toque em cada uma para ler a prévia.',
+        'Toque em “Ligar as mensagens”.',
+      ],
+      dica: 'A primeira rodada sai na manhã seguinte. Cada estabelecimento recebe no máximo uma mensagem por semana, e toda mensagem tem o link para parar. Para pausar tudo, toque em “Desligar as mensagens”: ao religar, continua de onde parou.',
+    },
+    {
+      id: 'pedido-do-estabelecimento',
+      titulo: 'Responder a um pedido de ajuda ou de treinamento',
+      exemplo: 'O dono do Bar do Zé tocou em “Quero saber mais” na mensagem do treinamento para a equipe. Na segunda-feira, o resumo da semana avisou que há um pedido esperando.',
+      passos: [
+        'Abra a aba “Depois do cartaz”.',
+        'Em “Pedidos esperando resposta”, ache o pedido e fale com a pessoa pelo e-mail, telefone ou WhatsApp do cartão.',
+        'Depois de falar com ela, toque em “Marcar como atendido”.',
+      ],
+      dica: 'Quem avisa que o estabelecimento fechou sai do mapa sozinho e para de receber mensagens; o pedido aparece só para a equipe saber.',
+    },
+    {
       id: 'novo-apoiador',
       titulo: 'Cadastrar uma empresa apoiadora',
       exemplo: 'A Padaria Boa Mesa fechou a cota Prata e autorizou o uso do logo: a empresa entra como “Recebido”, com a caixa da página marcada e o logo enviado.',
