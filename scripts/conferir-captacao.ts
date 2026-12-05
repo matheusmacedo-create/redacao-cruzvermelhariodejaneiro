@@ -188,7 +188,8 @@ confere('ponto fora do Brasil é recusado', pontoValido(-22.9, -43.2) && !pontoV
 const SEM_VISITA = { medicao: null, fonte: null, meio: null, campanha: null, anuncio: null }
 const est = (m: Partial<EstabelecimentoNoBanco>): EstabelecimentoNoBanco => ({
   ...lida.dados!, id: 'e', codigo: 'ABCDEF', lat: -22.9, lng: -43.2, situacao: 'ativo', acessos: 0, criadoEm: '2026-12-04T15:00:00Z',
-  canal: 'site', whatsapp: null, confirmadoEm: '2026-12-04T15:05:00Z', confirmadoPor: 'email', ativadoEm: '2026-12-05T12:00:00Z', visita: SEM_VISITA, ...m,
+  canal: 'site', whatsapp: null, confirmadoEm: '2026-12-04T15:05:00Z', confirmadoPor: 'email', ativadoEm: '2026-12-05T12:00:00Z', visita: SEM_VISITA,
+  contatoParadoEm: null, renovadoEm: null, renovacaoVencidaEm: null, indicadoPor: null, ...m,
 })
 const lista = [
   est({ id: '1', nome: 'Com ponto', acessos: 12, ativadoEm: '2026-12-06T12:00:00Z' }),

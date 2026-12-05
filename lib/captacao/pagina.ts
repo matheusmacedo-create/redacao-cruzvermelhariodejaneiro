@@ -553,6 +553,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
         if(zap&&!ofertas){dizer('erro','Para receber pelo WhatsApp, marque também a autorização do e-mail, logo acima.');return;}
         delete d.ofertas;delete d.ofertas_whatsapp;
         var o=origem();if('medicao' in o){d.medicao=o.medicao;if(o.visita)d.visita=o.visita;}
+        try{var ind=new URLSearchParams(location.search).get('indicacao');if(ind)d.indicacao=ind;}catch(e){}
         b.disabled=true;var antes=b.textContent;b.textContent='Cadastrando…';
         fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})
           .then(function(x){return x.json().then(function(j){return{ok:x.ok,j:j};});})

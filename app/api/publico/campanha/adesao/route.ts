@@ -5,7 +5,7 @@ import { ipDoPedido } from '@/lib/newsletter/inscricao'
 import { emailConfigurado, enviarEmailDeConta } from '@/lib/newsletter/resend'
 import { origemDaVisita } from '@/lib/newsletter/origem-da-visita'
 import { ehCampanha } from '@/lib/captacao/regras'
-import { LIMITE_DE_ADESOES_POR_IP, consentimentoDaAdesao, emailDaAdesao, lerAdesao, mensagemDeConfirmacao, urlDoComprovante } from '@/lib/captacao/estabelecimentos'
+import { LIMITE_DE_ADESOES_POR_IP, codigoDeQuemIndicou, consentimentoDaAdesao, emailDaAdesao, lerAdesao, mensagemDeConfirmacao, urlDoComprovante } from '@/lib/captacao/estabelecimentos'
 import {
   cadastroDoCnpj, campanhaEncerrada, criarEstabelecimento, linkParaOWhatsapp, urlDeConfirmacao, type CadastroQueJaExiste,
 } from '@/lib/captacao/estabelecimentos-servidor'
@@ -83,6 +83,7 @@ export async function POST(request: NextRequest) {
 
   const criado = await criarEstabelecimento(admin, {
     workspaceId: espaco.id, campanha, dados, canal: 'site', ip, consentimento: consentimentoDaAdesao(dados.no_mapa), origem: origemDaVisita(campos.medicao, campos.visita),
+    indicadoPor: codigoDeQuemIndicou(campos.indicacao),
   })
   if (!criado.ok) {
     if ('jaExiste' in criado) return repetido(criado.jaExiste)

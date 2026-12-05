@@ -27,6 +27,8 @@ const SITE = 'https://cruzvermelhariodejaneiro.org'
 export const ALFABETO_DO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 export const TAMANHO_DO_CODIGO = 6
 const CODIGO = /^[A-HJKMNP-Z2-9]{6}$/
+/** O código de quem indicou, como veio no link (?indicacao=); null quando não tem o formato do código. */
+export const codigoDeQuemIndicou = (v: unknown): string | null => (typeof v === 'string' && CODIGO.test(v.trim().toUpperCase()) ? v.trim().toUpperCase() : null)
 
 export const ehCodigo = (v: unknown): v is string => typeof v === 'string' && CODIGO.test(v)
 
@@ -130,6 +132,10 @@ export type VisitaDoCadastro = { medicao: boolean | null; fonte: string | null; 
 export type EstabelecimentoNoBanco = Adesao & {
   id: string; codigo: string; lat: number | null; lng: number | null; situacao: SituacaoDoEstabelecimento; acessos: number; criadoEm: string
   canal: CanalDaAdesao; whatsapp: string | null; confirmadoEm: string | null; confirmadoPor: string | null; ativadoEm: string | null; visita: VisitaDoCadastro
+  /** O contato depois do cartaz (lib/captacao/contato.ts): quando o dono parou as mensagens, a última renovação anual e quando ela venceu. */
+  contatoParadoEm: string | null; renovadoEm: string | null; renovacaoVencidaEm: string | null
+  /** O código de quem indicou este cadastro, quando veio pelo link "Indique o vizinho". */
+  indicadoPor: string | null
 }
 
 /**
@@ -144,10 +150,11 @@ export type DadosDoMapa = { participantes: number; noMapa: number; acessos: numb
  * O mapa público. "Participantes" são os cadastros ativados: confirmados e com
  * o QR do cartaz lido pelo menos uma vez, a prova de que o cartaz está na
  * parede. Só aparece o ponto de quem autorizou e tem endereço localizado, do
- * que ativou há mais tempo para o mais novo.
+ * que ativou há mais tempo para o mais novo. Quem não respondeu à conferência
+ * anual (renovacaoVencidaEm) sai do mapa e da contagem até voltar.
  */
 export function dadosDoMapa(lista: EstabelecimentoNoBanco[]): DadosDoMapa {
-  const ativados = lista.filter((e) => e.situacao === 'ativo' && e.ativadoEm)
+  const ativados = lista.filter((e) => e.situacao === 'ativo' && e.ativadoEm && !e.renovacaoVencidaEm)
   const pontos = ativados
     .filter((e) => e.no_mapa && pontoValido(e.lat, e.lng))
     .sort((a, b) => a.ativadoEm!.localeCompare(b.ativadoEm!) || a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -314,7 +321,7 @@ const diaPorExtenso = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: '
 
 const ESTILO_DA_PAGINA = 'body{font-family:Inter,Arial,sans-serif;margin:0;padding:32px 20px 56px;color:#1a202c;line-height:1.6;background:#f7f7f8}main{max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 24px}h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}p{font-size:17px;margin:10px 0}.olho{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cc0000;margin:0 0 8px}.dado{font-size:20px;font-weight:800;margin:14px 0 2px}.miudo{font-size:15px;color:#4a5568}.qr{display:block;width:220px;max-width:70%;height:auto;margin:14px 0;border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.botao{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px 24px;line-height:1.3;border-radius:999px;background:#cc0000;color:#fff;font-weight:800;text-decoration:none;margin:6px 8px 6px 0}.vazado{background:#fff;color:#cc0000;border:2px solid #cc0000}.aviso{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}.ok{background:#e9f6ef;border:1px solid #9fd3b6;border-radius:12px;padding:12px 16px;font-size:16px}.passos{padding-left:22px;font-size:18px}.passos li{margin:12px 0}button.botao{font:inherit;font-weight:800;cursor:pointer}a{color:#a30000}.botao{color:#fff}.vazado{color:#cc0000}[hidden]{display:none!important}code{font-size:22px;font-weight:800;letter-spacing:.12em}'
 
-const moldura = (titulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapar(titulo)} | Campanha do Desengasgo</title><style>${ESTILO_DA_PAGINA}</style></head><body><main>${corpo}</main></body></html>`
+export const moldura = (titulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapar(titulo)} | Campanha do Desengasgo</title><style>${ESTILO_DA_PAGINA}</style></head><body><main>${corpo}</main></body></html>`
 
 export type DadosDoComprovante = {
   codigo: string; nome: string; cnpj: string; endereco: string; bairro: string; cidade: string; uf: string; criadoEm: string; acessos: number

@@ -2593,6 +2593,25 @@ a equipe não lança nada.
   "oi", uma foto) recebe a apresentação com o pedido do CNPJ. As entradas e saídas ficam em
   `whatsapp_mensagens` com o comando `desengasgo`. Avisos que partem do Palácio fora da janela (lembrete de
   ativação, relatório mensal) pedem modelo aprovado na Meta e ainda não existem.
+- **Depois do cartaz** (`lib/captacao/contato.ts`, puro; migração `cvrj_captacao_contato`,
+  05/12/2026): o contato automático com cada estabelecimento, feito para durar anos sem
+  ninguém acionar. Quatro fases: colar (lembretes nos dias 3, 10 e 30, só para quem não teve o
+  QR lido), aproximar (45 dias depois da primeira leitura), manter (todo mês, as leituras do
+  QR do mês anterior; sem leitura, uma pergunta por trimestre) e renovar (uma pergunta por
+  ano; 30 dias sem resposta e `renovacao_vencida_em` tira do mapa, com volta em um toque).
+  `proximoContato` decide o que cada um recebe; a rotina diária `/api/captacao/rotina`
+  (`vercel.json`) envia por e-mail (Resend) uma mensagem por estabelecimento por rodada e
+  grava em `captacao_contatos` ANTES de enviar (única por estabelecimento, passo e ciclo). Só
+  roda com `captacao_campanhas.contato_ligado`, que nasce desligado e é ligado na aba "Depois
+  do cartaz". Regras: no máximo uma mensagem comum por semana, um botão por mensagem, oferta
+  de treinamento só para quem está confirmado na newsletter, atraso não vira rajada. Os
+  botões das mensagens (`/api/publico/campanha/contato/<token>?a=…`) abrem uma página que pede
+  o toque: o GET não muda nada (antivírus e pré-visualização abrem todo link), só o POST
+  grava. Pedidos de ajuda, treinamento e cartaz novo caem em `captacao_pedidos` e aparecem na
+  aba. O link "Indique o vizinho" grava `indicado_por`. Às segundas, a administração recebe o
+  resumo da semana no sino. WhatsApp fica para quando o número da campanha tiver modelo
+  aprovado pela Meta; hoje quem se cadastrou só pelo WhatsApp (sem e-mail) não recebe.
+  Conferência: `npx tsx scripts/conferir-captacao-contato.ts` (simula dois anos, dia a dia).
 - **No site**: o `.htaccess` de `/desengasgo/` manda `c/<código>` e `p/<código>` para as rotas
   acima, então o QR impresso leva o domínio do site. **O QR impresso é para sempre**: não mude
   esses dois caminhos nem o formato do código depois que o primeiro cartaz sair.

@@ -23,14 +23,16 @@ export const estabelecimentoDaLinha = (l: Linha): EstabelecimentoNoBanco | null 
   no_mapa: l.no_mapa === true, lat: numero(l.lat), lng: numero(l.lng), situacao: l.situacao, acessos: Number(l.acessos) || 0, criadoEm: cadeia(l.created_at),
   canal: l.canal === 'whatsapp' ? 'whatsapp' : 'site', whatsapp: (l.whatsapp as string | null) ?? null,
   confirmadoEm: (l.confirmado_em as string | null) ?? null, confirmadoPor: (l.confirmado_por as string | null) ?? null, ativadoEm: (l.ativado_em as string | null) ?? null,
+  contatoParadoEm: (l.contato_parado_em as string | null) ?? null, renovadoEm: (l.renovado_em as string | null) ?? null,
+  renovacaoVencidaEm: (l.renovacao_vencida_em as string | null) ?? null, indicadoPor: (l.indicado_por as string | null) ?? null,
   visita: {
     medicao: typeof l.medicao_aceita === 'boolean' ? l.medicao_aceita : null, fonte: (l.visita_fonte as string | null) ?? null, meio: (l.visita_meio as string | null) ?? null,
     campanha: (l.visita_campanha as string | null) ?? null, anuncio: l.visita_anuncio === 'google' || l.visita_anuncio === 'meta' ? l.visita_anuncio : null,
   },
 } : null)
 
-/** Tudo menos os resumos das chaves de confirmação, que não saem do banco. */
-const COLUNAS = 'id,codigo,nome,cnpj,responsavel,email,telefone,endereco,bairro,cidade,uf,cep,no_mapa,lat,lng,situacao,acessos,created_at,canal,whatsapp,confirmado_em,confirmado_por,ativado_em,medicao_aceita,visita_fonte,visita_meio,visita_campanha,visita_anuncio'
+/** Tudo menos os resumos das chaves de confirmação e o token dos links das mensagens, que não saem do banco. */
+const COLUNAS = 'id,codigo,nome,cnpj,responsavel,email,telefone,endereco,bairro,cidade,uf,cep,no_mapa,lat,lng,situacao,acessos,created_at,canal,whatsapp,confirmado_em,confirmado_por,ativado_em,medicao_aceita,visita_fonte,visita_meio,visita_campanha,visita_anuncio,contato_parado_em,renovado_em,renovacao_vencida_em,indicado_por'
 
 const PAGINA = 1000
 
@@ -91,6 +93,8 @@ export async function cadastroDoCnpj(cliente: Cliente, workspaceId: string, slug
 export type NovoCadastro = {
   workspaceId: string; campanha: SlugDaCampanha; dados: Adesao; canal: CanalDaAdesao; consentimento: string
   ip?: string | null; whatsapp?: string | null; origem?: OrigemDaVisita | null
+  /** O código de quem indicou (link "Indique o vizinho"). */
+  indicadoPor?: string | null
   /** Pelo WhatsApp o cadastro já nasce confirmado: quem escreveu é o dono do número. */
   confirmadoPor?: 'whatsapp' | null
 }
@@ -131,6 +135,7 @@ export async function criarEstabelecimento(cliente: Cliente, n: NovoCadastro): P
       canal: n.canal, whatsapp: n.whatsapp ?? null, chave_email: resumoDaChave(chaveDoEmail), chave_whatsapp: resumoDaChave(chaveDoWhatsapp),
       ...(n.confirmadoPor ? { confirmado_em: agora, confirmado_por: n.confirmadoPor } : {}),
       ...(n.origem ?? {}),
+      ...(n.indicadoPor ? { indicado_por: n.indicadoPor } : {}),
     })
     if (!error) return { ok: true, codigo, chaveDoEmail, chaveDoWhatsapp, comPonto: lat !== null }
     if (error.code === '23505') {
