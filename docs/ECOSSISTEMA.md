@@ -69,7 +69,10 @@ confirmar por lá, o mapa
 (`GET /api/publico/campanha/mapa`) e, pelo `.htaccess` que o Palácio grava na
 pasta, os endereços curtos `/desengasgo/c/<código>` (a leitura do QR do cartaz) e
 `/desengasgo/p/<código>` (o comprovante), que redirecionam para rotas daqui. Esses
-dois caminhos estão impressos nos cartazes: não mudam. Quem marca as ofertas é
+dois caminhos estão impressos nos cartazes: não mudam. Cada peça impressa (cartaz,
+banheiro, cada mesa) e cada lote de parceiro tem um código próprio, do mesmo formato,
+no mesmo caminho `c/`; da leitura ficam a hora, a peça, o tipo de aparelho e os toques
+na página, nada de quem leu (a política de privacidade do site descreve isso). Quem marca as ofertas é
 inscrito pela rota da newsletter, com a origem `desengasgo`. A política de
 privacidade do site também descreve esse cadastro e o mapa.
 

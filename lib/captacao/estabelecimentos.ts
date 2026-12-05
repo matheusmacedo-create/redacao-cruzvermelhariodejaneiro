@@ -8,7 +8,8 @@
  *    data. Não diz que ele está "regular" nem "em conformidade com a lei": o
  *    regulamento da Lei 15.556/2026 não saiu e quem fiscaliza é o poder público.
  *  - O número é de LEITURAS DO QR, não de pessoas que viram o cartaz.
- *  - Da leitura só fica a contagem do dia. Nada de quem leu é gravado.
+ *  - Da leitura fica a hora, a peça, o tipo de aparelho e os toques na página
+ *    (lib/captacao/qr.ts). Nada de quem leu é gravado.
  *
  * Módulo puro (sem banco, sem rede), conferido por
  * `npx tsx scripts/conferir-captacao.ts`.
@@ -20,6 +21,8 @@ import { escapar } from '@/lib/site/esqueleto'
 import { lerTelefone } from './regras'
 
 const SITE = 'https://cruzvermelhariodejaneiro.org'
+/** O site, para o módulo do rastreio (lib/captacao/qr.ts) montar os destinos dos botões. */
+export const SITE_DA_CAMPANHA = SITE
 
 // ---------------------------------------------------------------- código do QR
 
@@ -50,8 +53,8 @@ export const urlDoQr = (codigo: string) => `${SITE}/desengasgo/c/${codigo}`
 export const urlDoComprovante = (codigo: string) => `${SITE}/desengasgo/p/${codigo}`
 /** O guia completo, para onde a página do QR aponta (e para onde a leitura vai se a página não puder ser montada). */
 export const DESTINO_DO_QR = `${SITE}/rcp-e-manobra-de-heimlich/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
-const URL_DOS_CURSOS = `${SITE}/matricula-cursos-presenciais/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
-const URL_DA_DOACAO = `${SITE}/doe/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
+export const URL_DOS_CURSOS = `${SITE}/matricula-cursos-presenciais/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
+export const URL_DA_DOACAO = `${SITE}/doe/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
 
 /** Leitura de robô (pré-visualização de link, buscador) não conta como acesso. */
 export const ehRobo = (agente: string | null) =>
@@ -319,7 +322,7 @@ export function lerRespostaEscrita(texto: string | null | undefined): { noMapa: 
 
 const diaPorExtenso = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
 
-const ESTILO_DA_PAGINA = 'body{font-family:Inter,Arial,sans-serif;margin:0;padding:32px 20px 56px;color:#1a202c;line-height:1.6;background:#f7f7f8}main{max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 24px}h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}p{font-size:17px;margin:10px 0}.olho{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cc0000;margin:0 0 8px}.dado{font-size:20px;font-weight:800;margin:14px 0 2px}.miudo{font-size:15px;color:#4a5568}.qr{display:block;width:220px;max-width:70%;height:auto;margin:14px 0;border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.botao{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px 24px;line-height:1.3;border-radius:999px;background:#cc0000;color:#fff;font-weight:800;text-decoration:none;margin:6px 8px 6px 0}.vazado{background:#fff;color:#cc0000;border:2px solid #cc0000}.aviso{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}.ok{background:#e9f6ef;border:1px solid #9fd3b6;border-radius:12px;padding:12px 16px;font-size:16px}.passos{padding-left:22px;font-size:18px}.passos li{margin:12px 0}button.botao{font:inherit;font-weight:800;cursor:pointer}a{color:#a30000}.botao{color:#fff}.vazado{color:#cc0000}[hidden]{display:none!important}code{font-size:22px;font-weight:800;letter-spacing:.12em}'
+const ESTILO_DA_PAGINA = 'body{font-family:Inter,Arial,sans-serif;margin:0;padding:32px 20px 56px;color:#1a202c;line-height:1.6;background:#f7f7f8}main{max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 24px}h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}p{font-size:17px;margin:10px 0}.olho{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cc0000;margin:0 0 8px}.dado{font-size:20px;font-weight:800;margin:14px 0 2px}.miudo{font-size:15px;color:#4a5568}.qr{display:block;width:220px;max-width:70%;height:auto;margin:14px 0;border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.botao{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px 24px;line-height:1.3;border-radius:999px;background:#cc0000;color:#fff;font-weight:800;text-decoration:none;margin:6px 8px 6px 0}.vazado{background:#fff;color:#cc0000;border:2px solid #cc0000}.aviso{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}.ok{background:#e9f6ef;border:1px solid #9fd3b6;border-radius:12px;padding:12px 16px;font-size:16px}.passos{padding-left:22px;font-size:18px}.passos li{margin:12px 0}button.botao{font:inherit;font-weight:800;cursor:pointer}a{color:#a30000}.botao{color:#fff}.vazado{color:#cc0000}[hidden]{display:none!important}code{font-size:22px;font-weight:800;letter-spacing:.12em}.peca{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;border-top:1px solid #e2e8f0;padding:10px 0;margin:0;font-size:17px}.peca input[type=number]{font:inherit;width:76px;min-height:48px;padding:6px 10px;border:1px solid #a0aec0;border-radius:10px;margin-left:6px}.peca .botao{margin:0}'
 
 export const moldura = (titulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapar(titulo)} | Campanha do Desengasgo</title><style>${ESTILO_DA_PAGINA}</style></head><body><main>${corpo}</main></body></html>`
 
@@ -331,13 +334,14 @@ export type DadosDoComprovante = {
 /**
  * O comprovante que o e-mail e a conversa no WhatsApp apontam. `qrSvg` é o QR
  * do estabelecimento já desenhado (a rota gera); `urlDoQrParaBaixar` baixa o
- * mesmo QR em PNG, para a gráfica. O cartaz com a arte entra depois.
+ * mesmo QR em PNG, para a gráfica; com `?peca=` e `&n=`, o QR único de cada
+ * peça (`pecas`, de lib/captacao/qr.ts). As peças com a arte entram depois.
  *
  * Três estados, pelo marco do funil: cadastro ainda não confirmado (o QR
  * aparece, mas as leituras só contam depois da confirmação), confirmado sem
  * leitura (falta afixar e ler o QR) e ativado.
  */
-export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQrParaBaixar: string): string {
+export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQrParaBaixar: string, pecas: readonly { id: string; rotulo: string; exemplares: number }[] = []): string {
   const estado = !d.confirmadoEm
     ? `<p class="aviso"><strong>Falta confirmar o cadastro.</strong> Abra o e-mail que enviamos e toque em “Confirmar o cadastro”, ou use o botão “Confirmar pelo WhatsApp” da página da campanha. Enquanto isso, as leituras do QR não são contadas e o estabelecimento não aparece no mapa.</p>`
     : !d.ativadoEm
@@ -355,7 +359,12 @@ ${estado}
 <p>É este código que vai no cartaz. Quem aponta o celular abre o passo a passo do desengasgo, e a leitura entra na contagem do estabelecimento.</p>
 ${qrSvg.replace('<svg ', '<svg class="qr" role="img" aria-label="QR do cartaz deste estabelecimento" ')}
 <p><a class="botao" href="${escapar(urlDoQrParaBaixar)}">Baixar o QR</a><a class="botao vazado" href="${SITE}/desengasgo/">Ver a campanha e o mapa</a></p>
-<p class="miudo">O cartaz pronto, com este QR, será enviado ao contato do cadastro assim que a arte for publicada.</p>`)
+<h2>Um QR para cada peça</h2>
+<p>Cada peça tem o seu próprio QR. Assim você fica sabendo de onde vêm as leituras: do cartaz, do banheiro ou de cada mesa.</p>
+${pecas.map((p) => p.exemplares > 1
+    ? `<form class="peca" method="get" action="${escapar(urlDoQrParaBaixar)}"><input type="hidden" name="peca" value="${p.id}"><label><strong>${escapar(p.rotulo)}</strong> nº <input name="n" type="number" inputmode="numeric" min="1" max="${p.exemplares}" value="1" required></label><button class="botao vazado" type="submit">Baixar</button></form>`
+    : `<p class="peca"><strong>${escapar(p.rotulo)}</strong><a class="botao vazado" href="${escapar(urlDoQrParaBaixar)}?peca=${p.id}">Baixar</a></p>`).join('\n')}
+<p class="miudo">Em mesa, banheiro e balcão, troque o número para baixar um QR diferente para cada um (mesa 1, mesa 2…). As peças prontas, com a arte e estes QRs, serão enviadas ao contato do cadastro assim que a arte for publicada.</p>`)
 }
 
 export const paginaDeComprovanteNaoEncontrado = () => moldura('Comprovante não encontrado', `<p class="olho">Campanha do Desengasgo</p>
@@ -370,16 +379,22 @@ const FONTE_ADULTO = 'https://www.redcross.org/take-a-class/resources/learn-firs
 const FONTE_BEBE = 'https://www.redcross.org/take-a-class/resources/learn-first-aid/infant-choking'
 const FONTE_FEDERACAO = 'https://www.ifrc.org/sites/default/files/2022-02/EN_GFARC_GUIDELINES_2020.pdf'
 
+/** Os endereços dos botões da página do QR (lib/captacao/qr.ts monta, com ou sem o rastreio da visita). */
+type Saidas = { guia: string; curso: string; doacao: string; cadastro: string; aviso: string | null }
+
 /**
  * A página de um minuto que a leitura do QR abre, no celular, com o nome da
  * casa. O passo a passo repete, palavra por palavra, o resumo do guia do site
  * ("RCP e desengasgo: os passos em resumo"), com as fontes dele; mudou lá,
- * muda aqui. Três saídas no fim: o guia completo, o curso e a doação, e o botão
- * de compartilhar. `nome` nulo: código que não existe ou cadastro oculto; a
- * pessoa vê o passo a passo do mesmo jeito.
+ * muda aqui. As saídas no fim: o guia completo, o curso, a doação, o botão de
+ * compartilhar e o convite para o dono de outro estabelecimento se cadastrar.
+ * `nome` nulo: código que não existe, cadastro oculto ou QR de lote; a pessoa
+ * vê o passo a passo do mesmo jeito. `saidas`: os endereços dos botões, que
+ * passam pela rota que marca o toque quando a leitura foi contada.
  */
-export function paginaDoQr(nome: string | null): string {
+export function paginaDoQr(nome: string | null, saidas: Saidas): string {
   const texto = 'Aprenda em 1 minuto o que fazer quando alguém engasga. Da Cruz Vermelha Brasileira Rio de Janeiro.'
+  const h = (u: string) => escapar(u)
   return moldura('O que fazer quando alguém engasga', `<p class="olho">Campanha do Desengasgo</p>
 <h1>Alguém engasgou? O que fazer</h1>
 ${nome ? `<p class="miudo">Você leu o cartaz de <strong>${escapar(nome)}</strong>, que participa da campanha da Cruz Vermelha Brasileira Rio de Janeiro.</p>` : '<p class="miudo">Campanha da Cruz Vermelha Brasileira Rio de Janeiro.</p>'}
@@ -390,11 +405,14 @@ ${nome ? `<p class="miudo">Você leu o cartaz de <strong>${escapar(nome)}</stron
 <li><strong>Engasgo grave em bebê com menos de 1 ano:</strong> até 5 tapas nas costas e até 5 compressões no meio do peito, alternando.</li>
 </ol>
 <p class="miudo">Fontes: <a href="${FONTE_ADULTO}" rel="noopener">Cruz Vermelha Americana, engasgo em adulto e criança</a>; <a href="${FONTE_BEBE}" rel="noopener">engasgo em bebê</a>; <a href="${FONTE_FEDERACAO}" rel="noopener">diretrizes da Federação Internacional</a> (em inglês). Esta página não substitui um curso prático, com instrutor.</p>
-<p><a class="botao" href="${DESTINO_DO_QR}">Ver o passo a passo completo</a></p>
+<p><a class="botao" href="${h(saidas.guia)}">Ver o passo a passo completo</a></p>
 <h2>Quer saber fazer de verdade?</h2>
 <p>O que salva é a prática. A escola da filial tem cursos presenciais de primeiros socorros, e a doação mantém as ações gratuitas.</p>
-<p><a class="botao vazado" href="${URL_DOS_CURSOS}">Ver os cursos</a><a class="botao vazado" href="${URL_DA_DOACAO}">Doar</a><button class="botao vazado" type="button" id="compartilhar" hidden>Compartilhar</button></p>
-<script>(function(){var b=document.getElementById('compartilhar');if(!b||!navigator.share)return;b.hidden=false;b.addEventListener('click',function(){navigator.share({title:'O que fazer quando alguém engasga',text:${JSON.stringify(texto)},url:${JSON.stringify(DESTINO_DO_QR.replace('utm_medium=qr', 'utm_medium=compartilhar'))}}).catch(function(){});});})();</script>`)
+<p><a class="botao vazado" href="${h(saidas.curso)}">Ver os cursos</a><a class="botao vazado" href="${h(saidas.doacao)}">Doar</a><button class="botao vazado" type="button" id="compartilhar" hidden>Compartilhar</button></p>
+<h2>Tem um bar, restaurante ou lanchonete?</h2>
+<p>O cartaz é gratuito e o cadastro leva um minuto.</p>
+<p><a class="botao vazado" href="${h(saidas.cadastro)}">Cadastrar o meu estabelecimento</a></p>
+<script>(function(){var b=document.getElementById('compartilhar');if(!b||!navigator.share)return;b.hidden=false;b.addEventListener('click',function(){var a=${JSON.stringify(saidas.aviso)};if(a){try{fetch(a,{method:'POST',keepalive:true}).catch(function(){})}catch(e){}}navigator.share({title:'O que fazer quando alguém engasga',text:${JSON.stringify(texto)},url:${JSON.stringify(DESTINO_DO_QR.replace('utm_medium=qr', 'utm_medium=compartilhar'))}}).catch(function(){});});})();</script>`)
 }
 
 // ---------------------------------------------------------------- a confirmação pelo link do e-mail

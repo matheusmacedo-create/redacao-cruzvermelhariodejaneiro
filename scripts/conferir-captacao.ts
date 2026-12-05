@@ -26,6 +26,7 @@ function confere(nome: string, ok: boolean, detalhe = '') {
   if (!ok) falhas++
   console.log(`${ok ? '✓' : '✗'} ${nome}${ok || !detalhe ? '' : ` — ${detalhe}`}`)
 }
+import { saidasDoQr } from '../lib/captacao/qr'
 const form = (campos: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(campos)) f.set(k, v); return f }
 const HOJE = '2026-12-04'
 
@@ -245,10 +246,10 @@ confere('fala de feito: comprovante, e o passo da ativação só para quem não 
 confere('falas: nenhuma diz que a casa está regular com a lei', !/regular|conformidade|oficial/i.test(JSON.stringify([FALAS.pedirCnpj, FALAS.conferir(dadosDaEmpresa(empresa)), FALAS.feito({ nome: 'Bar', codigo: 'ABCDEF', ativado: false })])))
 
 // A página que o QR abre e a confirmação pelo e-mail.
-const doQr = paginaDoQr('Bar <do> Zé')
+const doQr = paginaDoQr('Bar <do> Zé', saidasDoQr(null))
 confere('página do QR: nome da casa escapado, 192 e os três casos do guia', doQr.includes('Bar &lt;do&gt; Zé') && doQr.includes('href="tel:192"') && doQr.includes('até 5 tapas nas costas e até 5 compressões na barriga') && doQr.includes('até 5 compressões no meio do peito'))
 confere('página do QR: fontes com link e as saídas para guia, curso e doação', doQr.includes('redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking') && doQr.includes('ifrc.org') && doQr.includes('/rcp-e-manobra-de-heimlich/?utm_source=cartaz') && doQr.includes('/matricula-cursos-presenciais/') && doQr.includes('/doe/'))
-confere('página do QR: sem nome quando o código não vale, e fora dos buscadores', !paginaDoQr(null).includes('Você leu o cartaz') && doQr.includes('noindex'))
+confere('página do QR: sem nome quando o código não vale, e fora dos buscadores', !paginaDoQr(null, saidasDoQr(null)).includes('Você leu o cartaz') && doQr.includes('noindex'))
 confere('confirmação: página de feito leva ao comprovante; link inválido não promete nada', paginaDeConfirmado({ nome: 'Bar', codigo: 'ABCDEF', ativado: false }).includes(urlDoComprovante('ABCDEF')) && paginaDeConfirmacaoInvalida().includes('não vale mais'))
 
 confere('página: seção do mapa com a rota e o cadastro', cheia.includes('data-cd-mapa="https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/mapa"') && cheia.includes('data-cd-adesao'))
