@@ -25,6 +25,7 @@
 import { escapar, montarPaginaDoSite, noDaOrganizacao, noDoSite, NOME_DO_SITE } from '@/lib/site/esqueleto'
 import { DADOS_DA_FILIAL } from '@/lib/site/juridico'
 import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '@/lib/newsletter/inscricao'
+import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
 import { ACEITE_DA_ADESAO, ACEITE_DO_MAPA } from './estabelecimentos'
 import {
   ACEITE_DA_PROPOSTA, ROTULO_DA_APLICACAO, ROTULO_DA_ETAPA, ROTULO_DO_TIPO, CATEGORIAS_DE_APLICACAO, inteiro, percentual, reaisDeCentavos,
@@ -53,7 +54,7 @@ export type DadosDaCampanha = {
    * inscrição na newsletter de quem marca as ofertas). Sem elas, a página sai
    * sem a seção do mapa.
    */
-  participacao?: { urlDaAdesao: string; urlDoMapa: string; urlDaNewsletter: string }
+  participacao?: { urlDaAdesao: string; urlDoMapa: string; urlDaNewsletter: string; urlDoCnpj: string; /** O link que abre o WhatsApp do Palácio com a mensagem de cadastro pronta; null sem WhatsApp conectado. */ urlDoWhatsapp: string | null }
   agora?: Date
   indexar?: boolean
 }
@@ -187,6 +188,8 @@ const CSS = `
 .cd-secao h3#participar{font-size:24px;line-height:1.2;margin:36px 0 12px;color:var(--ink)}
 .cd-passos{margin:0 0 24px;padding:0 0 0 22px;max-width:70ch;font-size:17px;line-height:1.6}
 .cd-passos li{margin:0 0 6px}
+.cd-zap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 24px}
+.cd-zap .cd-miudo{font-size:15px;color:#4a5568}
 .cd-form .cd-grupo{border:0;border-top:1px solid var(--line);margin:4px 0 0;padding:16px 0 0;display:grid;gap:14px}
 .cd-form .cd-grupo legend{font-weight:800;font-size:17px;color:var(--ink);padding:0 8px 0 0}
 .cd-feito{background:#edf7ed;border:1px solid #b7dfb7;border-radius:16px;padding:22px;max-width:720px}
@@ -423,20 +426,21 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
   const formulario = d.config.encerrada_em ? '' : `
         <h3 id="participar">Cadastre o seu estabelecimento</h3>
         <ol class="cd-passos">
-          <li>Preencha os dados do bar, restaurante ou lanchonete. O cadastro é gratuito.</li>
-          <li>Na hora, você recebe o comprovante de participação e o QR do seu cartaz.</li>
-          <li>Cada pessoa que aponta o celular para o QR abre o passo a passo do desengasgo, e a leitura entra na contagem do seu estabelecimento.</li>
-        </ol>
-        <form class="cd-form" method="post" action="${escapar(p.urlDaAdesao)}" data-cd-adesao data-cd-newsletter="${escapar(p.urlDaNewsletter)}">
+          <li>Informe o CNPJ. O nome e o endereço são preenchidos com o que a Receita Federal publica; você só confere.</li>
+          <li>Confirme o cadastro com um toque, no e-mail ou no WhatsApp, e receba o QR do seu cartaz.</li>
+          <li>Afixe o cartaz e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizar, põe o estabelecimento no mapa.</li>
+        </ol>${p.urlDoWhatsapp ? `
+        <p class="cd-zap"><a class="cd-botao cd-botao-vazado" href="${escapar(p.urlDoWhatsapp)}" rel="noopener" data-cd-zap>Prefiro cadastrar pelo WhatsApp</a><span class="cd-miudo">Abre a conversa com a filial. Você manda o CNPJ e confirma por lá.</span></p>` : ''}
+        <form class="cd-form" method="post" action="${escapar(p.urlDaAdesao)}" data-cd-adesao data-cd-newsletter="${escapar(p.urlDaNewsletter)}" data-cd-cnpj="${escapar(p.urlDoCnpj)}">
+          <div class="cd-inteiro"><label for="ce-cnpj">CNPJ do estabelecimento</label><input id="ce-cnpj" name="cnpj" type="text" inputmode="numeric" required minlength="14" maxlength="18" autocomplete="off" aria-describedby="ce-cnpj-nota"><p class="cd-miudo" id="ce-cnpj-nota" role="status" aria-live="polite">Digite os 14 números. O restante é preenchido sozinho.</p></div>
           <div class="cd-inteiro"><label for="ce-nome">Nome do estabelecimento</label><input id="ce-nome" name="nome" type="text" required minlength="2" maxlength="160" autocomplete="organization"></div>
-          <div><label for="ce-cnpj">CNPJ</label><input id="ce-cnpj" name="cnpj" type="text" inputmode="numeric" required minlength="14" maxlength="18" autocomplete="off"></div>
-          <div><label for="ce-responsavel">Seu nome</label><input id="ce-responsavel" name="responsavel" type="text" required minlength="2" maxlength="120" autocomplete="name"></div>
-          <div><label for="ce-email">E-mail</label><input id="ce-email" name="email" type="email" required maxlength="254" autocomplete="email"></div>
-          <div><label for="ce-telefone">Celular com DDD <small>(opcional)</small></label><input id="ce-telefone" name="telefone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></div>
           <div class="cd-inteiro"><label for="ce-endereco">Rua e número</label><input id="ce-endereco" name="endereco" type="text" required minlength="3" maxlength="200" autocomplete="street-address"></div>
-          <div><label for="ce-bairro">Bairro</label><input id="ce-bairro" name="bairro" type="text" maxlength="100"></div>
           <div><label for="ce-cidade">Cidade <small>(estado do Rio de Janeiro)</small></label><input id="ce-cidade" name="cidade" type="text" required minlength="2" maxlength="100" value="Rio de Janeiro" autocomplete="address-level2"></div>
           <div><label for="ce-cep">CEP <small>(opcional)</small></label><input id="ce-cep" name="cep" type="text" inputmode="numeric" maxlength="9" autocomplete="postal-code"></div>
+          <div><label for="ce-responsavel">Seu nome</label><input id="ce-responsavel" name="responsavel" type="text" required minlength="2" maxlength="120" autocomplete="name"></div>
+          <div><label for="ce-email">E-mail</label><input id="ce-email" name="email" type="email" required maxlength="254" autocomplete="email"></div>
+          <div class="cd-inteiro"><label for="ce-telefone">Celular com DDD <small>(opcional)</small></label><input id="ce-telefone" name="telefone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></div>
+          <input type="hidden" name="bairro" value="">
           <div class="cd-armadilha" aria-hidden="true"><label for="ce-site">Não preencha este campo</label><input id="ce-site" name="site" type="text" tabindex="-1" autocomplete="off"></div>
           <label class="cd-aceite cd-inteiro" for="ce-aceite"><input id="ce-aceite" name="consentimento" type="checkbox" required><span>${escapar(ACEITE_DA_ADESAO)} <a href="/privacidade/">Política de privacidade</a>.</span></label>
           <fieldset class="cd-grupo cd-inteiro">
@@ -453,16 +457,16 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
   return `<section class="cd-secao cd-suave" aria-labelledby="cd-mapa" data-cd-mapa="${escapar(p.urlDoMapa)}">
       <div class="cd-dentro">
         <h2 id="cd-mapa">Onde o cartaz já está</h2>
-        <p class="cd-sub">Cada estabelecimento que entra na campanha recebe um cartaz com um QR só dele. O mapa mostra quem autorizou aparecer e quantas vezes o QR de cada cartaz foi lido. O número é de leituras do QR, não de pessoas que viram o cartaz.</p>
+        <p class="cd-sub">Cada estabelecimento que entra na campanha recebe um cartaz com um QR só dele. Ele entra no mapa quando o QR é lido pela primeira vez, com o cartaz já na parede, e só se autorizou aparecer. O total é de leituras do QR, não de pessoas que viram o cartaz.</p>
         <ul class="cd-mapa-numeros" hidden>
-          <li><strong data-cd-n="participantes">0</strong><span>estabelecimentos na campanha</span></li>
+          <li><strong data-cd-n="participantes">0</strong><span>estabelecimentos com o cartaz ativo</span></li>
           <li><strong data-cd-n="acessos">0</strong><span>leituras do QR dos cartazes</span></li>
         </ul>
         <p class="cd-mapa-vazio" hidden>Ainda não há estabelecimentos no mapa. ${d.config.encerrada_em ? '' : 'O primeiro pode ser o seu.'}</p>
         <p><button class="cd-botao cd-botao-vazado cd-mapa-abrir" type="button" hidden>Abrir o mapa</button></p>
         <div class="cd-mapa-quadro" hidden></div>
         <p class="cd-mapa-nota" hidden>O mapa usa o OpenStreetMap. Ao abrir, o seu navegador busca as imagens do mapa nos servidores do OpenStreetMap e o programa do mapa em unpkg.com.</p>
-        <ul class="cd-mapa-lista" aria-label="Estabelecimentos com mais leituras"></ul>${formulario}
+        <ul class="cd-mapa-lista" aria-label="Estabelecimentos no mapa"></ul>${formulario}
       </div>
     </section>`
 }
@@ -476,11 +480,11 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
  */
 const SCRIPT_DA_PARTICIPACAO = `<script>
     (function(){
+      ${FUNCAO_ORIGEM_DA_VISITA}
       var s=document.querySelector('[data-cd-mapa]');if(!s||!window.fetch)return;
       var nums=s.querySelector('.cd-mapa-numeros'),vazio=s.querySelector('.cd-mapa-vazio'),lista=s.querySelector('.cd-mapa-lista'),abrir=s.querySelector('.cd-mapa-abrir'),quadro=s.querySelector('.cd-mapa-quadro'),nota=s.querySelector('.cd-mapa-nota'),pontos=[];
       function n(v){return Number(v||0).toLocaleString('pt-BR');}
       function el(t,x){var e=document.createElement(t);e.textContent=x;return e;}
-      function leituras(v){return n(v)+(v===1?' leitura':' leituras')+' do QR';}
       function carregar(){
         fetch(s.getAttribute('data-cd-mapa')).then(function(r){return r.json();}).then(function(j){
           if(!j||!j.ok)return;
@@ -489,7 +493,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
           s.querySelector('[data-cd-n=acessos]').textContent=n(j.acessos);
           nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;abrir.hidden=!pontos.length;
           lista.textContent='';
-          pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')+' · '+leituras(p.acessos)));lista.appendChild(li);});
+          pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')));lista.appendChild(li);});
         }).catch(function(){});
       }
       carregar();
@@ -501,7 +505,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
         var area=[];
         pontos.forEach(function(p){
           var c=document.createElement('div');c.appendChild(el('strong',p.nome));c.appendChild(document.createElement('br'));
-          c.appendChild(el('span',[p.endereco,p.bairro,p.cidade].filter(Boolean).join(', ')));c.appendChild(document.createElement('br'));c.appendChild(el('span',leituras(p.acessos)));
+          c.appendChild(el('span',[p.endereco,p.bairro,p.cidade].filter(Boolean).join(', ')));
           L.circleMarker([p.lat,p.lng],{radius:9,color:'#990000',weight:2,fillColor:'#cc0000',fillOpacity:.85}).addTo(m).bindPopup(c);
           area.push([p.lat,p.lng]);
         });
@@ -520,6 +524,25 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
       var r=f.querySelector('.cd-recado'),b=f.querySelector('button[type=submit]'),feito=s.querySelector('[data-cd-feito]');
       function dizer(tipo,texto){r.hidden=false;r.setAttribute('data-tipo',tipo);r.textContent=texto;}
       function marcado(nome){return f.querySelector('[name='+nome+']').checked;}
+      function campo(nome){return f.querySelector('[name='+nome+']');}
+      var zapDaPagina=s.querySelector('[data-cd-zap]');
+      if(zapDaPagina){zapDaPagina.addEventListener('click',function(){if(typeof window.gtag==='function'){window.gtag('event','cadastro_pelo_whatsapp',{campanha:'desengasgo'});}});}
+      // O CNPJ preenche nome e endereço com o que a Receita publica. O que a pessoa já digitou não é trocado.
+      var notaDoCnpj=f.querySelector('#ce-cnpj-nota'),ultimoCnpj='',digitado={};
+      ['nome','endereco','cidade','cep'].forEach(function(k){campo(k).addEventListener('input',function(){digitado[k]=true;});});
+      function buscarCnpj(){
+        var num=campo('cnpj').value.replace(/\\D/g,'');
+        if(num.length!==14||num===ultimoCnpj)return;
+        ultimoCnpj=num;notaDoCnpj.textContent='Buscando os dados na Receita Federal…';
+        fetch(f.getAttribute('data-cd-cnpj')+'?cnpj='+num).then(function(x){return x.json();}).then(function(j){
+          if(!j||!j.ok){notaDoCnpj.textContent=(j&&j.erro)||'Não encontramos este CNPJ agora. Preencha os dados à mão.';return;}
+          if(!j.noEstado){notaDoCnpj.textContent='Este CNPJ é de '+(j.uf||'outro estado')+'. Por enquanto a campanha cadastra só estabelecimentos do estado do Rio de Janeiro.';return;}
+          ['nome','endereco','cidade','cep'].forEach(function(k){if(j[k]&&!digitado[k])campo(k).value=j[k];});
+          notaDoCnpj.textContent='Dados preenchidos com o que a Receita Federal publica. Confira e corrija o que for preciso.';
+        }).catch(function(){notaDoCnpj.textContent='Não foi possível buscar os dados agora. Preencha à mão.';});
+      }
+      campo('cnpj').addEventListener('input',buscarCnpj);campo('cnpj').addEventListener('blur',buscarCnpj);
+      function origem(){try{return typeof origemDaVisita==='function'?origemDaVisita():{};}catch(e){return {};}}
       f.addEventListener('submit',function(e){
         e.preventDefault();
         if(!f.reportValidity())return;
@@ -529,6 +552,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
         if(zap&&!d.telefone){dizer('erro','Para receber pelo WhatsApp, informe o celular com DDD ou desmarque a autorização do WhatsApp.');return;}
         if(zap&&!ofertas){dizer('erro','Para receber pelo WhatsApp, marque também a autorização do e-mail, logo acima.');return;}
         delete d.ofertas;delete d.ofertas_whatsapp;
+        var o=origem();if('medicao' in o){d.medicao=o.medicao;if(o.visita)d.visita=o.visita;}
         b.disabled=true;var antes=b.textContent;b.textContent='Cadastrando…';
         fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)})
           .then(function(x){return x.json().then(function(j){return{ok:x.ok,j:j};});})
@@ -538,11 +562,16 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
               dizer('erro',(x.j&&x.j.erro)||'Não foi possível cadastrar agora. Tente de novo em instantes.');return;
             }
             feito.textContent='';
-            feito.appendChild(el('h3',x.j.repetido?'Este estabelecimento já está na campanha':'Cadastro feito'));
-            if(x.j.recado&&x.j.recado!=='Cadastro feito.'){feito.appendChild(el('p',x.j.recado));}
+            feito.appendChild(el('h3',x.j.repetido?'Este estabelecimento já está na campanha':x.j.confirmado?'Cadastro feito':'Falta um toque: confirme o cadastro'));
+            if(x.j.recado&&x.j.recado!=='Cadastro recebido.'){feito.appendChild(el('p',x.j.recado));}
+            if(!x.j.confirmado&&!x.j.repetido){
+              feito.appendChild(el('p',x.j.emailEnviado?'Enviamos um e-mail para '+d.email+'. Abra e toque em “Confirmar o cadastro”.'+(x.j.whatsapp?' Se preferir, confirme pelo WhatsApp:':''):(x.j.whatsapp?'Confirme pelo WhatsApp: o botão abre a conversa com a mensagem pronta, é só enviar.':'O e-mail de confirmação não saiu agora. Escreva para contato@cruzvermelhariodejaneiro.org e a equipe confirma o cadastro.')));
+              if(x.j.whatsapp){var pz=document.createElement('p'),z=el('a','Confirmar pelo WhatsApp');z.className='cd-botao cd-botao-cheio';z.href=x.j.whatsapp;z.rel='noopener';pz.appendChild(z);feito.appendChild(pz);}
+              feito.appendChild(el('p','Sem a confirmação, as leituras do QR não contam e o estabelecimento não aparece no mapa.'));
+            }
             var pc=document.createElement('p');pc.appendChild(document.createTextNode('Código de participação: '));pc.appendChild(el('code',x.j.codigo));feito.appendChild(pc);
-            var pl=document.createElement('p'),a=el('a','Abrir o comprovante e o QR do cartaz');a.className='cd-botao cd-botao-cheio';a.href=x.j.comprovante;pl.appendChild(a);feito.appendChild(pl);
-            feito.appendChild(el('p','O comprovante também segue para o e-mail informado. O cartaz pronto, com o seu QR, chega por e-mail assim que a arte for publicada.'));
+            var pl=document.createElement('p'),a=el('a','Abrir o comprovante e o QR do cartaz');a.className='cd-botao '+(x.j.confirmado||x.j.repetido||!x.j.whatsapp?'cd-botao-cheio':'cd-botao-vazado');a.href=x.j.comprovante;pl.appendChild(a);feito.appendChild(pl);
+            feito.appendChild(el('p','Depois de confirmar, afixe o cartaz e leia o QR com o seu celular: a primeira leitura ativa o cadastro. O cartaz pronto, com a arte, chega pelo contato do cadastro assim que for publicado.'));
             var aviso=el('p','');feito.appendChild(aviso);
             feito.hidden=false;f.hidden=true;feito.focus();
             if(typeof window.gtag==='function'){window.gtag('event','sign_up',{campanha:'desengasgo'});}
@@ -608,8 +637,8 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
           <h2>Campanha encerrada em ${dia(c.encerrada_em!)}</h2>
           ${paragrafos(c.fechamento ?? '')}
           ${c.relatorio_url ? `<p><a href="${escapar(c.relatorio_url)}">Ler o relatório final</a></p>` : ''}
-        </div>` : `<p class="cd-lead">A partir do fim de maio de 2027, bares, restaurantes e lanchonetes do Brasil terão de manter à vista o cartaz que ensina a desengasgar. A Cruz Vermelha Brasileira Rio de Janeiro quer que ele chegue impresso, de graça, e com gente treinada para usá-lo. Para isso, precisa do apoio de empresas.</p>
-        <p class="cd-botoes"><a class="cd-botao cd-botao-cheio" href="#apoiar">Quero que a minha empresa apoie</a><a class="cd-botao cd-botao-vazado" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a></p>`}
+        </div>` : `<p class="cd-lead">A partir do fim de maio de 2027, bares, restaurantes e lanchonetes do Brasil terão de manter à vista o cartaz que ensina a desengasgar. A Cruz Vermelha Brasileira Rio de Janeiro quer que ele chegue a todos, de graça, e com gente treinada para usá-lo.</p>
+        <p class="cd-botoes">${d.participacao ? '<a class="cd-botao cd-botao-cheio" href="#participar">Tenho um bar ou restaurante</a>' : `<a class="cd-botao cd-botao-cheio" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a>`}<a class="cd-botao cd-botao-vazado" href="#apoiar">Quero que a minha empresa apoie</a></p>`}
         <p class="cd-atualizada">Página atualizada em ${diaPorExtenso(agora)}.</p>
       </div>
     </div>

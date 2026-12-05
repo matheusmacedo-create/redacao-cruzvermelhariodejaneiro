@@ -1182,7 +1182,7 @@ const CAPTACAO: GuiaDaArea = {
     {
       alvo: 'captacao.abas',
       titulo: 'As partes da campanha',
-      texto: 'Estabelecimentos, apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Os estabelecimentos se cadastram sozinhos pelo site; nas outras abas, toque no botão de novo, preencha e salve.',
+      texto: 'Estabelecimentos, apoiadores, entregas, cronograma, uso do dinheiro, pedidos de proposta e as metas. Os estabelecimentos se cadastram sozinhos, pelo site ou pelo WhatsApp; nas outras abas, toque no botão de novo, preencha e salve.',
       seAusente: 'pular',
     },
     {
@@ -1216,6 +1216,17 @@ const CAPTACAO: GuiaDaArea = {
         'Toque em “Salvar”.',
       ],
       dica: 'Cadastro falso ou pedido do dono para sair: mude a “Situação” para oculto. Ele sai do mapa, o comprovante deixa de abrir e o QR para de contar.',
+    },
+    {
+      id: 'confirmar-estabelecimento',
+      titulo: 'Confirmar o cadastro de quem não conseguiu sozinho',
+      exemplo: 'A dona da Lanchonete Sol ligou: fez o cadastro no site, mas não achou o e-mail de confirmação e não usa WhatsApp. O cartão dela mostra “Falta confirmar”.',
+      passos: [
+        'Abra a aba “Estabelecimentos”.',
+        'Confira com a pessoa o nome e o CNPJ do cartão.',
+        'Toque em “Confirmar pela equipe”.',
+      ],
+      dica: 'Sem a confirmação, as leituras do QR não contam. O estabelecimento só vai ao mapa depois da primeira leitura do QR, com o cartaz na parede: a tabela do funil mostra quantos estão em cada etapa.',
     },
     {
       id: 'novo-apoiador',

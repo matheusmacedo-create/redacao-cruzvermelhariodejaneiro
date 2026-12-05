@@ -1,14 +1,14 @@
-import { randomBytes } from 'node:crypto'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { cabecalhosDeCors, espacoDaNewsletter } from '@/lib/newsletter/contexto'
 import { ipDoPedido } from '@/lib/newsletter/inscricao'
 import { emailConfigurado, enviarEmailDeConta } from '@/lib/newsletter/resend'
-import { localizar } from '@/lib/apis-publicas/servidor'
+import { origemDaVisita } from '@/lib/newsletter/origem-da-visita'
 import { ehCampanha } from '@/lib/captacao/regras'
+import { LIMITE_DE_ADESOES_POR_IP, consentimentoDaAdesao, emailDaAdesao, lerAdesao, mensagemDeConfirmacao, urlDoComprovante } from '@/lib/captacao/estabelecimentos'
 import {
-  LIMITE_DE_ADESOES_POR_IP, codigoDeBytes, consentimentoDaAdesao, emailDaAdesao, enderecoEmLinha, lerAdesao, pontoValido, urlDoComprovante,
-} from '@/lib/captacao/estabelecimentos'
+  cadastroDoCnpj, campanhaEncerrada, criarEstabelecimento, linkParaOWhatsapp, urlDeConfirmacao, type CadastroQueJaExiste,
+} from '@/lib/captacao/estabelecimentos-servidor'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -20,9 +20,11 @@ export const dynamic = 'force-dynamic'
  * aceite gravado como a pessoa leu.
  *
  * Tudo acontece sozinho: o código do QR nasce aqui, o endereço vira ponto no
- * mapa (Nominatim; se não achar, fica sem ponto e a equipe corrige na tela) e o
- * comprovante segue por e-mail. O CNPJ é único por campanha: quem cadastra de
- * novo recebe o comprovante que já existe, e nada do cadastro antigo muda.
+ * mapa (Nominatim; se não achar, fica sem ponto e a equipe corrige na tela) e a
+ * pessoa confirma por um toque, no link do e-mail ou na mensagem pronta do
+ * WhatsApp. Só o cadastro confirmado conta leituras, e só depois da primeira
+ * leitura ele vai ao mapa. O CNPJ é único por campanha: quem cadastra de novo
+ * recebe o comprovante que já existe, e nada do cadastro antigo muda.
  */
 
 const INDISPONIVEL = 'O cadastro está indisponível neste momento. Tente de novo em instantes ou escreva para contato@cruzvermelhariodejaneiro.org.'
@@ -54,18 +56,19 @@ export async function POST(request: NextRequest) {
   }
   const admin = createAdminClient()
 
-  const { data: linha } = await admin.from('captacao_campanhas').select('encerrada_em').eq('workspace_id', espaco.id).eq('slug', campanha).maybeSingle()
-  if (linha?.encerrada_em) return erro('A campanha foi encerrada e não recebe novos cadastros.', 410)
+  if (await campanhaEncerrada(admin, espaco.id, campanha)) return erro('A campanha foi encerrada e não recebe novos cadastros.', 410)
 
   // CNPJ que já está na campanha: devolve o comprovante que existe, sem mexer no cadastro.
-  const jaExiste = async () => {
-    const { data } = await admin.from('captacao_estabelecimentos').select('codigo,situacao').eq('workspace_id', espaco.id).eq('campanha', campanha).eq('cnpj', dados.cnpj).maybeSingle()
-    if (!data) return null
-    if (data.situacao !== 'ativo') return erro('Este CNPJ já foi cadastrado e o cadastro está suspenso. Fale com a filial em contato@cruzvermelhariodejaneiro.org.', 409)
-    return NextResponse.json({ ok: true, repetido: true, codigo: data.codigo, comprovante: urlDoComprovante(data.codigo as string), recado: 'Este CNPJ já está na campanha. O comprovante e o QR são os mesmos do primeiro cadastro.' }, { headers: cors })
-  }
-  const repetido = await jaExiste()
-  if (repetido) return repetido
+  const repetido = (c: CadastroQueJaExiste) => c.situacao !== 'ativo'
+    ? erro('Este CNPJ já foi cadastrado e o cadastro está suspenso. Fale com a filial em contato@cruzvermelhariodejaneiro.org.', 409)
+    : NextResponse.json({
+      ok: true, repetido: true, codigo: c.codigo, comprovante: urlDoComprovante(c.codigo), confirmado: Boolean(c.confirmadoEm),
+      recado: c.confirmadoEm
+        ? 'Este CNPJ já está na campanha. O comprovante e o QR são os mesmos do primeiro cadastro.'
+        : 'Este CNPJ já foi cadastrado e espera a confirmação: abra o e-mail enviado no primeiro cadastro e toque em “Confirmar o cadastro”.',
+    }, { headers: cors })
+  const antes = await cadastroDoCnpj(admin, espaco.id, campanha, dados.cnpj)
+  if (antes) return repetido(antes)
 
   // Defesa 2: limite por IP na última hora.
   const ip = ipDoPedido(request.headers)
@@ -78,49 +81,33 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  // O ponto no mapa. Falha ou endereço não achado não impede o cadastro.
-  let lat: number | null = null
-  let lng: number | null = null
-  try {
-    const ponto = await localizar(`${enderecoEmLinha(dados)}, Brasil`)
-    if (ponto && pontoValido(ponto.lat, ponto.lng)) { lat = ponto.lat; lng = ponto.lng }
-  } catch (causa) {
-    console.warn('[captacao] endereço não localizado:', causa instanceof Error ? causa.message : causa)
-  }
-
-  // O código é sorteado; a colisão (rara) tenta de novo com outro.
-  let codigo: string | null = null
-  for (let tentativa = 0; tentativa < 5 && !codigo; tentativa++) {
-    const candidato = codigoDeBytes(randomBytes(24))
-    if (!candidato) continue
-    const { error } = await admin.from('captacao_estabelecimentos').insert({
-      workspace_id: espaco.id, campanha, codigo: candidato, ...dados, lat, lng, consentimento: consentimentoDaAdesao(dados.no_mapa), ip,
-    })
-    if (!error) { codigo = candidato; break }
-    if (error.code === '23505') {
-      // Ou o código colidiu, ou o mesmo CNPJ chegou duas vezes ao mesmo tempo.
-      const agora = await jaExiste()
-      if (agora) return agora
-      continue
-    }
-    console.error('[captacao] falha ao gravar o estabelecimento:', error.message)
+  const criado = await criarEstabelecimento(admin, {
+    workspaceId: espaco.id, campanha, dados, canal: 'site', ip, consentimento: consentimentoDaAdesao(dados.no_mapa), origem: origemDaVisita(campos.medicao, campos.visita),
+  })
+  if (!criado.ok) {
+    if ('jaExiste' in criado) return repetido(criado.jaExiste)
+    console.error('[captacao] falha ao gravar o estabelecimento:', criado.erro)
     return erro(INDISPONIVEL, 503)
   }
-  if (!codigo) return erro(INDISPONIVEL, 503)
+  const { codigo } = criado
 
-  // O e-mail é um conforto: o comprovante já volta na resposta. Falha de envio não desfaz o cadastro.
-  if (emailConfigurado()) {
+  // Sem a confirmação o cadastro não conta leituras nem vai ao mapa. Dois caminhos: o link do e-mail e a mensagem
+  // pronta do WhatsApp. Falha de envio não desfaz o cadastro: sobra o WhatsApp, e a equipe pode confirmar na tela.
+  let emailEnviado = false
+  if (emailConfigurado() && dados.email) {
     try {
-      await enviarEmailDeConta({ para: dados.email, ...emailDaAdesao({ nome: dados.nome, responsavel: dados.responsavel, codigo }) })
+      await enviarEmailDeConta({ para: dados.email, ...emailDaAdesao({ nome: dados.nome, responsavel: dados.responsavel, codigo, urlDeConfirmacao: urlDeConfirmacao(criado.chaveDoEmail) }) })
+      emailEnviado = true
     } catch (causa) {
       console.error('[captacao] o e-mail do cadastro não saiu:', causa instanceof Error ? causa.message : causa)
     }
   }
+  const whatsapp = await linkParaOWhatsapp(espaco.id, mensagemDeConfirmacao(criado.chaveDoWhatsapp))
 
   return NextResponse.json({
-    ok: true, codigo, comprovante: urlDoComprovante(codigo), noMapa: dados.no_mapa && lat !== null,
-    recado: dados.no_mapa && lat === null
-      ? 'Cadastro feito. Não conseguimos achar o endereço no mapa sozinhos: a equipe confere e marca o ponto.'
-      : 'Cadastro feito.',
+    ok: true, codigo, comprovante: urlDoComprovante(codigo), confirmado: false, emailEnviado, whatsapp,
+    recado: dados.no_mapa && !criado.comPonto
+      ? 'Cadastro recebido. Não conseguimos achar o endereço no mapa sozinhos: a equipe confere e marca o ponto.'
+      : 'Cadastro recebido.',
   }, { headers: cors })
 }

@@ -254,6 +254,24 @@ export async function atualizarEstabelecimento(campanha: string, id: string, dad
   }
 }
 
+/**
+ * A equipe confirma o cadastro de quem não conseguiu pelo e-mail nem pelo WhatsApp (falou por telefone, veio à sede).
+ * Fica marcado que foi a equipe. Quem já está confirmado continua como está.
+ */
+export async function confirmarEstabelecimento(campanha: string, id: string): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, slug } = await contexto(campanha)
+    const { data, error } = await admin.from('captacao_estabelecimentos').update({ confirmado_em: new Date().toISOString(), confirmado_por: 'equipe' })
+      .eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).is('confirmado_em', null).select('id').maybeSingle()
+    if (error) erroDoBanco(error, 'Não foi possível confirmar o cadastro.')
+    if (!data) throw new Error('Este cadastro já estava confirmado ou não existe mais.')
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível confirmar o cadastro.') }
+  }
+}
+
 /** Apaga o cadastro e as leituras dele (pedido do titular ou cadastro falso). O QR impresso deixa de contar. */
 export async function excluirEstabelecimento(campanha: string, id: string): Promise<Resultado> {
   try {

@@ -15,6 +15,13 @@
 --                                (quem marca as ofertas no cadastro entra na newsletter
 --                                pela rota de sempre, com o aceite de sempre).
 --
+-- O funil (05/12/2026, depois da crítica do desenho): o cadastro passa por três
+-- marcos, cada um com a sua data. Cadastrado (created_at), confirmado
+-- (confirmado_em: um toque no link do e-mail ou uma mensagem pelo WhatsApp, que
+-- prova que quem cadastrou responde por aquele contato) e ativado (ativado_em:
+-- a primeira leitura do QR, que prova o cartaz na parede). Só o ativado vai ao
+-- mapa. O cadastro também pode nascer pelo WhatsApp (canal), já confirmado.
+--
 -- Leitura só para a administração (RLS); escrita só pelo servidor, com a chave
 -- de serviço. O mapa público lê por uma rota do servidor, que só devolve quem
 -- autorizou aparecer (no_mapa) e não foi ocultado.
@@ -28,7 +35,11 @@ create table if not exists public.captacao_estabelecimentos (
   nome          text not null check (length(btrim(nome)) between 2 and 160),
   cnpj          text not null check (cnpj ~ '^[0-9]{14}$'),
   responsavel   text not null check (length(btrim(responsavel)) between 2 and 120),
-  email         text not null check (length(email) between 5 and 254),
+  -- Quem se cadastra pelo WhatsApp não informa e-mail; pelo site, o e-mail é pedido.
+  email         text check (email is null or length(email) between 5 and 254),
+  -- O número do WhatsApp que confirmou (ou cadastrou), só os dígitos, com o 55.
+  whatsapp      text check (whatsapp is null or whatsapp ~ '^[0-9]{10,15}$'),
+  canal         text not null default 'site' check (canal in ('site', 'whatsapp')),
   telefone      text not null default '' check (length(telefone) <= 20),
   endereco      text not null check (length(btrim(endereco)) between 3 and 200),
   bairro        text not null default '' check (length(bairro) <= 100),
@@ -47,6 +58,27 @@ create table if not exists public.captacao_estabelecimentos (
   situacao      text not null default 'ativo' check (situacao in ('ativo', 'oculto')),
   -- Total de leituras do QR (a soma de captacao_leituras, mantida pela função).
   acessos       integer not null default 0 check (acessos >= 0),
+  -- A confirmação: o resumo (SHA-256) da chave que foi no e-mail e o da chave da
+  -- mensagem pronta do WhatsApp. A chave em si não fica no banco.
+  chave_email    text check (chave_email is null or chave_email ~ '^[0-9a-f]{64}$'),
+  chave_whatsapp text check (chave_whatsapp is null or chave_whatsapp ~ '^[0-9a-f]{64}$'),
+  confirmado_em  timestamptz,
+  confirmado_por text check (confirmado_por is null or confirmado_por in ('email', 'whatsapp', 'equipe')),
+  -- A primeira leitura do QR depois da confirmação: o cartaz está na parede.
+  ativado_em     timestamptz,
+  -- De onde veio a visita (as mesmas colunas e a mesma regra da newsletter:
+  -- só com "sim" para estatística no aviso de cookies).
+  medicao_aceita  boolean,
+  visita_fonte    text check (visita_fonte is null or length(visita_fonte) <= 160),
+  visita_meio     text check (visita_meio is null or length(visita_meio) <= 160),
+  visita_campanha text check (visita_campanha is null or length(visita_campanha) <= 160),
+  visita_conteudo text check (visita_conteudo is null or length(visita_conteudo) <= 160),
+  visita_anuncio  text check (visita_anuncio is null or visita_anuncio in ('google', 'meta')),
+  check (email is not null or whatsapp is not null),
+  check ((confirmado_em is null) = (confirmado_por is null)),
+  check (ativado_em is null or confirmado_em is not null),
+  check (medicao_aceita is true or (visita_fonte is null and visita_meio is null and visita_campanha is null
+         and visita_conteudo is null and visita_anuncio is null)),
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
   unique (codigo),
@@ -55,6 +87,11 @@ create table if not exists public.captacao_estabelecimentos (
 create index if not exists captacao_estabelecimentos_ws_idx on public.captacao_estabelecimentos (workspace_id, campanha, created_at desc);
 -- O limite por endereço de IP da rota pública conta por aqui.
 create index if not exists captacao_estabelecimentos_ip_idx on public.captacao_estabelecimentos (ip, created_at desc);
+-- A confirmação acha o cadastro pelo resumo da chave.
+create unique index if not exists captacao_estabelecimentos_chave_email_idx on public.captacao_estabelecimentos (chave_email) where chave_email is not null;
+create unique index if not exists captacao_estabelecimentos_chave_whatsapp_idx on public.captacao_estabelecimentos (chave_whatsapp) where chave_whatsapp is not null;
+-- O limite de cadastros por número, no caminho do WhatsApp.
+create index if not exists captacao_estabelecimentos_whatsapp_idx on public.captacao_estabelecimentos (whatsapp, created_at desc) where whatsapp is not null;
 
 create table if not exists public.captacao_leituras (
   estabelecimento_id uuid not null references public.captacao_estabelecimentos (id) on delete cascade,
@@ -82,7 +119,8 @@ begin
 end $$;
 
 -- Soma uma leitura do QR, no dia de São Paulo. Devolve false para código que
--- não existe ou está oculto (a rota redireciona do mesmo jeito, sem contar).
+-- não existe, está oculto ou ainda não foi confirmado (a rota atende a pessoa
+-- do mesmo jeito, sem contar). A primeira leitura contada ativa o cadastro.
 create or replace function public.captacao_contar_leitura(p_codigo text)
 returns boolean
 language plpgsql
@@ -95,14 +133,14 @@ declare
 begin
   select id, workspace_id into v_id, v_ws
     from public.captacao_estabelecimentos
-   where codigo = p_codigo and situacao = 'ativo';
+   where codigo = p_codigo and situacao = 'ativo' and confirmado_em is not null;
   if v_id is null then
     return false;
   end if;
   insert into public.captacao_leituras (estabelecimento_id, workspace_id, dia, total)
   values (v_id, v_ws, (now() at time zone 'America/Sao_Paulo')::date, 1)
   on conflict (estabelecimento_id, dia) do update set total = public.captacao_leituras.total + 1;
-  update public.captacao_estabelecimentos set acessos = acessos + 1 where id = v_id;
+  update public.captacao_estabelecimentos set acessos = acessos + 1, ativado_em = coalesce(ativado_em, now()) where id = v_id;
   return true;
 end $$;
 
@@ -118,6 +156,6 @@ alter table public.newsletter_inscritos
   add constraint newsletter_inscritos_origem_check
   check (origem in ('home', 'materia', 'pagina', 'importado', 'manual', 'voluntariado', 'popup', 'desengasgo'));
 
-comment on table public.captacao_estabelecimentos is 'Estabelecimentos que aderiram a uma campanha pelo formulário público (cartaz com QR próprio). Só vai ao mapa com no_mapa = true e situacao = ativo. Dado pessoal do responsável: só administração lê.';
+comment on table public.captacao_estabelecimentos is 'Estabelecimentos que aderiram a uma campanha pelo formulário público (cartaz com QR próprio). Marcos do funil: created_at, confirmado_em, ativado_em. Só vai ao mapa com no_mapa = true, situacao = ativo e ativado_em preenchido. Dado pessoal do responsável: só administração lê.';
 comment on table public.captacao_leituras is 'Leituras do QR do cartaz, por estabelecimento e por dia. Só a contagem; nenhum dado de quem leu.';
-comment on function public.captacao_contar_leitura(text) is 'Soma uma leitura do QR do cartaz (dia de São Paulo). Só o servidor chama.';
+comment on function public.captacao_contar_leitura(text) is 'Soma uma leitura do QR do cartaz (dia de São Paulo) de cadastro confirmado; a primeira ativa o cadastro. Só o servidor chama.';

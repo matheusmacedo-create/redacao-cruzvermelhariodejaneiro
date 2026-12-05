@@ -5,6 +5,8 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { prepararChatDoSite } from '@/lib/site/chat-do-site'
 import { paginaDaCampanha } from '@/lib/captacao/pagina'
 import { dadosDaPagina, lerCampanha } from '@/lib/captacao/publicacao'
+import { MENSAGEM_DE_CADASTRO } from '@/lib/captacao/estabelecimentos'
+import { linkParaOWhatsapp } from '@/lib/captacao/estabelecimentos-servidor'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,7 +22,7 @@ export async function GET() {
   try {
     const tudo = await lerCampanha(createAdminClient(), context.workspace.id as string, 'desengasgo')
     await prepararChatDoSite()
-    const html = paginaDaCampanha({ ...dadosDaPagina(tudo), indexar: false })
+    const html = paginaDaCampanha({ ...dadosDaPagina(tudo, await linkParaOWhatsapp(context.workspace.id as string, MENSAGEM_DE_CADASTRO)), indexar: false })
       // Na prévia, os endereços relativos (logos, links do site) precisam apontar para o site.
       .replace('<head>', '<head>\n    <base href="https://cruzvermelhariodejaneiro.org/">')
     return new NextResponse(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } })

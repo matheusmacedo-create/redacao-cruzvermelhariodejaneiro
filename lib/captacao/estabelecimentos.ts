@@ -46,8 +46,10 @@ export function codigoDeBytes(bytes: Uint8Array): string | null {
 export const urlDoQr = (codigo: string) => `${SITE}/desengasgo/c/${codigo}`
 /** O comprovante de participação, que qualquer pessoa confere. */
 export const urlDoComprovante = (codigo: string) => `${SITE}/desengasgo/p/${codigo}`
-/** Para onde a leitura do QR leva: o guia com o passo a passo das manobras. */
+/** O guia completo, para onde a página do QR aponta (e para onde a leitura vai se a página não puder ser montada). */
 export const DESTINO_DO_QR = `${SITE}/rcp-e-manobra-de-heimlich/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
+const URL_DOS_CURSOS = `${SITE}/matricula-cursos-presenciais/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
+const URL_DA_DOACAO = `${SITE}/doe/?utm_source=cartaz&utm_medium=qr&utm_campaign=desengasgo`
 
 /** Leitura de robô (pré-visualização de link, buscador) não conta como acesso. */
 export const ehRobo = (agente: string | null) =>
@@ -60,13 +62,13 @@ export const ACEITE_DA_ADESAO =
   'Autorizo a Cruz Vermelha Brasileira Rio de Janeiro a usar estes dados para registrar a participação do meu estabelecimento na Campanha do Desengasgo, '
   + 'gerar o cartaz com o código dele e entrar em contato comigo sobre a campanha.'
 export const ACEITE_DO_MAPA =
-  'Autorizo mostrar o nome, o endereço e o número de leituras do cartaz do meu estabelecimento no mapa público da campanha. Posso pedir para sair do mapa a qualquer momento.'
+  'Autorizo mostrar o nome e o endereço do meu estabelecimento no mapa público da campanha, depois que o cartaz estiver afixado. Posso pedir para sair do mapa a qualquer momento.'
 
 /** Por enquanto a campanha é só no estado do Rio de Janeiro. */
 export const UF_DA_CAMPANHA = 'RJ'
 
 export type Adesao = {
-  nome: string; cnpj: string; responsavel: string; email: string; telefone: string
+  nome: string; cnpj: string; responsavel: string; email: string | null; telefone: string
   endereco: string; bairro: string; cidade: string; uf: string; cep: string | null; no_mapa: boolean
 }
 
@@ -121,55 +123,236 @@ export const SITUACOES_DO_ESTABELECIMENTO = ['ativo', 'oculto'] as const
 export type SituacaoDoEstabelecimento = (typeof SITUACOES_DO_ESTABELECIMENTO)[number]
 export const ehSituacaoDoEstabelecimento = (v: unknown): v is SituacaoDoEstabelecimento => SITUACOES_DO_ESTABELECIMENTO.includes(v as SituacaoDoEstabelecimento)
 
+export type CanalDaAdesao = 'site' | 'whatsapp'
+/** A origem da visita, como a newsletter guarda (lib/newsletter/origem-da-visita.ts). */
+export type VisitaDoCadastro = { medicao: boolean | null; fonte: string | null; meio: string | null; campanha: string | null; anuncio: 'google' | 'meta' | null }
+
 export type EstabelecimentoNoBanco = Adesao & {
   id: string; codigo: string; lat: number | null; lng: number | null; situacao: SituacaoDoEstabelecimento; acessos: number; criadoEm: string
+  canal: CanalDaAdesao; whatsapp: string | null; confirmadoEm: string | null; confirmadoPor: string | null; ativadoEm: string | null; visita: VisitaDoCadastro
 }
 
-/** O que o mapa público recebe de cada ponto. Nada do responsável sai daqui. */
-export type PontoDoMapa = { nome: string; endereco: string; bairro: string; cidade: string; lat: number; lng: number; acessos: number; desde: string }
+/**
+ * O que o mapa público recebe de cada ponto. Nada do responsável sai daqui, e
+ * as leituras de cada casa também não: o mapa não vira ranking (quem quer subir
+ * leria o próprio QR cem vezes). O total da campanha sai somado.
+ */
+export type PontoDoMapa = { nome: string; endereco: string; bairro: string; cidade: string; lat: number; lng: number; desde: string }
 export type DadosDoMapa = { participantes: number; noMapa: number; acessos: number; pontos: PontoDoMapa[] }
 
 /**
- * O mapa público: conta todo mundo que está ativo (participantes e leituras),
- * mas só mostra o ponto de quem autorizou e tem endereço localizado.
+ * O mapa público. "Participantes" são os cadastros ativados: confirmados e com
+ * o QR do cartaz lido pelo menos uma vez, a prova de que o cartaz está na
+ * parede. Só aparece o ponto de quem autorizou e tem endereço localizado, do
+ * que ativou há mais tempo para o mais novo.
  */
 export function dadosDoMapa(lista: EstabelecimentoNoBanco[]): DadosDoMapa {
-  const ativos = lista.filter((e) => e.situacao === 'ativo')
-  const pontos = ativos
+  const ativados = lista.filter((e) => e.situacao === 'ativo' && e.ativadoEm)
+  const pontos = ativados
     .filter((e) => e.no_mapa && pontoValido(e.lat, e.lng))
-    .map((e) => ({ nome: e.nome, endereco: e.endereco, bairro: e.bairro, cidade: e.cidade, lat: e.lat!, lng: e.lng!, acessos: e.acessos, desde: e.criadoEm.slice(0, 10) }))
-    .sort((a, b) => b.acessos - a.acessos || a.nome.localeCompare(b.nome, 'pt-BR'))
-  return { participantes: ativos.length, noMapa: pontos.length, acessos: ativos.reduce((s, e) => s + e.acessos, 0), pontos }
+    .sort((a, b) => a.ativadoEm!.localeCompare(b.ativadoEm!) || a.nome.localeCompare(b.nome, 'pt-BR'))
+    .map((e) => ({ nome: e.nome, endereco: e.endereco, bairro: e.bairro, cidade: e.cidade, lat: e.lat!, lng: e.lng!, desde: e.ativadoEm!.slice(0, 10) }))
+  return { participantes: ativados.length, noMapa: pontos.length, acessos: ativados.reduce((s, e) => s + e.acessos, 0), pontos }
+}
+
+// ---------------------------------------------------------------- o funil, para a tela da equipe
+
+/** Em que marco o cadastro está. A ordem é a do funil. */
+export type EtapaDoFunil = 'cadastrado' | 'confirmado' | 'ativado'
+export const etapaDoFunil = (e: Pick<EstabelecimentoNoBanco, 'confirmadoEm' | 'ativadoEm'>): EtapaDoFunil => (e.ativadoEm ? 'ativado' : e.confirmadoEm ? 'confirmado' : 'cadastrado')
+
+/** De onde o cadastro veio, numa palavra, para agrupar. Sem "sim" para estatística no aviso de cookies, não se sabe. */
+export function rotuloDaOrigem(e: Pick<EstabelecimentoNoBanco, 'canal' | 'visita'>): string {
+  if (e.canal === 'whatsapp') return 'WhatsApp'
+  const v = e.visita
+  if (!v || v.medicao !== true) return 'Site (origem não informada)'
+  if (v.anuncio === 'google') return 'Anúncio do Google'
+  if (v.anuncio === 'meta') return 'Anúncio da Meta'
+  if (v.fonte) return `Site, vindo de ${v.fonte}${v.meio ? ` (${v.meio})` : ''}`
+  return 'Site (chegada direta ou busca)'
+}
+
+export type LinhaDoFunil = { origem: string; cadastrados: number; confirmados: number; ativados: number }
+export type Funil = { total: LinhaDoFunil; porOrigem: LinhaDoFunil[] }
+
+/** Quantos passaram de cada marco, no total e por origem. Cadastro oculto pela equipe fica de fora. */
+export function funilDosEstabelecimentos(lista: EstabelecimentoNoBanco[]): Funil {
+  const total: LinhaDoFunil = { origem: 'Todos', cadastrados: 0, confirmados: 0, ativados: 0 }
+  const grupos = new Map<string, LinhaDoFunil>()
+  for (const e of lista) {
+    if (e.situacao !== 'ativo') continue
+    const origem = rotuloDaOrigem(e)
+    const g = grupos.get(origem) ?? { origem, cadastrados: 0, confirmados: 0, ativados: 0 }
+    grupos.set(origem, g)
+    for (const l of [total, g]) {
+      l.cadastrados++
+      if (e.confirmadoEm) l.confirmados++
+      if (e.ativadoEm) l.ativados++
+    }
+  }
+  return { total, porOrigem: [...grupos.values()].sort((a, b) => b.cadastrados - a.cadastrados || a.origem.localeCompare(b.origem, 'pt-BR')) }
+}
+
+// ---------------------------------------------------------------- confirmação (e-mail e WhatsApp)
+
+/** O link do e-mail: a chave tem 32 caracteres hexadecimais (16 bytes sorteados na rota). */
+export const ehChaveDeEmail = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v)
+export const TAMANHO_DA_CHAVE_DO_WHATSAPP = 8
+const CHAVE_DO_WHATSAPP = /(?:^|[^A-Za-z0-9])([A-HJKMNP-Z2-9]{8})(?![A-Za-z0-9])/
+
+/** A chave da mensagem pronta do WhatsApp, do mesmo alfabeto do código do QR (quem chama usa crypto.randomBytes). */
+export function chaveDeBytes(bytes: Uint8Array): string | null {
+  const teto = 256 - (256 % ALFABETO_DO_CODIGO.length)
+  let chave = ''
+  for (const b of bytes) {
+    if (b >= teto) continue
+    chave += ALFABETO_DO_CODIGO[b % ALFABETO_DO_CODIGO.length]
+    if (chave.length === TAMANHO_DA_CHAVE_DO_WHATSAPP) return chave
+  }
+  return null
+}
+
+/** A mensagem que o botão "Confirmar pelo WhatsApp" deixa pronta. O bot acha a chave por `chaveNaMensagem`. */
+export const mensagemDeConfirmacao = (chave: string) => `Confirmar meu cadastro na Campanha do Desengasgo: ${chave}`
+/** A mensagem que o botão "Cadastrar pelo WhatsApp" deixa pronta: a pessoa completa com o CNPJ. */
+export const MENSAGEM_DE_CADASTRO = 'Quero cadastrar meu estabelecimento na Campanha do Desengasgo. CNPJ: '
+export const linkDoWhatsapp = (numeroDoPalacio: string, texto: string) => `https://wa.me/${numeroDoPalacio.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`
+
+const falaDaCampanha = (texto: string) => /desengasg/i.test(texto)
+
+/** A chave de confirmação numa mensagem que fala da campanha. Sem a palavra "desengasgo", não é conosco. */
+export function chaveNaMensagem(texto: string | null | undefined): string | null {
+  const t = String(texto ?? '')
+  if (!falaDaCampanha(t)) return null
+  return t.match(CHAVE_DO_WHATSAPP)?.[1] ?? null
+}
+
+/**
+ * O CNPJ de quem quer se cadastrar pelo WhatsApp. Vale a mensagem que fala da
+ * campanha e traz um CNPJ válido; com `soOCnpj`, vale também a mensagem que é
+ * só o CNPJ (quem respondeu ao pedido "mande o CNPJ").
+ */
+export function cnpjNaMensagem(texto: string | null | undefined, p: { soOCnpj?: boolean } = {}): string | null {
+  const t = String(texto ?? '').trim()
+  if (p.soOCnpj && /^[\d.\/\s-]{14,20}$/.test(t)) return cnpjValido(t)
+  if (!falaDaCampanha(t)) return null
+  const achado = t.match(/\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}/)
+  return achado ? cnpjValido(achado[0]) : null
+}
+
+/** Quer se cadastrar, mas não mandou o CNPJ: a mensagem fala da campanha e de cartaz ou cadastro. */
+export const pedeCadastroSemCnpj = (texto: string | null | undefined) => {
+  const t = String(texto ?? '')
+  return falaDaCampanha(t) && /cadastr|cartaz|participar/i.test(t)
+}
+
+/** Os botões da resposta do bot: confirmar com ou sem o mapa. O id leva o CNPJ, para a conversa não guardar estado. */
+export const idDoBotaoDaAdesao = (noMapa: boolean, cnpj: string) => `dsg:${noMapa ? 'm' : 's'}:${cnpj}`
+export function lerBotaoDaAdesao(texto: string | null | undefined): { noMapa: boolean; cnpj: string } | null {
+  const m = String(texto ?? '').trim().match(/^dsg:([ms]):(\d{14})$/)
+  const cnpj = m ? cnpjValido(m[2]) : null
+  return m && cnpj ? { noMapa: m[1] === 'm', cnpj } : null
+}
+
+/** Cadastros por dia a partir de um mesmo número de WhatsApp (uma rede cadastra várias lojas). */
+export const LIMITE_DE_ADESOES_POR_NUMERO = 6
+
+/** O que a base pública da Receita devolveu, do jeito que o cadastro usa. */
+export type EmpresaDaAdesao = { cnpj: string; razaoSocial: string; nomeFantasia: string; endereco: string; municipio: string; uf: string; cep: string; ativa: boolean }
+
+const emCaixaDeTitulo = (t: string) => t.toLocaleLowerCase('pt-BR').replace(/(^|[\s(/-])(\p{L})/gu, (_, a: string, b: string) => a + b.toLocaleUpperCase('pt-BR'))
+  .replace(/\b(De|Da|Do|Das|Dos|E)\b/g, (m) => m.toLowerCase())
+
+/** A base da Receita vem em maiúsculas; o nome e o endereço saem em caixa de título, e o nome fantasia vem antes da razão social. */
+export const dadosDaEmpresa = (e: EmpresaDaAdesao) => ({
+  nome: emCaixaDeTitulo(e.nomeFantasia || e.razaoSocial).slice(0, 160),
+  endereco: emCaixaDeTitulo(e.endereco).slice(0, 200),
+  cidade: emCaixaDeTitulo(e.municipio).slice(0, 100),
+  cep: e.cep || '',
+})
+
+/** O cadastro que nasce da conversa no WhatsApp: tudo da base pública, o contato é o número que escreveu. */
+export function adesaoPeloWhatsapp(e: EmpresaDaAdesao, p: { nomeNoWhatsapp: string | null; noMapa: boolean }): Adesao {
+  const d = dadosDaEmpresa(e)
+  const responsavel = cadeia(p.nomeNoWhatsapp).slice(0, 120)
+  return {
+    nome: d.nome, cnpj: e.cnpj, responsavel: responsavel.length >= 2 ? responsavel : 'Responsável (pelo WhatsApp)', email: null, telefone: '',
+    endereco: d.endereco, bairro: '', cidade: d.cidade, uf: UF_DA_CAMPANHA, cep: cepValido(d.cep), no_mapa: p.noMapa,
+  }
+}
+
+/** As falas do bot. Texto puro do WhatsApp (asterisco = negrito). */
+export const FALAS = {
+  pedirCnpj: 'Campanha do Desengasgo, da Cruz Vermelha Brasileira Rio de Janeiro.\n\nPara cadastrar o seu bar, restaurante ou lanchonete e receber o QR do cartaz, mande só o *CNPJ* do estabelecimento.',
+  cnpjNaoAchado: 'Não encontrei esse CNPJ na base da Receita Federal agora. Confira os números e mande de novo, ou faça o cadastro pelo site: https://cruzvermelhariodejaneiro.org/desengasgo/',
+  foraDoEstado: (uf: string) => `Esse CNPJ é de ${uf || 'outro estado'}. Por enquanto a campanha cadastra só estabelecimentos do estado do Rio de Janeiro. O cartaz em PDF é gratuito para todo o Brasil: https://cruzvermelhariodejaneiro.org/rcp-e-manobra-de-heimlich/`,
+  encerrada: 'A Campanha do Desengasgo foi encerrada e não recebe novos cadastros. O cartaz em PDF continua gratuito: https://cruzvermelhariodejaneiro.org/rcp-e-manobra-de-heimlich/',
+  limite: 'Muitos cadastros vieram deste número hoje. Tente de novo amanhã ou escreva para contato@cruzvermelhariodejaneiro.org.',
+  indisponivel: 'Não consegui concluir o cadastro agora. Tente de novo em instantes ou faça pelo site: https://cruzvermelhariodejaneiro.org/desengasgo/',
+  suspenso: 'Este CNPJ já foi cadastrado e o cadastro está suspenso. Fale com a filial em contato@cruzvermelhariodejaneiro.org.',
+  chaveNaoAchada: 'Não encontrei um cadastro esperando confirmação com esse código. Se você acabou de se cadastrar no site, toque de novo no botão "Confirmar pelo WhatsApp" da página, sem mudar a mensagem.',
+  /** O que a pessoa lê antes de tocar no botão: o que foi achado e o que ela autoriza ao confirmar. */
+  conferir: (d: { nome: string; endereco: string; cidade: string }) => `Encontrei na Receita Federal:\n\n*${d.nome}*\n${d.endereco}, ${d.cidade} - RJ\n\nAo confirmar, você declara que responde por este estabelecimento e aceita: ${ACEITE_DA_ADESAO}\n\nNo mapa: ${ACEITE_DO_MAPA}\n\nPolítica de privacidade: https://cruzvermelhariodejaneiro.org/privacidade/`,
+  /** Sem os botões (fora do formato, aparelho antigo), a pessoa responde por escrito. */
+  conferirSemBotao: (cnpj: string) => `\n\nPara confirmar, responda: desengasgo sim ${cnpj}\nPara confirmar sem aparecer no mapa: desengasgo sem mapa ${cnpj}`,
+  feito: (d: { nome: string; codigo: string; ativado: boolean; jaExistia?: boolean }) => [
+    d.jaExistia ? `*${d.nome}* já está na Campanha do Desengasgo.` : `Pronto. *${d.nome}* está na Campanha do Desengasgo.`,
+    `Comprovante e QR do cartaz: ${urlDoComprovante(d.codigo)}`,
+    `Código de participação: ${d.codigo}`,
+    d.ativado ? '' : 'Falta um passo: imprima o cartaz com o QR, afixe em local visível e *leia o QR com o seu celular*. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.',
+    'O cartaz pronto, com a arte, chega por aqui assim que for publicado. Para sair do mapa ou corrigir um dado, é só responder a esta conversa.',
+  ].filter(Boolean).join('\n\n'),
+} as const
+
+/** A resposta escrita de quem não tem os botões: "desengasgo sim <cnpj>" ou "desengasgo sem mapa <cnpj>". */
+export function lerRespostaEscrita(texto: string | null | undefined): { noMapa: boolean; cnpj: string } | null {
+  const t = String(texto ?? '')
+  const m = t.match(/desengasgo\s+(sim|sem\s+mapa)\s+([\d.\/-]{14,18})/i)
+  const cnpj = m ? cnpjValido(m[2]) : null
+  return m && cnpj ? { noMapa: /^sim$/i.test(m[1]), cnpj } : null
 }
 
 // ---------------------------------------------------------------- comprovante de participação
 
 const diaPorExtenso = (iso: string) => new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Sao_Paulo' }).format(new Date(iso))
 
-const ESTILO_DA_PAGINA = 'body{font-family:Inter,Arial,sans-serif;margin:0;padding:32px 20px 56px;color:#1a202c;line-height:1.6;background:#f7f7f8}main{max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 24px}h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}p{font-size:17px;margin:10px 0}.olho{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cc0000;margin:0 0 8px}.dado{font-size:20px;font-weight:800;margin:14px 0 2px}.miudo{font-size:15px;color:#4a5568}.qr{display:block;width:220px;max-width:70%;height:auto;margin:14px 0;border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.botao{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:999px;background:#cc0000;color:#fff;font-weight:800;text-decoration:none;margin:6px 8px 6px 0}.vazado{background:#fff;color:#cc0000;border:2px solid #cc0000}.aviso{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}code{font-size:22px;font-weight:800;letter-spacing:.12em}'
+const ESTILO_DA_PAGINA = 'body{font-family:Inter,Arial,sans-serif;margin:0;padding:32px 20px 56px;color:#1a202c;line-height:1.6;background:#f7f7f8}main{max-width:620px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 24px}h1{font-size:26px;line-height:1.2;margin:0 0 6px}h2{font-size:20px;margin:28px 0 8px}p{font-size:17px;margin:10px 0}.olho{font-size:14px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#cc0000;margin:0 0 8px}.dado{font-size:20px;font-weight:800;margin:14px 0 2px}.miudo{font-size:15px;color:#4a5568}.qr{display:block;width:220px;max-width:70%;height:auto;margin:14px 0;border:1px solid #e2e8f0;border-radius:12px;padding:10px;background:#fff}.botao{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:52px;padding:8px 24px;line-height:1.3;border-radius:999px;background:#cc0000;color:#fff;font-weight:800;text-decoration:none;margin:6px 8px 6px 0}.vazado{background:#fff;color:#cc0000;border:2px solid #cc0000}.aviso{background:#fff8e6;border:1px solid #f0d58a;border-radius:12px;padding:12px 16px;font-size:16px}.ok{background:#e9f6ef;border:1px solid #9fd3b6;border-radius:12px;padding:12px 16px;font-size:16px}.passos{padding-left:22px;font-size:18px}.passos li{margin:12px 0}button.botao{font:inherit;font-weight:800;cursor:pointer}a{color:#a30000}.botao{color:#fff}.vazado{color:#cc0000}[hidden]{display:none!important}code{font-size:22px;font-weight:800;letter-spacing:.12em}'
 
 const moldura = (titulo: string, corpo: string) => `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>${escapar(titulo)} | Campanha do Desengasgo</title><style>${ESTILO_DA_PAGINA}</style></head><body><main>${corpo}</main></body></html>`
 
-export type DadosDoComprovante = { codigo: string; nome: string; cnpj: string; endereco: string; bairro: string; cidade: string; uf: string; criadoEm: string; acessos: number }
+export type DadosDoComprovante = {
+  codigo: string; nome: string; cnpj: string; endereco: string; bairro: string; cidade: string; uf: string; criadoEm: string; acessos: number
+  confirmadoEm: string | null; ativadoEm: string | null
+}
 
 /**
- * O comprovante que o QR do rodapé do cartaz e o e-mail apontam. `qrSvg` é o
- * QR do estabelecimento já desenhado (a rota gera); `urlDoQrParaBaixar` baixa
- * o mesmo QR em PNG, para a gráfica. O cartaz com a arte entra depois.
+ * O comprovante que o e-mail e a conversa no WhatsApp apontam. `qrSvg` é o QR
+ * do estabelecimento já desenhado (a rota gera); `urlDoQrParaBaixar` baixa o
+ * mesmo QR em PNG, para a gráfica. O cartaz com a arte entra depois.
+ *
+ * Três estados, pelo marco do funil: cadastro ainda não confirmado (o QR
+ * aparece, mas as leituras só contam depois da confirmação), confirmado sem
+ * leitura (falta afixar e ler o QR) e ativado.
  */
 export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQrParaBaixar: string): string {
+  const estado = !d.confirmadoEm
+    ? `<p class="aviso"><strong>Falta confirmar o cadastro.</strong> Abra o e-mail que enviamos e toque em “Confirmar o cadastro”, ou use o botão “Confirmar pelo WhatsApp” da página da campanha. Enquanto isso, as leituras do QR não são contadas e o estabelecimento não aparece no mapa.</p>`
+    : !d.ativadoEm
+      ? `<p class="aviso"><strong>Falta ativar.</strong> Imprima o cartaz com o QR abaixo, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>`
+      : `<p class="ok">Cartaz ativo desde ${diaPorExtenso(d.ativadoEm)} · ${d.acessos.toLocaleString('pt-BR')} ${d.acessos === 1 ? 'leitura' : 'leituras'} do QR até agora. O número é de leituras do QR, não de pessoas que viram o cartaz.</p>`
   return moldura(`${d.nome} participa da campanha`, `<p class="olho">Campanha do Desengasgo</p>
 <h1>${escapar(d.nome)} participa da Campanha do Desengasgo</h1>
 <p>Desde ${diaPorExtenso(d.criadoEm)}, este estabelecimento está cadastrado na campanha da Cruz Vermelha Brasileira Rio de Janeiro que leva o cartaz do desengasgo a bares, restaurantes e lanchonetes.</p>
 <p class="dado">${escapar(d.nome)}</p>
 <p class="miudo">CNPJ ${cnpjFormatado(d.cnpj)}<br>${escapar(enderecoEmLinha(d))}</p>
-<p class="miudo">Código de participação: <code>${d.codigo}</code> · ${d.acessos.toLocaleString('pt-BR')} ${d.acessos === 1 ? 'leitura' : 'leituras'} do QR do cartaz até agora.</p>
-<p class="aviso">Este comprovante registra a participação na campanha. Ele não é um documento de fiscalização: a Lei nº 15.556/2026 manda afixar o cartaz “na forma do disposto em regulamento”, e a conferência do cumprimento da lei cabe ao poder público.</p>
+<p class="miudo">Código de participação: <code>${d.codigo}</code></p>
+${estado}
+<p class="miudo">Este comprovante registra a participação na campanha. Ele não é um documento de fiscalização: a Lei nº 15.556/2026 manda afixar o cartaz “na forma do disposto em regulamento”, e a conferência do cumprimento da lei cabe ao poder público.</p>
 <h2>O QR deste estabelecimento</h2>
 <p>É este código que vai no cartaz. Quem aponta o celular abre o passo a passo do desengasgo, e a leitura entra na contagem do estabelecimento.</p>
 ${qrSvg.replace('<svg ', '<svg class="qr" role="img" aria-label="QR do cartaz deste estabelecimento" ')}
 <p><a class="botao" href="${escapar(urlDoQrParaBaixar)}">Baixar o QR</a><a class="botao vazado" href="${SITE}/desengasgo/">Ver a campanha e o mapa</a></p>
-<p class="miudo">O cartaz pronto, com este QR, será enviado ao e-mail do cadastro assim que a arte for publicada.</p>`)
+<p class="miudo">O cartaz pronto, com este QR, será enviado ao contato do cadastro assim que a arte for publicada.</p>`)
 }
 
 export const paginaDeComprovanteNaoEncontrado = () => moldura('Comprovante não encontrado', `<p class="olho">Campanha do Desengasgo</p>
@@ -177,19 +360,67 @@ export const paginaDeComprovanteNaoEncontrado = () => moldura('Comprovante não 
 <p>O código pode ter sido digitado errado ou o cadastro foi retirado. Confira o código impresso no cartaz ou fale com a filial em contato@cruzvermelhariodejaneiro.org.</p>
 <p><a class="botao" href="${SITE}/desengasgo/">Ir para a campanha</a></p>`)
 
-/** O e-mail de confirmação do cadastro: o comprovante e o QR, sem anexo. */
-export function emailDaAdesao(d: { nome: string; responsavel: string; codigo: string }): { assunto: string; html: string; texto: string } {
+// ---------------------------------------------------------------- a página que o QR do cartaz abre
+
+/** As fontes do passo a passo: as mesmas do guia do site (docs/padrao-guias-gratuitos.md do site institucional). */
+const FONTE_ADULTO = 'https://www.redcross.org/take-a-class/resources/learn-first-aid/adult-child-choking'
+const FONTE_BEBE = 'https://www.redcross.org/take-a-class/resources/learn-first-aid/infant-choking'
+const FONTE_FEDERACAO = 'https://www.ifrc.org/sites/default/files/2022-02/EN_GFARC_GUIDELINES_2020.pdf'
+
+/**
+ * A página de um minuto que a leitura do QR abre, no celular, com o nome da
+ * casa. O passo a passo repete, palavra por palavra, o resumo do guia do site
+ * ("RCP e desengasgo: os passos em resumo"), com as fontes dele; mudou lá,
+ * muda aqui. Três saídas no fim: o guia completo, o curso e a doação, e o botão
+ * de compartilhar. `nome` nulo: código que não existe ou cadastro oculto; a
+ * pessoa vê o passo a passo do mesmo jeito.
+ */
+export function paginaDoQr(nome: string | null): string {
+  const texto = 'Aprenda em 1 minuto o que fazer quando alguém engasga. Da Cruz Vermelha Brasileira Rio de Janeiro.'
+  return moldura('O que fazer quando alguém engasga', `<p class="olho">Campanha do Desengasgo</p>
+<h1>Alguém engasgou? O que fazer</h1>
+${nome ? `<p class="miudo">Você leu o cartaz de <strong>${escapar(nome)}</strong>, que participa da campanha da Cruz Vermelha Brasileira Rio de Janeiro.</p>` : '<p class="miudo">Campanha da Cruz Vermelha Brasileira Rio de Janeiro.</p>'}
+<p class="aviso"><strong>É uma emergência agora?</strong> Peça a alguém para ligar <a href="tel:192">192</a> e comece a ajudar.</p>
+<ol class="passos">
+<li><strong>Engasgo leve:</strong> a pessoa tosse e fala. Incentive a tossir e fique ao lado, sem interferir.</li>
+<li><strong>Engasgo grave em adulto ou criança com mais de 1 ano:</strong> até 5 tapas nas costas e até 5 compressões na barriga, alternando.</li>
+<li><strong>Engasgo grave em bebê com menos de 1 ano:</strong> até 5 tapas nas costas e até 5 compressões no meio do peito, alternando.</li>
+</ol>
+<p class="miudo">Fontes: <a href="${FONTE_ADULTO}" rel="noopener">Cruz Vermelha Americana, engasgo em adulto e criança</a>; <a href="${FONTE_BEBE}" rel="noopener">engasgo em bebê</a>; <a href="${FONTE_FEDERACAO}" rel="noopener">diretrizes da Federação Internacional</a> (em inglês). Esta página não substitui um curso prático, com instrutor.</p>
+<p><a class="botao" href="${DESTINO_DO_QR}">Ver o passo a passo completo</a></p>
+<h2>Quer saber fazer de verdade?</h2>
+<p>O que salva é a prática. A escola da filial tem cursos presenciais de primeiros socorros, e a doação mantém as ações gratuitas.</p>
+<p><a class="botao vazado" href="${URL_DOS_CURSOS}">Ver os cursos</a><a class="botao vazado" href="${URL_DA_DOACAO}">Doar</a><button class="botao vazado" type="button" id="compartilhar" hidden>Compartilhar</button></p>
+<script>(function(){var b=document.getElementById('compartilhar');if(!b||!navigator.share)return;b.hidden=false;b.addEventListener('click',function(){navigator.share({title:'O que fazer quando alguém engasga',text:${JSON.stringify(texto)},url:${JSON.stringify(DESTINO_DO_QR.replace('utm_medium=qr', 'utm_medium=compartilhar'))}}).catch(function(){});});})();</script>`)
+}
+
+// ---------------------------------------------------------------- a confirmação pelo link do e-mail
+
+export const paginaDeConfirmado = (d: { nome: string; codigo: string; ativado: boolean }) => moldura('Cadastro confirmado', `<p class="olho">Campanha do Desengasgo</p>
+<h1>Cadastro confirmado</h1>
+<p><strong>${escapar(d.nome)}</strong> está na Campanha do Desengasgo.</p>
+${d.ativado ? '' : '<p class="aviso"><strong>Falta um passo.</strong> Imprima o cartaz com o QR, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>'}
+<p><a class="botao" href="${urlDoComprovante(d.codigo)}">Abrir o comprovante e o QR</a></p>`)
+
+export const paginaDeConfirmacaoInvalida = () => moldura('Link de confirmação', `<p class="olho">Campanha do Desengasgo</p>
+<h1>Este link não vale mais</h1>
+<p>O link pode ter sido copiado pela metade, ou o cadastro foi retirado. Se o cadastro já foi confirmado, o comprovante continua no e-mail que enviamos.</p>
+<p><a class="botao" href="${SITE}/desengasgo/">Ir para a campanha</a></p>`)
+
+/** O e-mail do cadastro: o botão de confirmar, o comprovante e o QR, sem anexo. */
+export function emailDaAdesao(d: { nome: string; responsavel: string; codigo: string; urlDeConfirmacao: string }): { assunto: string; html: string; texto: string } {
   const comprovante = urlDoComprovante(d.codigo)
   const primeiroNome = d.responsavel.split(' ')[0]
   return {
-    assunto: `${d.nome} está na Campanha do Desengasgo`,
-    texto: `Olá, ${primeiroNome}.\n\nO cadastro de ${d.nome} na Campanha do Desengasgo foi recebido.\n\nComprovante de participação e QR do cartaz: ${comprovante}\nCódigo de participação: ${d.codigo}\n\nO cartaz pronto, com o QR do estabelecimento, será enviado a este e-mail assim que a arte for publicada.\n\nPara sair do mapa ou corrigir algum dado, responda a esta mensagem.\n\nCruz Vermelha Brasileira Rio de Janeiro`,
+    assunto: `Confirme o cadastro de ${d.nome} na Campanha do Desengasgo`,
+    texto: `Olá, ${primeiroNome}.\n\nRecebemos o cadastro de ${d.nome} na Campanha do Desengasgo.\n\n1. Confirme o cadastro: ${d.urlDeConfirmacao}\n2. Abra o comprovante e o QR do cartaz: ${comprovante}\n3. Afixe o cartaz e leia o QR com o seu celular. A primeira leitura ativa o cadastro.\n\nCódigo de participação: ${d.codigo}\n\nSe não foi você quem fez este cadastro, ignore esta mensagem: sem a confirmação, ele não vale.\n\nPara sair do mapa ou corrigir algum dado, responda a esta mensagem.\n\nCruz Vermelha Brasileira Rio de Janeiro`,
     html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.6;color:#1a202c;max-width:560px">
 <p>Olá, ${escapar(primeiroNome)}.</p>
-<p>O cadastro de <strong>${escapar(d.nome)}</strong> na Campanha do Desengasgo foi recebido.</p>
-<p><a href="${comprovante}" style="display:inline-block;background:#cc0000;color:#ffffff;font-weight:bold;text-decoration:none;padding:14px 24px;border-radius:999px">Abrir o comprovante e o QR do cartaz</a></p>
+<p>Recebemos o cadastro de <strong>${escapar(d.nome)}</strong> na Campanha do Desengasgo. Falta confirmar:</p>
+<p><a href="${escapar(d.urlDeConfirmacao)}" style="display:inline-block;background:#cc0000;color:#ffffff;font-weight:bold;text-decoration:none;padding:14px 24px;border-radius:999px">Confirmar o cadastro</a></p>
+<p>Depois, abra o <a href="${comprovante}">comprovante e o QR do cartaz</a>, afixe o cartaz e leia o QR com o seu celular. A primeira leitura ativa o cadastro.</p>
 <p>Código de participação: <strong style="letter-spacing:2px">${d.codigo}</strong></p>
-<p>O cartaz pronto, com o QR do estabelecimento, será enviado a este e-mail assim que a arte for publicada.</p>
+<p>Se não foi você quem fez este cadastro, ignore esta mensagem: sem a confirmação, ele não vale.</p>
 <p>Para sair do mapa ou corrigir algum dado, responda a esta mensagem.</p>
 <p>Cruz Vermelha Brasileira Rio de Janeiro</p>
 </div>`,

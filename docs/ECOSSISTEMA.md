@@ -62,8 +62,10 @@ O formulário de `/desengasgo/` manda o pedido de proposta das empresas para
 (repositório do site, `politicas.json`) descreve essa coleta: mudou o que o
 formulário pede, muda a política lá, em português, inglês e espanhol.
 
-A mesma página tem o cadastro de estabelecimentos (`POST /api/publico/campanha/adesao`),
-o mapa (`GET /api/publico/campanha/mapa`) e, pelo `.htaccess` que o Palácio grava na
+A mesma página tem o cadastro de estabelecimentos (`POST /api/publico/campanha/adesao`,
+com a consulta `GET /api/publico/campanha/cnpj` que preenche nome e endereço), o botão que
+abre o WhatsApp do Palácio para cadastrar ou confirmar por lá, o mapa
+(`GET /api/publico/campanha/mapa`) e, pelo `.htaccess` que o Palácio grava na
 pasta, os endereços curtos `/desengasgo/c/<código>` (a leitura do QR do cartaz) e
 `/desengasgo/p/<código>` (o comprovante), que redirecionam para rotas daqui. Esses
 dois caminhos estão impressos nos cartazes: não mudam. Quem marca as ofertas é
