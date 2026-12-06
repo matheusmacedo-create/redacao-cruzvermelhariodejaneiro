@@ -175,6 +175,9 @@ const CSS = `
 .cd-perguntas details{border:1px solid var(--line);border-radius:12px;background:#fff;margin:0 0 10px}
 .cd-perguntas summary{cursor:pointer;padding:16px 18px;font-weight:800;font-size:17.5px;color:var(--ink);min-height:52px}
 .cd-perguntas details p{margin:0;padding:0 18px 16px}
+.cd-leia{list-style:none;margin:0;padding:0;max-width:74ch}
+.cd-leia li{margin:0 0 10px}
+.cd-leia a{display:block;padding:14px 16px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:700;font-size:17px}
 .cd-fontes{max-width:80ch;padding-left:20px}
 .cd-fontes li{font-size:15.5px;margin:0 0 6px;word-break:break-word}
 .cd-filial{font-size:15px;color:#4a5568;max-width:80ch;margin:18px 0 0}
@@ -357,11 +360,11 @@ function secaoDaLei(): string {
     </section>`
 }
 
-function secaoDoQueFaz(): string {
+function secaoDoQueFaz(urlDoCartaz: string): string {
   return `<section class="cd-secao" aria-labelledby="cd-faz">
       <div class="cd-dentro">
         <h2 id="cd-faz">O que a campanha faz com o apoio</h2>
-        <p class="cd-sub">O cartaz em PDF é gratuito e continua sendo: qualquer pessoa pode <a href="${URL_DO_CARTAZ}">baixar e imprimir</a>. O apoio das empresas leva o cartaz impresso, e quem sabe usá-lo, a quem não vai imprimir sozinho.</p>
+        <p class="cd-sub">O cartaz em PDF é gratuito e continua sendo: qualquer pessoa pode <a href="${urlDoCartaz}">baixar e imprimir</a>. O apoio das empresas leva o cartaz impresso, e quem sabe usá-lo, a quem não vai imprimir sozinho.</p>
         <ul class="cd-grade">
           <li class="cd-cartao"><h3>Cartaz impresso, de graça</h3><p>Impressão e entrega do cartaz a bares, restaurantes e lanchonetes do estado do Rio de Janeiro, antes de a lei entrar em vigor.</p></li>
           <li class="cd-cartao"><h3>Treinamento das equipes</h3><p>Aulas práticas de desengasgo para quem trabalha no salão e na cozinha. Cartaz na parede ajuda; gente treinada ajuda mais.</p></li>
@@ -712,9 +715,9 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
     })();
     </script>`
 
-function secaoDasPerguntas(): string {
+function secaoDasPerguntas(urlDoCartaz: string): string {
   const perguntas: [string, string][] = [
-    ['Meu bar ou restaurante precisa esperar a campanha para cumprir a lei?', `Não. O cartaz em PDF é gratuito: <a href="${URL_DO_CARTAZ}">baixe e imprima agora</a>. A campanha existe para levar o cartaz impresso e o treinamento a quem não vai fazer isso sozinho.`],
+    ['Meu bar ou restaurante precisa esperar a campanha para cumprir a lei?', `Não. O cartaz em PDF é gratuito: <a href="${urlDoCartaz}">baixe e imprima agora</a>. A campanha existe para levar o cartaz impresso e o treinamento a quem não vai fazer isso sozinho.`],
     ['O cartaz da campanha é o modelo oficial da lei?', 'Não existe modelo oficial ainda: a lei remete a forma do cartaz a um regulamento que não foi publicado. O nosso segue protocolos de primeiros socorros reconhecidos, e será ajustado se o regulamento pedir algo diferente.'],
     ['O apoio da empresa tem benefício fiscal?', 'Depende do regime tributário de cada empresa e da forma do apoio. Converse com a contabilidade da empresa antes; a filial informa os dados necessários na proposta.'],
     ['Quem recebe o dinheiro?', `A ${escapar(DADOS_DA_FILIAL.nome)}, CNPJ ${escapar(DADOS_DA_FILIAL.cnpj)}. O uso aparece nesta página, por destino, até o fechamento da campanha.`],
@@ -726,6 +729,34 @@ function secaoDasPerguntas(): string {
         <div class="cd-perguntas">
           ${perguntas.map(([p, r]) => `<details><summary>${escapar(p)}</summary><p>${r}</p></details>`).join('\n          ')}
         </div>
+      </div>
+    </section>`
+}
+
+/**
+ * As páginas do site que explicam a lei e ensinam o desengasgo. A campanha só
+ * apontava para o guia; sem estes links no texto, a busca não vê que as
+ * páginas tratam do mesmo assunto. Só endereços que existem no ar.
+ */
+const LEITURAS: [string, string][] = [
+  ['/rcp-e-manobra-de-heimlich/#engasgo', 'Manobra de Heimlich e desengasgo: passo a passo em adulto, criança e bebê'],
+  ['/noticias/lei-15556-cartaz-de-desengasgo/', 'Lei 15.556/2026: o que diz a lei do cartaz de desengasgo'],
+  ['/noticias/cartaz-de-desengasgo/', 'Cartaz de desengasgo: o que a lei pede e onde afixar'],
+  ['/noticias/lei-do-engasgo-bares-e-restaurantes/', 'Cartaz de engasgo em bares e restaurantes: a lei federal e a da cidade do Rio'],
+  ['/noticias/treinamento-de-desengasgo/', 'Treinamento de desengasgo: a lei obriga o restaurante?'],
+  ['/noticias/recrutando-anjos/', 'Recrutando Anjos: o que é a campanha nacional da lei do engasgo'],
+  ['/noticias/engasgo-em-adulto-o-que-fazer/', 'Engasgo em adulto: o que fazer e quando pedir ajuda'],
+  ['/noticias/o-que-fazer-quando-o-bebe-engasga/', 'O que fazer quando o bebê engasga'],
+]
+
+function secaoDasLeituras(): string {
+  return `<section class="cd-secao" aria-labelledby="cd-leia">
+      <div class="cd-dentro">
+        <h2 id="cd-leia">Entenda a lei e aprenda o desengasgo</h2>
+        <p class="cd-sub">O cartaz lembra os passos; estas páginas explicam cada um, com as fontes.</p>
+        <ul class="cd-leia">
+          ${LEITURAS.map(([url, texto]) => `<li><a href="${url}">${escapar(texto)}</a></li>`).join('\n          ')}
+        </ul>
       </div>
     </section>`
 }
@@ -765,13 +796,13 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
         <p class="cd-botoes">${d.participacao ? '<a class="cd-botao cd-botao-cheio" href="#participar">Tenho um bar ou restaurante</a>' : comCartaz ? '' : `<a class="cd-botao cd-botao-cheio" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a>`}${comCartaz ? `<a class="cd-botao ${d.participacao ? 'cd-botao-vazado' : 'cd-botao-cheio'}" href="#cartaz">Baixar o cartaz grátis</a>` : ''}<a class="cd-botao cd-botao-vazado" href="#apoiar">Quero que a minha empresa apoie</a></p>`}
         <p class="cd-atualizada">Página atualizada em ${diaPorExtenso(agora)}.</p>
         </div>${comCartaz ? `
-        <a class="cd-topo-cartaz" href="#cartaz" aria-label="Ver os modelos do cartaz para baixar"><img src="${escapar(d.urlDasMiniaturas!)}/cartaz-em-pe.webp" alt="" width="560" height="791" decoding="async"><span>Grátis, em PDF</span></a>` : ''}
+        <a class="cd-topo-cartaz" href="#cartaz" aria-label="Ver os modelos do cartaz para baixar"><img src="${escapar(d.urlDasMiniaturas!)}/cartaz-em-pe.webp" alt="Cartaz de desengasgo da Cruz Vermelha Brasileira Rio de Janeiro, modelo em pé" width="560" height="791" decoding="async"><span>Grátis, em PDF</span></a>` : ''}
       </div>
     </div>
     ${secaoDoCartaz(d)}
     ${secaoDosNumeros(d)}
     ${secaoDaLei()}
-    ${secaoDoQueFaz()}
+    ${secaoDoQueFaz(comCartaz ? '#cartaz' : URL_DO_CARTAZ)}
     ${secaoDaParticipacao(d)}
     ${secaoDoApoio(d)}
     ${secaoDosApoiadores(d)}
@@ -779,7 +810,8 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
     ${secaoDasEntregas(d)}
     ${secaoDasContas(d)}
     ${secaoDoFormulario(d)}
-    ${secaoDasPerguntas()}
+    ${secaoDasPerguntas(comCartaz ? '#cartaz' : URL_DO_CARTAZ)}
+    ${secaoDasLeituras()}
     ${secaoDasFontes()}
   </main>`.replace(/\n\s*\n/g, '\n')
 
