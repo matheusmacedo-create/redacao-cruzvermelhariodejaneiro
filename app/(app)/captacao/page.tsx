@@ -25,6 +25,10 @@ export const metadata = { title: tituloDaArea('/captacao') }
 
 export const dynamic = 'force-dynamic'
 
+// As ações desta tela regravam a página /desengasgo/ no site por FTP (publicarCampanha), o que pode passar do
+// tempo padrão: sem isto a página sobe, mas a resposta cai e a tela mostra "Algo deu errado" (06/12/2026).
+export const maxDuration = 120
+
 const CAMPANHA: SlugDaCampanha = 'desengasgo'
 const hojeEmSaoPaulo = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date())
 
