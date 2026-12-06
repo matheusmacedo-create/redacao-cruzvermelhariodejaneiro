@@ -306,7 +306,7 @@ export const FALAS = {
     `Comprovante e QR do cartaz: ${urlDoComprovante(d.codigo)}`,
     `Código de participação: ${d.codigo}`,
     d.ativado ? '' : 'Falta um passo: imprima o cartaz com o QR, afixe em local visível e *leia o QR com o seu celular*. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.',
-    'O cartaz pronto, com a arte, chega por aqui assim que for publicado. Para sair do mapa ou corrigir um dado, é só responder a esta conversa.',
+    'O cartaz pronto para imprimir, já com o QR, está no comprovante. Para sair do mapa ou corrigir um dado, é só responder a esta conversa.',
   ].filter(Boolean).join('\n\n'),
 } as const
 
@@ -335,17 +335,20 @@ export type DadosDoComprovante = {
  * O comprovante que o e-mail e a conversa no WhatsApp apontam. `qrSvg` é o QR
  * do estabelecimento já desenhado (a rota gera); `urlDoQrParaBaixar` baixa o
  * mesmo QR em PNG, para a gráfica; com `?peca=` e `&n=`, o QR único de cada
- * peça (`pecas`, de lib/captacao/qr.ts). As peças com a arte entram depois.
+ * peça (`pecas`, de lib/captacao/qr.ts). `modelos` (lib/captacao/modelos.ts):
+ * os cartazes com a arte, que saem em PDF já com o QR da casa pela rota
+ * `modelo`, ao lado da rota do QR.
  *
  * Três estados, pelo marco do funil: cadastro ainda não confirmado (o QR
  * aparece, mas as leituras só contam depois da confirmação), confirmado sem
  * leitura (falta afixar e ler o QR) e ativado.
  */
-export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQrParaBaixar: string, pecas: readonly { id: string; rotulo: string; exemplares: number }[] = []): string {
+export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQrParaBaixar: string, pecas: readonly { id: string; rotulo: string; exemplares: number }[] = [], modelos: readonly { id: string; rotulo: string; formato: string }[] = []): string {
+  const urlDoModelo = `${urlDoQrParaBaixar.replace(/\/qr$/, '')}/modelo`
   const estado = !d.confirmadoEm
     ? `<p class="aviso"><strong>Falta confirmar o cadastro.</strong> Abra o e-mail que enviamos e toque em “Confirmar o cadastro”, ou use o botão “Confirmar pelo WhatsApp” da página da campanha. Enquanto isso, as leituras do QR não são contadas e o estabelecimento não aparece no mapa.</p>`
     : !d.ativadoEm
-      ? `<p class="aviso"><strong>Falta ativar.</strong> Imprima o cartaz com o QR abaixo, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>`
+      ? `<p class="aviso"><strong>Falta ativar.</strong> Baixe o cartaz abaixo, imprima, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>`
       : `<p class="ok">Cartaz ativo desde ${diaPorExtenso(d.ativadoEm)} · ${d.acessos.toLocaleString('pt-BR')} ${d.acessos === 1 ? 'leitura' : 'leituras'} do QR até agora. O número é de leituras do QR, não de pessoas que viram o cartaz.</p>`
   return moldura(`${d.nome} participa da campanha`, `<p class="olho">Campanha do Desengasgo</p>
 <h1>${escapar(d.nome)} participa da Campanha do Desengasgo</h1>
@@ -355,16 +358,20 @@ export function paginaDoComprovante(d: DadosDoComprovante, qrSvg: string, urlDoQ
 <p class="miudo">Código de participação: <code>${d.codigo}</code></p>
 ${estado}
 <p class="miudo">Este comprovante registra a participação na campanha. Ele não é um documento de fiscalização: a Lei nº 15.556/2026 manda afixar o cartaz “na forma do disposto em regulamento”, e a conferência do cumprimento da lei cabe ao poder público.</p>
+${modelos.length ? `<h2>Baixe o cartaz</h2>
+<p>O cartaz já sai com o QR deste estabelecimento. Escolha o modelo, baixe o PDF e imprima, ou mande para a gráfica.</p>
+${modelos.map((m) => `<p class="peca"><span><strong>${escapar(m.rotulo)}</strong> <span class="miudo">${escapar(m.formato)}</span></span><a class="botao" href="${escapar(urlDoModelo)}?m=${m.id}">Baixar</a></p>`).join('\n')}
+<p class="miudo">A4 imprime em qualquer impressora. A3 é o dobro do tamanho, para a gráfica.</p>` : ''}
 <h2>O QR deste estabelecimento</h2>
-<p>É este código que vai no cartaz. Quem aponta o celular abre o passo a passo do desengasgo, e a leitura entra na contagem do estabelecimento.</p>
+<p>É este código que está no cartaz. Quem aponta o celular abre o passo a passo do desengasgo, e a leitura entra na contagem do estabelecimento.</p>
 ${qrSvg.replace('<svg ', '<svg class="qr" role="img" aria-label="QR do cartaz deste estabelecimento" ')}
-<p><a class="botao" href="${escapar(urlDoQrParaBaixar)}">Baixar o QR</a><a class="botao vazado" href="${SITE}/desengasgo/">Ver a campanha e o mapa</a></p>
+<p><a class="botao vazado" href="${escapar(urlDoQrParaBaixar)}">Baixar só o QR</a><a class="botao vazado" href="${SITE}/desengasgo/">Ver a campanha e o mapa</a></p>
 <h2>Um QR para cada peça</h2>
-<p>Cada peça tem o seu próprio QR. Assim você fica sabendo de onde vêm as leituras: do cartaz, do banheiro ou de cada mesa.</p>
+<p>Para quem vai além do cartaz: cada peça tem o seu próprio QR. Assim você fica sabendo de onde vêm as leituras: do cartaz, do banheiro ou de cada mesa.</p>
 ${pecas.map((p) => p.exemplares > 1
     ? `<form class="peca" method="get" action="${escapar(urlDoQrParaBaixar)}"><input type="hidden" name="peca" value="${p.id}"><label><strong>${escapar(p.rotulo)}</strong> nº <input name="n" type="number" inputmode="numeric" min="1" max="${p.exemplares}" value="1" required></label><button class="botao vazado" type="submit">Baixar</button></form>`
     : `<p class="peca"><strong>${escapar(p.rotulo)}</strong><a class="botao vazado" href="${escapar(urlDoQrParaBaixar)}?peca=${p.id}">Baixar</a></p>`).join('\n')}
-<p class="miudo">Em mesa, banheiro e balcão, troque o número para baixar um QR diferente para cada um (mesa 1, mesa 2…). As peças prontas, com a arte e estes QRs, serão enviadas ao contato do cadastro assim que a arte for publicada.</p>`)
+<p class="miudo">Em mesa, banheiro e balcão, troque o número para baixar um QR diferente para cada um (mesa 1, mesa 2…). São só os códigos, para aplicar na arte de cada peça.</p>`)
 }
 
 export const paginaDeComprovanteNaoEncontrado = () => moldura('Comprovante não encontrado', `<p class="olho">Campanha do Desengasgo</p>
@@ -420,8 +427,8 @@ ${nome ? `<p class="miudo">Você leu o cartaz de <strong>${escapar(nome)}</stron
 export const paginaDeConfirmado = (d: { nome: string; codigo: string; ativado: boolean }) => moldura('Cadastro confirmado', `<p class="olho">Campanha do Desengasgo</p>
 <h1>Cadastro confirmado</h1>
 <p><strong>${escapar(d.nome)}</strong> está na Campanha do Desengasgo.</p>
-${d.ativado ? '' : '<p class="aviso"><strong>Falta um passo.</strong> Imprima o cartaz com o QR, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>'}
-<p><a class="botao" href="${urlDoComprovante(d.codigo)}">Abrir o comprovante e o QR</a></p>`)
+${d.ativado ? '' : '<p class="aviso"><strong>Falta um passo.</strong> Baixe o cartaz no comprovante, imprima, afixe em local visível e leia o QR com o seu celular. A primeira leitura ativa o cadastro e, se você autorizou, coloca o estabelecimento no mapa.</p>'}
+<p><a class="botao" href="${urlDoComprovante(d.codigo)}">Abrir o comprovante e baixar o cartaz</a></p>`)
 
 export const paginaDeConfirmacaoInvalida = () => moldura('Link de confirmação', `<p class="olho">Campanha do Desengasgo</p>
 <h1>Este link não vale mais</h1>

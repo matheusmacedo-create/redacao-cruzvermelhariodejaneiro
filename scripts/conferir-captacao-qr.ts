@@ -2,7 +2,9 @@
  * Confere o rastreio pelo QR (lib/captacao/qr.ts): peças, exemplares, destinos dos botões e o resumo das leituras.
  * Rodar: npx tsx scripts/conferir-captacao-qr.ts
  */
+import { existsSync } from 'node:fs'
 import { paginaDoComprovante, paginaDoQr } from '../lib/captacao/estabelecimentos'
+import { MODELOS, MODELOS_DA_CASA, MODELO_DO_LOTE, modeloDe } from '../lib/captacao/modelos'
 import {
   PECAS, TOQUES, aparelhoDoAgente, destinoDoToque, ehPeca, ehToque, ehVisita, exemplarValido, faixaDaLeitura, lerLeituraContada, lerLote, parteDoTotal,
   resumoDasVisitas, rotuloDoExemplar, saidasDoQr, type VisitaNoBanco,
@@ -49,8 +51,11 @@ confere('página do QR: convida o dono de outra casa e avisa o compartilhar', pa
 confere('página do QR sem rastreio: nenhum endereço da rota dos toques', !paginaDoQr(null, semRastreio).includes('/api/publico/campanha/ir'))
 
 // O comprovante.
-const comprovante = paginaDoComprovante({ codigo: 'ABCDEF', nome: 'Bar', cnpj: '11222333000181', endereco: 'Rua A, 1', bairro: '', cidade: 'Rio de Janeiro', uf: 'RJ', criadoEm: '2026-12-05T12:00:00Z', acessos: 0, confirmadoEm: null, ativadoEm: null }, '<svg ></svg>', '/qr', PECAS)
+const comprovante = paginaDoComprovante({ codigo: 'ABCDEF', nome: 'Bar', cnpj: '11222333000181', endereco: 'Rua A, 1', bairro: '', cidade: 'Rio de Janeiro', uf: 'RJ', criadoEm: '2026-12-05T12:00:00Z', acessos: 0, confirmadoEm: null, ativadoEm: null }, '<svg ></svg>', '/p/ABCDEF/qr', PECAS, MODELOS_DA_CASA)
 confere('comprovante: um QR para cada peça, com o número onde há mais de um', PECAS.every((p) => comprovante.includes(`name="peca" value="${p.id}"`)) && comprovante.includes('max="60"') && comprovante.includes('max="3"'))
+confere('comprovante: cada modelo do cartaz baixa pela rota ao lado da do QR', MODELOS_DA_CASA.every((m) => comprovante.includes(`href="/p/ABCDEF/modelo?m=${m.id}"`)) && !comprovante.includes(MODELO_DO_LOTE) && !comprovante.includes('assim que a arte'))
+confere('modelos: quatro da casa e o dos parceiros só no lote, cada um com o arquivo e o QR dentro da folha', MODELOS.length === 5 && MODELOS_DA_CASA.length === 4 && modeloDe(MODELO_DO_LOTE)?.para === 'lote' && modeloDe('x') === null
+  && MODELOS.every((m) => existsSync(`lib/captacao/modelos/${m.arquivo}`) && m.qr.x > 0 && m.qr.y > 0 && m.qr.x + m.qr.lado < m.mm[0] * 2.8346 && m.qr.y + m.qr.lado < m.mm[1] * 2.8346))
 
 // O resumo.
 const v = (m: Partial<VisitaNoBanco>): VisitaNoBanco => ({ estabelecimentoId: 'casa-1', qrId: 'qr-1', peca: 'mesa', aparelho: 'android', lidaEm: '2026-12-04T23:30:00Z', guiaEm: null, cursoEm: null, doacaoEm: null, compartilhouEm: null, cadastroEm: null, ...m })

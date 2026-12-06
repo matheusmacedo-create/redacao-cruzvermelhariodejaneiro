@@ -572,7 +572,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
             }
             var pc=document.createElement('p');pc.appendChild(document.createTextNode('Código de participação: '));pc.appendChild(el('code',x.j.codigo));feito.appendChild(pc);
             var pl=document.createElement('p'),a=el('a','Abrir o comprovante e o QR do cartaz');a.className='cd-botao '+(x.j.confirmado||x.j.repetido||!x.j.whatsapp?'cd-botao-cheio':'cd-botao-vazado');a.href=x.j.comprovante;pl.appendChild(a);feito.appendChild(pl);
-            feito.appendChild(el('p','Depois de confirmar, afixe o cartaz e leia o QR com o seu celular: a primeira leitura ativa o cadastro. O cartaz pronto, com a arte, chega pelo contato do cadastro assim que for publicado.'));
+            feito.appendChild(el('p','Depois de confirmar, afixe o cartaz e leia o QR com o seu celular: a primeira leitura ativa o cadastro. O cartaz pronto para imprimir, já com o QR, está no comprovante.'));
             var aviso=el('p','');feito.appendChild(aviso);
             feito.hidden=false;f.hidden=true;feito.focus();
             if(typeof window.gtag==='function'){window.gtag('event','sign_up',{campanha:'desengasgo'});}

@@ -1282,7 +1282,7 @@ const CAPTACAO: GuiaDaArea = {
         'Abra a aba “Leituras do QR” e desça até “Lotes de parceiros”.',
         'Em “Nome do lote”, escreva o parceiro e a remessa. Escolha a “Peça”.',
         'Toque em “Criar o QR do lote”.',
-        'No cartão do lote, toque em “Baixar o QR” e mande o arquivo para a gráfica, com a arte.',
+        'No cartão do lote, toque em “Cartaz com parceiros” para baixar o cartaz em PDF já com o QR do lote e os espaços das logos, ou em “Só o QR” para aplicar o código em outra peça.',
       ],
       dica: 'Quem lê o QR de um lote e cadastra o próprio estabelecimento entra na conta de “cadastros vieram deste lote”. Um lote não aparece no mapa: só a casa cadastrada aparece.',
     },

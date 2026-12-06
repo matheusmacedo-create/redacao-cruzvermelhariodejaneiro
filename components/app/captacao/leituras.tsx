@@ -62,7 +62,7 @@ export function LeiturasDoQr({ leituras: l, campanha, aoRecado }: { leituras: Le
     iniciar(async () => {
       try {
         const resposta = await criarLoteDeQr(campanha, { lote, peca })
-        aoRecado(recadoDe(resposta, 'Lote criado. Baixe o QR e mande para a gráfica junto com a arte.'))
+        aoRecado(recadoDe(resposta, 'Lote criado. Baixe o cartaz com parceiros, já com o QR do lote, ou só o QR para aplicar em outra peça.'))
         if (!resposta.erro) setLote('')
         router.refresh()
       } catch {
@@ -120,7 +120,10 @@ export function LeiturasDoQr({ leituras: l, campanha, aoRecado }: { leituras: Le
                   <p className="text-muted-foreground">{ROTULO_DA_PECA[x.peca]} · código {x.codigo} · criado em {diaEHora(x.criadoEm)}</p>
                   <p><strong className="tabular-nums">{inteiro(x.leituras)}</strong> {x.leituras === 1 ? 'leitura' : 'leituras'} · <strong className="tabular-nums">{inteiro(x.cadastros)}</strong> {x.cadastros === 1 ? 'cadastro veio' : 'cadastros vieram'} deste lote</p>
                 </div>
-                <Button variant="outline" className="min-h-11 self-start sm:self-center" render={<a href={`/captacao/qr-do-lote?codigo=${x.codigo}`} />}><Download className="size-4" aria-hidden />Baixar o QR</Button>
+                <div className="flex flex-wrap gap-2 self-start sm:self-center">
+                  <Button variant="outline" className="min-h-11" render={<a href={`/captacao/qr-do-lote?codigo=${x.codigo}&cartaz=1`} />}><Download className="size-4" aria-hidden />Cartaz com parceiros</Button>
+                  <Button variant="outline" className="min-h-11" render={<a href={`/captacao/qr-do-lote?codigo=${x.codigo}`} />}><Download className="size-4" aria-hidden />Só o QR</Button>
+                </div>
               </Card>
             </li>
           ))}
