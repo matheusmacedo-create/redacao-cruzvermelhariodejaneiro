@@ -531,9 +531,11 @@ export function cabecalhoDoSite(origem: string, ativo?: ItemDoMenu): string {
                 <a href="${o}/doe/">Doe</a>
                 <a href="${o}/voluntariado/">Seja voluntário</a>
                 <a href="${o}/cursos-gratuitos/">Formação de voluntários</a>
+                <a href="${o}/desengasgo/">Campanha do Desengasgo</a>
                 <a href="${o}/#campanhas">Campanhas</a>
               </div>
             </div>
+            <a href="${o}/desengasgo/">Desengasgo</a>
             <a href="${o}/noticias/"${atual('noticias')}>Notícias</a>
             <a href="${o}/transparencia/"${atual('transparencia')}>Transparência</a>
             <a href="${o}/matricula-cursos-presenciais/">Escola</a>
