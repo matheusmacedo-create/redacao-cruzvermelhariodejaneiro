@@ -25,7 +25,8 @@
  */
 import { escapar } from '@/lib/site/esqueleto'
 import { editoriaDaMateria, type Editoria } from '@/lib/site/editorias'
-import { ACEITE_DO_WHATSAPP, CAMPO_DO_WHATSAPP, ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
+import { CAMPO_DO_WHATSAPP, MARCA_DO_ACEITE_UNICO, ROTA_DE_INSCRICAO_PADRAO } from '@/lib/site/caixa-de-material'
+import { TEXTO_DO_ACEITE_UNICO } from '@/lib/newsletter/materiais'
 
 export type TipoDeConvite = 'escola' | 'voluntariado' | 'kit'
 
@@ -112,13 +113,10 @@ export function htmlDoConvite(c: Convite): string {
 
 /**
  * O texto do aceite da caixa de notícias: o MESMO de TEXTO_DO_CONSENTIMENTO (lib/newsletter/inscricao.ts), que é o
- * que a rota grava. Fica copiado aqui porque aquele módulo usa `node:crypto` e este roda também no navegador; o
- * script de conferência acusa se os dois se afastarem.
+ * que a rota grava. Vem do módulo puro dos materiais porque aquele usa `node:crypto` e este roda também no navegador;
+ * o script de conferência acusa se os dois se afastarem.
  */
-export const ACEITE_DA_CAIXA_DE_NOTICIAS =
-  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu '
-  + 'e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista '
-  + 'a qualquer momento pelo link presente em todas as mensagens.'
+export const ACEITE_DA_CAIXA_DE_NOTICIAS = TEXTO_DO_ACEITE_UNICO
 
 /**
  * A caixa "Receba as notícias no seu e-mail". Mesmas escolhas da caixa de material, para o celular de quem tem mais
@@ -132,6 +130,7 @@ export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE
             <p class="news-material-texto">Orientações de primeiros socorros, preparo para emergências e o trabalho dos voluntários. É gratuito e você sai da lista quando quiser.</p>
             <form class="news-material-form" action="${escapar(rota)}" method="post">
               <input type="hidden" name="origem" value="materia">
+              ${MARCA_DO_ACEITE_UNICO}
               <label class="news-material-armadilha" aria-hidden="true">Não preencha este campo
                 <input type="text" name="site" tabindex="-1" autocomplete="off"></label>
               <label class="news-material-rotulo" for="news-material-email">Seu e-mail</label>
@@ -141,7 +140,6 @@ export function htmlDaCaixaDeNoticias(editoria: Editoria, rota: string = ROTA_DE
                 <input type="checkbox" name="consentimento" value="1" required>
                 <span>${escapar(ACEITE_DA_CAIXA_DE_NOTICIAS)}</span>
               </label>
-              ${ACEITE_DO_WHATSAPP}
               <button type="submit">Quero receber as notícias</button>
             </form>
             <p class="news-material-recado" role="status" aria-live="polite"></p>

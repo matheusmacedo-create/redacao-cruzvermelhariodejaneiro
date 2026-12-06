@@ -30,7 +30,7 @@ import {
 } from '../lib/newsletter/materiais'
 import { emailDeBoasVindas, emailDoMaterial } from '../lib/newsletter/modelo'
 import { esquecerMateriaisConferidos, materialNoAr } from '../lib/site/material-no-ar'
-import { TEXTO_DO_CONSENTIMENTO } from '../lib/newsletter/inscricao'
+import { TEXTO_DO_CONSENTIMENTO, aceiteAntigoDoMaterial } from '../lib/newsletter/inscricao'
 import {
   decidirInscricao, HORAS_ENTRE_ENTREGAS, LIMITE_POR_IP, MINUTOS_ENTRE_CONVITES, type Decisao, type InscritoExistente,
 } from '../lib/newsletter/decisao'
@@ -57,7 +57,8 @@ ok([undefined, null, '', 'kit', 'constructor', '__proto__', 'toString', 'KIT-DE-
 for (const m of todosOsMateriais()) {
   ok(/^https:\/\/cruzvermelhariodejaneiro\.org\/[a-z0-9/-]+\.pdf$/.test(m.arquivo), `${m.id}: o arquivo é um PDF do site institucional`)
   ok(m.guia.startsWith('https://cruzvermelhariodejaneiro.org/') && m.guia.includes('#'), `${m.id}: o guia é do site e aponta a âncora de baixar`)
-  ok(m.consentimento.includes('Autorizo') && m.consentimento.includes('sair da lista') && /not[ií]cias/.test(m.consentimento), `${m.id}: o aceite fala do envio, das notícias e de como sair`)
+  ok(m.consentimento.includes('Autorizo') && m.consentimento.includes('Posso sair a qualquer momento') && /not[ií]cias/.test(m.consentimento) && m.consentimento.includes('WhatsApp') && m.consentimento.includes('Cruz Vermelha Brasileira Rio de Janeiro'), `${m.id}: o aceite único fala do envio, das notícias, do WhatsApp e de como sair`)
+  ok(aceiteAntigoDoMaterial(m).startsWith('Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail ') && aceiteAntigoDoMaterial(m).endsWith('pelo link presente em todas as mensagens.') && !aceiteAntigoDoMaterial(m).includes('WhatsApp'), `${m.id}: o pedido de página antiga grava o texto antigo, só do e-mail`)
   ok(m.consentimento !== TEXTO_DO_CONSENTIMENTO, `${m.id}: o aceite é o do material, não o da inscrição comum`)
   ok(m.email.assunto.length <= 60 && m.email.chamada.length <= 140, `${m.id}: assunto até 60 e chamada até 140 caracteres`)
   ok(/^[a-z]+(_[a-z]+)*$/.test(m.evento), `${m.id}: o evento de medição tem nome de evento do GA4`)

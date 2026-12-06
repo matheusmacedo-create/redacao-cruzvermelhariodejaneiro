@@ -17,6 +17,7 @@
 
 import { cepValido, cnpjFormatado, cnpjValido } from '@/lib/apis-publicas/regras'
 import { normalizarEmail } from '@/lib/newsletter/inscricao'
+import { TEXTO_DO_ACEITE_UNICO } from '@/lib/newsletter/materiais'
 import { escapar } from '@/lib/site/esqueleto'
 import { lerTelefone } from './regras'
 
@@ -69,6 +70,20 @@ export const ACEITE_DA_ADESAO =
 export const ACEITE_DO_MAPA =
   'Autorizo mostrar o nome e o endereço do meu estabelecimento no mapa público da campanha, depois que o cartaz estiver afixado. Posso pedir para sair do mapa a qualquer momento.'
 
+/**
+ * O ACEITE ÚNICO do formulário do site (06/12/2026, decisão da filial: uma caixa só). Reúne o que eram quatro caixas:
+ * o uso dos dados, o mapa e as novidades por e-mail e WhatsApp. Termina com o texto da newsletter, letra por letra,
+ * porque é esse trecho que a rota de inscrição grava na linha da pessoa. Os dois de cima continuam valendo para o
+ * cadastro pela conversa do WhatsApp (que ainda pergunta do mapa) e para os pedidos da página antiga, de quatro caixas.
+ */
+export const ACEITE_UNICO_DA_ADESAO =
+  'Autorizo a Cruz Vermelha Brasileira Rio de Janeiro a usar estes dados para registrar a participação do meu estabelecimento na Campanha do Desengasgo, '
+  + 'gerar o cartaz com o código dele, entrar em contato comigo sobre a campanha e mostrar o nome e o endereço do estabelecimento no mapa público, '
+  + `depois que o cartaz estiver afixado. Posso pedir para sair do mapa a qualquer momento. ${TEXTO_DO_ACEITE_UNICO}`
+
+/** O formulário novo manda `aceite=unico`; sem o campo, o pedido veio da página antiga, com a caixa do mapa à parte. */
+export const ehAceiteUnicoDaAdesao = (campos: Record<string, unknown>) => campos.aceite === 'unico'
+
 /** Por enquanto a campanha é só no estado do Rio de Janeiro. */
 export const UF_DA_CAMPANHA = 'RJ'
 
@@ -103,7 +118,7 @@ export function lerAdesao(campos: Record<string, unknown>): { dados?: Adesao; er
   if (cepBruto && !cep) erros.push('O CEP não confere. Revise os números ou deixe em branco.')
   if (erros.length) return { erros }
   return {
-    dados: { nome, cnpj: cnpj!, responsavel, email: email!, telefone: telefone ?? '', endereco, bairro, cidade, uf: UF_DA_CAMPANHA, cep, no_mapa: marcada(campos.mapa) },
+    dados: { nome, cnpj: cnpj!, responsavel, email: email!, telefone: telefone ?? '', endereco, bairro, cidade, uf: UF_DA_CAMPANHA, cep, no_mapa: ehAceiteUnicoDaAdesao(campos) || marcada(campos.mapa) },
     erros,
   }
 }

@@ -26,7 +26,7 @@ export type Inscrito = {
   created_at: string
   confirmado_em: string | null
   descadastrado_em: string | null
-  /** 55 + DDD + número, quando a pessoa deixou o WhatsApp com a autorização própria. */
+  /** 55 + DDD + número, quando a pessoa deixou o WhatsApp (com a autorização própria até 06/12/2026; depois, pelo aceite único). */
   whatsapp?: string | null
   /** A linha da sequência de boas-vindas, quando a pessoa entrou nela. */
   funil?: NoFunil | null

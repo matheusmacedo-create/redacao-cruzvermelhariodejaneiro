@@ -5,7 +5,9 @@ import { ipDoPedido } from '@/lib/newsletter/inscricao'
 import { emailConfigurado, enviarEmailDeConta } from '@/lib/newsletter/resend'
 import { origemDaVisita } from '@/lib/newsletter/origem-da-visita'
 import { ehCampanha } from '@/lib/captacao/regras'
-import { LIMITE_DE_ADESOES_POR_IP, codigoDeQuemIndicou, consentimentoDaAdesao, emailDaAdesao, lerAdesao, mensagemDeConfirmacao, urlDoComprovante } from '@/lib/captacao/estabelecimentos'
+import {
+  ACEITE_UNICO_DA_ADESAO, LIMITE_DE_ADESOES_POR_IP, codigoDeQuemIndicou, consentimentoDaAdesao, ehAceiteUnicoDaAdesao, emailDaAdesao, lerAdesao, mensagemDeConfirmacao, urlDoComprovante,
+} from '@/lib/captacao/estabelecimentos'
 import {
   cadastroDoCnpj, campanhaEncerrada, criarEstabelecimento, linkParaOWhatsapp, urlDeConfirmacao, type CadastroQueJaExiste,
 } from '@/lib/captacao/estabelecimentos-servidor'
@@ -25,6 +27,10 @@ export const dynamic = 'force-dynamic'
  * WhatsApp. Só o cadastro confirmado conta leituras, e só depois da primeira
  * leitura ele vai ao mapa. O CNPJ é único por campanha: quem cadastra de novo
  * recebe o comprovante que já existe, e nada do cadastro antigo muda.
+ *
+ * Aceite único (06/12/2026): o formulário tem uma caixa só e manda `aceite=unico`.
+ * Com ele o estabelecimento vai ao mapa e o texto gravado é ACEITE_UNICO_DA_ADESAO;
+ * sem ele o pedido veio da página antiga, e valem a caixa do mapa e os textos de antes.
  */
 
 const INDISPONIVEL = 'O cadastro está indisponível neste momento. Tente de novo em instantes ou escreva para contato@cruzvermelhariodejaneiro.org.'
@@ -82,7 +88,7 @@ export async function POST(request: NextRequest) {
   }
 
   const criado = await criarEstabelecimento(admin, {
-    workspaceId: espaco.id, campanha, dados, canal: 'site', ip, consentimento: consentimentoDaAdesao(dados.no_mapa), origem: origemDaVisita(campos.medicao, campos.visita),
+    workspaceId: espaco.id, campanha, dados, canal: 'site', ip, consentimento: ehAceiteUnicoDaAdesao(campos) ? ACEITE_UNICO_DA_ADESAO : consentimentoDaAdesao(dados.no_mapa), origem: origemDaVisita(campos.medicao, campos.visita),
     indicadoPor: codigoDeQuemIndicou(campos.indicacao),
   })
   if (!criado.ok) {

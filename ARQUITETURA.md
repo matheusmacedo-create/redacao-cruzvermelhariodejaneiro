@@ -785,6 +785,19 @@ endereço que devolve (por isso `RESEND_WEBHOOK_SECRET` deixou de ser opcional).
 direto. `pendente`, `app/newsletter/confirmar` e “Reenviar” ficaram só para as inscrições antigas e os links já enviados.
 Os textos acima desta nota que falam em convite e confirmação descrevem como era.
 
+**Aceite único** (06/12/2026, decisão da filial: uma caixa só em todo formulário). Até aqui cada formulário tinha uma
+caixa para o e-mail e outra para o WhatsApp, e o cadastro da Campanha do Desengasgo tinha quatro (dados, mapa, e-mail e
+WhatsApp). Agora há uma caixa, obrigatória: `TEXTO_DO_ACEITE_UNICO` (`lib/newsletter/materiais.ts`) na home e na caixa
+de notícias, o `consentimento` de cada material nas caixas de material, e `ACEITE_UNICO_DA_ADESAO`
+(`lib/captacao/estabelecimentos.ts`) na campanha, que termina com o texto da newsletter letra por letra. O formulário
+novo manda `aceite=unico` (campo oculto, para valer também sem JavaScript). Com ele a rota de inscrição não pede
+`consentimento_whatsapp`, grava o mesmo texto nas colunas do e-mail e do WhatsApp, e a de adesão põe o estabelecimento
+no mapa e inscreve a pessoa nas novidades. **Sem o campo o pedido veio de página antiga** (matéria ou guia ainda não
+publicado de novo): valem a regra e os textos antigos (`TEXTO_ANTIGO_DO_CONSENTIMENTO`,
+`TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP`, `aceiteAntigoDoMaterial`), para o registro continuar sendo o que a pessoa
+leu. A conversa do WhatsApp da campanha não mudou: ali não há caixa, e a pessoa ainda escolhe entrar com ou sem mapa.
+A divulgação deixou de ser opcional nesses formulários; a saída continua em toda mensagem.
+
 **“Nova edição” e a tela em abas** (19/11/2026). A Newsletter era uma página só, de cima a baixo, e não tinha por onde
 escrever: a edição só saía por Publicações, como destino de um pacote. Agora o cabeçalho tem o botão “Nova edição”
 (`app/(app)/newsletter/nova`): assunto, chamada, texto, botão opcional, prévia (o mesmo `emailDaNewsletter` do envio,

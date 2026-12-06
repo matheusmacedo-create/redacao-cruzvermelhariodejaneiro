@@ -24,9 +24,8 @@
 
 import { escapar, montarPaginaDoSite, noDaOrganizacao, noDoSite, NOME_DO_SITE } from '@/lib/site/esqueleto'
 import { DADOS_DA_FILIAL } from '@/lib/site/juridico'
-import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '@/lib/newsletter/inscricao'
 import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
-import { ACEITE_DA_ADESAO, ACEITE_DO_MAPA } from './estabelecimentos'
+import { ACEITE_UNICO_DA_ADESAO } from './estabelecimentos'
 import { VITRINE_DOS_MODELOS } from './modelos'
 import {
   ACEITE_DA_PROPOSTA, ROTULO_DA_APLICACAO, ROTULO_DA_ETAPA, ROTULO_DO_TIPO, CATEGORIAS_DE_APLICACAO, inteiro, percentual, reaisDeCentavos,
@@ -565,13 +564,7 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
           <div class="cd-inteiro"><label for="ce-telefone">Celular com DDD <small>(opcional)</small></label><input id="ce-telefone" name="telefone" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></div>
           <input type="hidden" name="bairro" value="">
           <div class="cd-armadilha" aria-hidden="true"><label for="ce-site">Não preencha este campo</label><input id="ce-site" name="site" type="text" tabindex="-1" autocomplete="off"></div>
-          <label class="cd-aceite cd-inteiro" for="ce-aceite"><input id="ce-aceite" name="consentimento" type="checkbox" required><span>${escapar(ACEITE_DA_ADESAO)} <a href="/privacidade/">Política de privacidade</a>.</span></label>
-          <fieldset class="cd-grupo cd-inteiro">
-            <legend>Opcional</legend>
-            <label class="cd-aceite" for="ce-mapa"><input id="ce-mapa" name="mapa" type="checkbox"><span>${escapar(ACEITE_DO_MAPA)}</span></label>
-            <label class="cd-aceite" for="ce-ofertas"><input id="ce-ofertas" name="ofertas" type="checkbox"><span>${escapar(TEXTO_DO_CONSENTIMENTO)}</span></label>
-            <label class="cd-aceite" for="ce-whatsapp"><input id="ce-whatsapp" name="ofertas_whatsapp" type="checkbox"><span>${escapar(TEXTO_DO_CONSENTIMENTO_WHATSAPP)} <small>(vale para o celular informado acima)</small></span></label>
-          </fieldset>
+          <label class="cd-aceite cd-inteiro" for="ce-aceite"><input id="ce-aceite" name="consentimento" type="checkbox" required><span>${escapar(ACEITE_UNICO_DA_ADESAO)} <a href="/privacidade/">Política de privacidade</a>.</span></label>
           <p class="cd-recado cd-inteiro" role="status" aria-live="polite" hidden></p>
           <div class="cd-inteiro"><button class="cd-botao cd-botao-cheio" type="submit">Cadastrar e receber o QR do cartaz</button></div>
           <p class="cd-miudo cd-inteiro">O comprovante registra a participação na campanha. Ele não substitui a fiscalização do poder público nem atesta o cumprimento da lei.</p>
@@ -598,8 +591,10 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
  * O mapa e o cadastro. Os números e a lista vêm da rota do Palácio; o mapa
  * (Leaflet + OpenStreetMap) só carrega quando a pessoa pede, porque busca
  * arquivos em outros servidores. Tudo o que vem da rota entra na página como
- * texto (textContent), nunca como HTML. Depois do cadastro, quem marcou as
- * ofertas é inscrito na newsletter pela rota de sempre, com a origem "desengasgo".
+ * texto (textContent), nunca como HTML. O formulário tem uma caixa só de aceite
+ * (06/12/2026), que cobre o cadastro, o mapa e as novidades: depois do cadastro
+ * a pessoa é inscrita na newsletter pela rota de sempre, com a origem "desengasgo",
+ * e o celular só segue junto quando é um celular com DDD (fixo não recebe WhatsApp).
  */
 const SCRIPT_DA_PARTICIPACAO = `<script>
     (function(){
@@ -670,11 +665,11 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
         e.preventDefault();
         if(!f.reportValidity())return;
         var d={};new FormData(f).forEach(function(v,k){d[k]=v;});
-        d.consentimento=marcado('consentimento');d.mapa=marcado('mapa');
-        var ofertas=marcado('ofertas'),zap=marcado('ofertas_whatsapp');
-        if(zap&&!d.telefone){dizer('erro','Para receber pelo WhatsApp, informe o celular com DDD ou desmarque a autorização do WhatsApp.');return;}
-        if(zap&&!ofertas){dizer('erro','Para receber pelo WhatsApp, marque também a autorização do e-mail, logo acima.');return;}
-        delete d.ofertas;delete d.ofertas_whatsapp;
+        d.consentimento=marcado('consentimento');d.aceite='unico';
+        var cel=String(d.telefone||'').replace(/\\D/g,'');
+        if((cel.length===12||cel.length===13)&&cel.indexOf('55')===0)cel=cel.slice(2);
+        if(cel.charAt(0)==='0')cel=cel.slice(1);
+        var zap=/^[1-9][1-9]9\\d{8}$/.test(cel)||/^[1-9][1-9][6-9]\\d{7}$/.test(cel);
         var o=origem();if('medicao' in o){d.medicao=o.medicao;if(o.visita)d.visita=o.visita;}
         try{var ind=new URLSearchParams(location.search).get('indicacao');if(ind)d.indicacao=ind;}catch(e){}
         b.disabled=true;var antes=b.textContent;b.textContent='Cadastrando…';
@@ -699,9 +694,9 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
             var aviso=el('p','');feito.appendChild(aviso);
             feito.hidden=false;f.hidden=true;feito.focus();
             if(typeof window.gtag==='function'){window.gtag('event','sign_up',{campanha:'desengasgo'});}
-            if(ofertas&&!x.j.repetido){
-              var nl={email:d.email,nome:d.responsavel,consentimento:true,origem:'desengasgo',site:''};
-              if(zap){nl.whatsapp=d.telefone;nl.consentimento_whatsapp=true;}
+            if(!x.j.repetido){
+              var nl={email:d.email,nome:d.responsavel,consentimento:true,aceite:'unico',origem:'desengasgo',site:''};
+              if(zap){nl.whatsapp=d.telefone;}
               fetch(f.getAttribute('data-cd-newsletter'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(nl)})
                 .then(function(y){return y.json().then(function(k){return{ok:y.ok,k:k};});})
                 .then(function(y){aviso.textContent=y.ok&&y.k&&y.k.ok?'Inscrição nas novidades: '+(y.k.recado||'feita.'):'A inscrição nas novidades não foi concluída: '+((y.k&&y.k.erro)||'tente de novo pela página inicial do site.');})
