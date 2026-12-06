@@ -748,7 +748,7 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
   const encerrada = Boolean(c.encerrada_em)
   const descricao = encerrada
     ? 'Campanha do Desengasgo da Cruz Vermelha Brasileira Rio de Janeiro: o que foi entregue, quem apoiou e a prestação de contas do fechamento.'
-    : 'Bares, restaurantes e lanchonetes terão de afixar o cartaz do desengasgo em 2027. Apoie a campanha que leva o cartaz e o treinamento, e veja a prestação de contas.'
+    : 'Baixe grátis o cartaz de desengasgo em PDF, em A4 e A3, para imprimir. A Lei 15.556 exige o cartaz em bares, restaurantes e lanchonetes a partir de 2027.'
   const comCartaz = Boolean(d.urlDasMiniaturas)
   const corpo = `<main id="conteudo" class="cd">
     ${barraDeAtalhos(d)}
@@ -785,8 +785,10 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
 
   const origem = 'https://cruzvermelhariodejaneiro.org'
   return montarPaginaDoSite({
-    titulo: encerrada ? 'Campanha do Desengasgo: prestação de contas' : 'Campanha do Desengasgo: apoie o cartaz que salva',
-    assuntoDaAba: TITULO_DA_CAMPANHA,
+    titulo: encerrada ? 'Campanha do Desengasgo: prestação de contas' : 'Cartaz de desengasgo grátis em PDF: Campanha do Desengasgo',
+    // A aba é o que a busca mostra: leva as palavras de quem procura o cartaz
+    // (baixar, imprimir, PDF), e não só o nome da campanha.
+    assuntoDaAba: encerrada ? TITULO_DA_CAMPANHA : 'Cartaz de desengasgo para baixar e imprimir em PDF',
     descricao,
     caminho: CAMINHO_DA_CAMPANHA,
     corpo,
@@ -803,7 +805,7 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
           '@type': 'WebPage',
           '@id': `${origem}${CAMINHO_DA_CAMPANHA}#pagina`,
           url: `${origem}${CAMINHO_DA_CAMPANHA}`,
-          name: `${TITULO_DA_CAMPANHA} | ${NOME_DO_SITE}`,
+          name: encerrada ? `${TITULO_DA_CAMPANHA} | ${NOME_DO_SITE}` : `Cartaz de desengasgo para baixar e imprimir em PDF | ${TITULO_DA_CAMPANHA}`,
           description: descricao,
           inLanguage: 'pt-BR',
           dateModified: agora.toISOString(),

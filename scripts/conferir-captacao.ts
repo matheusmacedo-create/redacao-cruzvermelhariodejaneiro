@@ -144,6 +144,8 @@ const dados = (mudancas: Partial<DadosDaCampanha> = {}): DadosDaCampanha => ({
 const cheia = paginaDaCampanha(dados())
 const vazia = paginaDaCampanha(dados({ config: { ...config, cotas: [], meta_valor: null, meta_cartazes: null, meta_pessoas: null }, apoiadores: [], entregas: [], etapas: [], aplicacoes: [], resumo: resumir({ apoiadores: [], resultados: [], aplicacoes: [] }) }))
 const encerrada = paginaDaCampanha(dados({ config: { ...config, encerrada_em: '2027-08-31', fechamento: 'Entregamos 5.200 cartazes.\n\nObrigado a quem apoiou.', relatorio_url: 'https://cruzvermelhariodejaneiro.org/transparencia/arquivos/relatorio-0123456789ab.pdf' } }))
+confere('busca: a aba e a descrição levam as palavras de quem procura o cartaz', /<title>Cartaz de desengasgo para baixar e imprimir em PDF[^<]*<\/title>/.test(cheia) && /<meta name="description" content="Baixe grátis o cartaz de desengasgo em PDF[^"]*Lei 15\.556[^"]*">/.test(cheia) && !/<meta name="description" content="[^"]*…/.test(cheia))
+confere('busca: encerrada, a aba volta ao nome da campanha', /<title>Campanha do Desengasgo[^<]*<\/title>/.test(encerrada))
 const semValores = paginaDaCampanha(dados({ config: { ...config, mostrar_valores: false } }))
 
 confere('página cheia: um h1 só', (cheia.match(/<h1[ >]/g) ?? []).length === 1)
