@@ -130,6 +130,9 @@ export async function criarEstabelecimento(cliente: Cliente, n: NovoCadastro): P
   for (let tentativa = 0; tentativa < 5; tentativa++) {
     const codigo = codigoDeBytes(randomBytes(24))
     if (!codigo) continue
+    // O código da casa não pode ser o de um QR único (a leitura procura primeiro entre eles).
+    const { data: deUmQr } = await cliente.from('captacao_qrs').select('id').eq('codigo', codigo).maybeSingle()
+    if (deUmQr) continue
     const { error } = await cliente.from('captacao_estabelecimentos').insert({
       workspace_id: n.workspaceId, campanha: n.campanha, codigo, ...n.dados, lat, lng, consentimento: n.consentimento, ip: n.ip ?? null,
       canal: n.canal, whatsapp: n.whatsapp ?? null, chave_email: resumoDaChave(chaveDoEmail), chave_whatsapp: resumoDaChave(chaveDoWhatsapp),

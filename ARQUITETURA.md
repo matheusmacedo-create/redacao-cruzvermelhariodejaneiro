@@ -2612,6 +2612,24 @@ a equipe não lança nada.
   resumo da semana no sino. WhatsApp fica para quando o número da campanha tiver modelo
   aprovado pela Meta; hoje quem se cadastrou só pelo WhatsApp (sem e-mail) não recebe.
   Conferência: `npx tsx scripts/conferir-captacao-contato.ts` (simula dois anos, dia a dia).
+- **Rastreio pelo QR** (`lib/captacao/qr.ts`, puro; migração `cvrj_captacao_qr_rastreio`,
+  05/12/2026): cada QR impresso tem o seu próprio código, do mesmo formato do código da casa
+  (por isso o `.htaccess` do site não mudou). `captacao_qrs` guarda de quem é: de uma casa
+  (peça + exemplar: cartaz, banheiro, mesa 7, jogo americano, faixa de balcão) ou de um
+  **lote** impresso por um parceiro para casas ainda sem cadastro. O dono baixa o QR de cada
+  peça no comprovante (`participante/<código>/qr?peca=mesa&n=7`; o código nasce no primeiro
+  pedido e não muda); a equipe cria e baixa os de lote na aba "Leituras do QR".
+  `captacao_registrar_leitura()` procura o código primeiro entre os QRs e depois entre as
+  casas (o código da casa continua valendo como "QR geral"), conta do mesmo jeito de sempre
+  (`captacao_leituras`, `acessos`, ativação) e grava uma linha em `captacao_visitas`: hora,
+  peça e família do aparelho (iOS, Android, outro). **Nada de quem leu**: sem IP, sem
+  navegador, sem cookie. Os botões da página do QR passam por `/api/publico/campanha/ir`, que
+  marca o toque na visita (guia, curso, doação, compartilhou, cadastro) e manda ao destino,
+  de uma lista fixa; funciona sem JavaScript. O botão "Cadastrar o meu estabelecimento" leva
+  `indicacao=<código da casa ou do lote>`, o mesmo campo do "Indique o vizinho": é assim que
+  se sabe quantos cadastros nasceram de cada cartaz ou lote. A peça segue no `utm_content`.
+  Mudou o que a leitura guarda, muda a Política de Privacidade do site (pt, en, es).
+  Conferência: `npx tsx scripts/conferir-captacao-qr.ts`.
 - **No site**: o `.htaccess` de `/desengasgo/` manda `c/<código>` e `p/<código>` para as rotas
   acima, então o QR impresso leva o domínio do site. **O QR impresso é para sempre**: não mude
   esses dois caminhos nem o formato do código depois que o primeiro cartaz sair.

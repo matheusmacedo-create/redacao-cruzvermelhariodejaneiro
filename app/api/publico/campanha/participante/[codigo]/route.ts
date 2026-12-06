@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { PECAS } from '@/lib/captacao/qr'
 import { ehCodigo, paginaDeComprovanteNaoEncontrado, paginaDoComprovante, urlDoQr } from '@/lib/captacao/estabelecimentos'
 
 export const runtime = 'nodejs'
@@ -30,5 +31,5 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     codigo, nome: data.nome as string, cnpj: data.cnpj as string, endereco: data.endereco as string, bairro: (data.bairro as string) ?? '',
     cidade: data.cidade as string, uf: data.uf as string, criadoEm: data.created_at as string, acessos: Number(data.acessos) || 0,
     confirmadoEm: (data.confirmado_em as string | null) ?? null, ativadoEm: (data.ativado_em as string | null) ?? null,
-  }, qr, `/api/publico/campanha/participante/${codigo}/qr`))
+  }, qr, `/api/publico/campanha/participante/${codigo}/qr`, PECAS))
 }

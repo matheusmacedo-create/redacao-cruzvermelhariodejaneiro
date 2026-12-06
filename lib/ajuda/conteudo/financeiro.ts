@@ -1263,6 +1263,30 @@ const CAPTACAO: GuiaDaArea = {
       dica: 'Quem avisa que o estabelecimento fechou sai do mapa sozinho e para de receber mensagens; o pedido aparece só para a equipe saber.',
     },
     {
+      id: 'leituras-do-qr',
+      titulo: 'Ver de qual peça e a que horas vêm as leituras do QR',
+      exemplo: 'A filial quer saber se vale imprimir mais displays de mesa ou mais cartazes de banheiro, e em que horário as pessoas mais apontam o celular.',
+      passos: [
+        'Abra a aba “Leituras do QR”.',
+        'Em “De qual peça”, veja quantas leituras cada peça rendeu nos últimos 30 dias.',
+        'Em “A que horas” e “Em que dia da semana”, veja quando as pessoas leem.',
+        'Em “O que fizeram depois de ler”, veja quantas leituras viraram toque em “Ver os cursos”, em “Doar” ou no cadastro de outro estabelecimento.',
+      ],
+      dica: 'Cada QR impresso tem o seu próprio código: o dono baixa um para cada peça, e um para cada mesa, no comprovante dele. O número é de leituras, não de pessoas, e nada identifica quem leu.',
+    },
+    {
+      id: 'lote-de-qr',
+      titulo: 'Criar o QR de um lote impresso por um parceiro',
+      exemplo: 'O sindicato dos bares vai imprimir mil jogos americanos para distribuir a casas que ainda não se cadastraram. A filial quer saber quantas leituras e quantos cadastros esse lote rendeu.',
+      passos: [
+        'Abra a aba “Leituras do QR” e desça até “Lotes de parceiros”.',
+        'Em “Nome do lote”, escreva o parceiro e a remessa. Escolha a “Peça”.',
+        'Toque em “Criar o QR do lote”.',
+        'No cartão do lote, toque em “Baixar o QR” e mande o arquivo para a gráfica, com a arte.',
+      ],
+      dica: 'Quem lê o QR de um lote e cadastra o próprio estabelecimento entra na conta de “cadastros vieram deste lote”. Um lote não aparece no mapa: só a casa cadastrada aparece.',
+    },
+    {
       id: 'novo-apoiador',
       titulo: 'Cadastrar uma empresa apoiadora',
       exemplo: 'A Padaria Boa Mesa fechou a cota Prata e autorizou o uso do logo: a empresa entra como “Recebido”, com a caixa da página marcada e o logo enviado.',

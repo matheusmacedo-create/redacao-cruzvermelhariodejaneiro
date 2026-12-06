@@ -12,6 +12,8 @@ import {
 import { atualizarSeNoAr, publicarCampanha } from '@/lib/captacao/publicacao'
 import { ehSituacaoDoEstabelecimento, pontoValido } from '@/lib/captacao/estabelecimentos'
 import { configDaCampanha, ligarWebhookDaCampanha } from '@/lib/whatsapp/servidor'
+import { ehPeca, lerLote } from '@/lib/captacao/qr'
+import { criarQrDeLote } from '@/lib/captacao/qr-servidor'
 
 /**
  * Captação com empresas e prestação de contas de campanha (ARQUITETURA §7.41).
@@ -34,7 +36,7 @@ async function contexto(campanha: string) {
 
 function erroDoBanco(error: { message?: string; code?: string }, padrao: string): never {
   if (error.code === '23514') throw new Error('Algum campo passou do tamanho permitido ou está fora da lista.')
-  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos ou cvrj_captacao_contato) ainda não foi aplicada neste banco.')
+  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos, cvrj_captacao_contato ou cvrj_captacao_qr_rastreio) ainda não foi aplicada neste banco.')
   console.error('[captacao]', error.message)
   throw new Error(padrao)
 }
@@ -321,6 +323,23 @@ export async function atenderPedidoDoEstabelecimento(campanha: string, id: strin
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível marcar o pedido.') }
+  }
+}
+
+/** Cria o QR de um lote: peças que um parceiro imprime para casas que ainda não se cadastraram (aba "Leituras do QR"). */
+export async function criarLoteDeQr(campanha: string, dados: { lote: string; peca: string }): Promise<Resultado> {
+  try {
+    const { workspaceId, ator, admin, slug } = await contexto(campanha)
+    const lote = lerLote(dados?.lote)
+    if (!lote) throw new Error('Dê um nome ao lote, com 2 a 120 caracteres.')
+    if (!ehPeca(dados?.peca)) throw new Error('Escolha a peça do lote.')
+    const criado = await criarQrDeLote(admin, { workspaceId, campanha: slug, peca: dados.peca, lote })
+    if ('erro' in criado) erroDoBanco({ message: criado.erro }, 'Não foi possível criar o lote.')
+    await admin.from('activity_log').insert({ workspace_id: workspaceId, actor_id: ator, action: 'captacao_lote_criado', entity_type: 'captacao', metadata: { campanha: slug, lote, peca: dados.peca } })
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível criar o lote.') }
   }
 }
 
