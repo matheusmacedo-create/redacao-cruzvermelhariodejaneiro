@@ -27,6 +27,9 @@ function arte(arquivo: string): Promise<Uint8Array> {
   return p
 }
 
+/** A arte como veio, com o QR dela (que abre o guia do site): o download público da página da campanha. */
+export const arteDoModelo = (modelo: Modelo): Promise<Uint8Array> => arte(modelo.arquivo)
+
 export async function gerarPdfDoModelo(modelo: Modelo, d: { urlNoQr: string; titulo: string }): Promise<Uint8Array> {
   const pdf = await PDFDocument.load(await arte(modelo.arquivo))
   const p = pdf.getPage(0)

@@ -27,6 +27,7 @@ import { DADOS_DA_FILIAL } from '@/lib/site/juridico'
 import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '@/lib/newsletter/inscricao'
 import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
 import { ACEITE_DA_ADESAO, ACEITE_DO_MAPA } from './estabelecimentos'
+import { VITRINE_DOS_MODELOS } from './modelos'
 import {
   ACEITE_DA_PROPOSTA, ROTULO_DA_APLICACAO, ROTULO_DA_ETAPA, ROTULO_DO_TIPO, CATEGORIAS_DE_APLICACAO, inteiro, percentual, reaisDeCentavos,
   type AplicacaoNoBanco, type ApoiadorNoBanco, type Configuracao, type EtapaNoBanco, type Resultado as Entrega, type Resumo,
@@ -49,6 +50,11 @@ export type DadosDaCampanha = {
   resumo: Resumo
   /** Endereço completo da rota que recebe o pedido de proposta. */
   urlDaRota: string
+  /**
+   * A pasta das miniaturas dos cartazes, no Palácio (public/images/desengasgo). Com ela, a página ganha a vitrine
+   * "Baixe o cartaz" e o cartaz no topo; sem ela, sai sem as duas.
+   */
+  urlDasMiniaturas?: string
   /**
    * As rotas do cadastro de estabelecimentos (adesão, pontos do mapa e a
    * inscrição na newsletter de quem marca as ofertas). Sem elas, a página sai
@@ -172,6 +178,45 @@ const CSS = `
 .cd-fontes{max-width:80ch;padding-left:20px}
 .cd-fontes li{font-size:15.5px;margin:0 0 6px;word-break:break-word}
 .cd-filial{font-size:15px;color:#4a5568;max-width:80ch;margin:18px 0 0}
+.cd-atalhos{position:sticky;top:var(--cd-cab,76px);z-index:900;background:rgba(255,255,255,.97);border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(26,32,44,.06)}
+.cd-atalhos ul{list-style:none;margin:0 auto;max-width:var(--max);padding:8px 20px;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cd-atalhos ul::-webkit-scrollbar{display:none}
+.cd-atalhos li{flex:none}
+.cd .cd-atalhos a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:15.5px;text-decoration:none;white-space:nowrap}
+.cd .cd-atalhos a:hover{border-color:var(--red);color:var(--red)}
+.cd .cd-atalhos a.cd-forte{background:var(--red);border-color:var(--red);color:#fff}
+.cd .cd-atalhos a.cd-forte:hover{background:var(--red-dark);border-color:var(--red-dark);color:#fff}
+.cd-atalhos svg{width:18px;height:18px;flex:none}
+.cd h2,.cd h3[id]{scroll-margin-top:calc(var(--cd-cab,76px) + 76px)}
+.cd-topo-grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:48px;align-items:center}
+.cd-topo-cartaz{display:block;position:relative;margin:0 12px 0 0}
+.cd-topo-cartaz img{display:block;width:100%;height:auto;border-radius:10px;background:#fff;box-shadow:0 24px 50px -18px rgba(26,32,44,.45),0 2px 6px rgba(26,32,44,.12);transform:rotate(2.5deg);transition:transform .25s}
+.cd-topo-cartaz:hover img{transform:rotate(0)}
+.cd-topo-cartaz span{position:absolute;left:-14px;bottom:26px;background:var(--ink);color:#fff;font-weight:800;font-size:14.5px;padding:8px 14px;border-radius:999px;box-shadow:0 6px 16px rgba(26,32,44,.3)}
+.cd-vitrine{list-style:none;padding:0;margin:0 0 26px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.cd-vitrine li{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column;transition:box-shadow .2s,transform .2s}
+.cd-vitrine li:hover{box-shadow:0 14px 30px -14px rgba(26,32,44,.35);transform:translateY(-2px)}
+.cd-vitrine .cd-moldura{display:flex;align-items:center;justify-content:center;height:230px;padding:18px;background:linear-gradient(160deg,#f3f5f8 0%,#e6eaf0 100%);position:relative}
+.cd-vitrine img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;background:#fff;border-radius:4px;box-shadow:0 10px 22px -10px rgba(26,32,44,.5),0 1px 3px rgba(26,32,44,.15)}
+.cd-vitrine .cd-formato{position:absolute;top:12px;left:12px;background:var(--red);color:#fff;font-weight:800;font-size:14px;line-height:1;padding:7px 11px;border-radius:999px}
+.cd-vitrine .cd-texto{padding:16px 16px 0;flex:1}
+.cd-vitrine h3{font-size:18.5px;line-height:1.25;margin:0 0 4px;color:var(--ink)}
+.cd-vitrine p{margin:0;font-size:15.5px;line-height:1.4;color:#4a5568}
+.cd .cd-vitrine .cd-botao{margin:14px 16px 16px;min-height:48px;padding:0 16px;gap:8px;font-size:16.5px}
+.cd-vitrine .cd-botao svg{width:19px;height:19px;flex:none}
+.cd-com-qr{background:var(--ink);color:#fff;border-radius:18px;padding:26px 28px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px 36px;align-items:center}
+.cd-com-qr h3{font-size:23px;line-height:1.2;margin:0 0 8px;color:#fff}
+.cd-com-qr p{margin:0 0 16px;font-size:16.5px;line-height:1.55;color:#e2e8f0}
+.cd .cd-com-qr .cd-botao-cheio{border-color:#fff;background:#fff;color:var(--red);text-align:center;line-height:1.25;padding:10px 22px}
+.cd-codigo{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:18px}
+.cd-codigo label{display:block;font-weight:700;font-size:16px;margin:0 0 8px;color:#fff}
+.cd-codigo div{display:flex;gap:8px}
+.cd-codigo input{flex:1;min-width:0;min-height:50px;padding:8px 12px;border:0;border-radius:10px;font:inherit;font-size:20px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--ink);background:#fff}
+.cd .cd-codigo .cd-botao{min-height:50px;padding:0 18px;border-color:#fff;background:transparent;color:#fff;width:auto}
+.cd-codigo small{display:block;margin-top:8px;font-size:14px;color:#cbd5e0}
+@media (max-width:900px){.cd-topo-grade{grid-template-columns:1fr}.cd-topo-cartaz{display:none}.cd-vitrine{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-com-qr{grid-template-columns:minmax(0,1fr);padding:22px 20px}}
+@media (max-width:560px){.cd-vitrine{gap:12px}.cd-vitrine .cd-moldura{height:168px;padding:14px}.cd-vitrine .cd-texto{padding:12px 12px 0}.cd-vitrine h3{font-size:17px}.cd-vitrine p{font-size:14.5px}.cd .cd-vitrine .cd-botao{margin:12px;width:auto;padding:0 10px;font-size:16px;white-space:nowrap}.cd-atalhos ul{padding:8px 14px}}
+@media (prefers-reduced-motion:reduce){.cd-topo-cartaz img,.cd-vitrine li{transition:none}}
 @media (max-width:900px){.cd-numeros{grid-template-columns:repeat(2,minmax(0,1fr))}.cd-grade{grid-template-columns:1fr}.cd-apoiadores{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.cd-topo .cd-dentro{padding-top:30px;padding-bottom:30px}.cd-secao{padding:36px 0}.cd .cd-botao{width:100%}.cd-contas{grid-template-columns:1fr}.cd-form{grid-template-columns:1fr;padding:18px}.cd-numeros li{padding:14px}.cd-tabela th,.cd-tabela td{padding:10px 12px}}
 .cd [hidden]{display:none!important}
@@ -197,6 +242,81 @@ const CSS = `
 .cd-feito p{margin:8px 0;font-size:17px}
 .cd-feito code{font-size:22px;font-weight:800;letter-spacing:.12em}
 `
+
+const ICONE_DE_BAIXAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 11 5 5 5-5"/><path d="M5 20h14"/></svg>'
+
+/**
+ * A barra de atalhos, presa logo abaixo do cabeçalho do site: leva às partes da página que as pessoas mais procuram.
+ * Só entra o atalho da seção que existe nesta página. No celular, a barra rola de lado.
+ */
+function barraDeAtalhos(d: DadosDaCampanha): string {
+  const encerrada = Boolean(d.config.encerrada_em)
+  const atalhos = [
+    d.urlDasMiniaturas ? `<a class="cd-forte" href="#cartaz">${ICONE_DE_BAIXAR}Baixar o cartaz</a>` : '',
+    d.participacao && !encerrada ? '<a href="#participar">Cadastrar estabelecimento</a>' : '',
+    d.participacao ? '<a href="#cd-mapa">Mapa</a>' : '',
+    encerrada ? '' : '<a href="#cd-apoio">Apoiar</a>',
+    '<a href="#cd-lei">O que a lei pede</a>',
+    '<a href="#cd-contas">Prestação de contas</a>',
+    '<a href="#cd-perguntas">Dúvidas</a>',
+  ].filter(Boolean)
+  return `<nav class="cd-atalhos" aria-label="Atalhos desta página">
+      <ul>
+        ${atalhos.map((a) => `<li>${a}</li>`).join('\n        ')}
+      </ul>
+    </nav>`
+}
+
+/**
+ * A vitrine dos downloads. Cada cartão baixa a arte pelo endereço /desengasgo/cartaz/<modelo>.pdf, que o .htaccess
+ * da pasta manda ao Palácio: é o cartaz com o QR do guia, para qualquer pessoa. O quadro escuro leva o dono de
+ * estabelecimento ao cartaz com o QR dele: o cadastro, ou o comprovante de quem já tem o código.
+ */
+function secaoDoCartaz(d: DadosDaCampanha): string {
+  if (!d.urlDasMiniaturas) return ''
+  const base = d.urlDasMiniaturas
+  const cadastro = d.participacao && !d.config.encerrada_em
+  return `<section class="cd-secao" aria-labelledby="cartaz">
+      <div class="cd-dentro">
+        <h2 id="cartaz">Baixe o cartaz, é de graça</h2>
+        <p class="cd-sub">Escolha a posição e o tamanho, baixe o PDF e imprima. Serve para o bar, o restaurante, a escola, o condomínio ou a cozinha de casa.</p>
+        <ul class="cd-vitrine">
+          ${VITRINE_DOS_MODELOS.map((m) => `<li>
+            <div class="cd-moldura"><span class="cd-formato">${m.formato}</span><img src="${escapar(base)}/${m.miniatura}" alt="${escapar(m.rotulo)} do desengasgo, ${m.formato}: os passos ilustrados e os telefones 192 e 193" width="${m.largura}" height="${m.altura}" loading="lazy" decoding="async"></div>
+            <div class="cd-texto"><h3>${escapar(m.rotulo)} ${m.formato}</h3><p>${escapar(m.paraQue)}</p></div>
+            <a class="cd-botao cd-botao-cheio" href="${CAMINHO_DA_CAMPANHA}cartaz/${m.id}.pdf" data-cd-baixar="${m.id}">${ICONE_DE_BAIXAR}Baixar PDF</a>
+          </li>`).join('\n          ')}
+        </ul>${d.participacao ? `
+        <div class="cd-com-qr">
+          <div>
+            <h3>Tem bar, restaurante ou lanchonete?</h3>
+            <p>${cadastro ? 'Cadastre o estabelecimento e baixe o cartaz com um QR só seu. Você acompanha quantas vezes ele foi lido e, se autorizar, aparece no mapa da campanha.' : 'Quem se cadastrou baixa o cartaz com um QR só seu, pelo código de participação.'}</p>
+            ${cadastro ? '<a class="cd-botao cd-botao-cheio" href="#participar">Cadastrar e baixar com o meu QR</a>' : ''}
+          </div>
+          <form class="cd-codigo" data-cd-codigo hidden>
+            <label for="cd-codigo">Já se cadastrou? Digite o código de participação</label>
+            <div><input id="cd-codigo" name="codigo" type="text" required minlength="6" maxlength="6" pattern="[A-Za-z0-9]{6}" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="cd-codigo-dica"><button class="cd-botao" type="submit">Abrir</button></div>
+            <small id="cd-codigo-dica">São 6 letras e números. Está no e-mail e na conversa do cadastro.</small>
+          </form>
+        </div>` : ''}
+      </div>
+    </section>`
+}
+
+/**
+ * A altura do cabeçalho do site (a barra de atalhos gruda logo abaixo dele), o campo do código, que abre o
+ * comprovante, e o aviso do download à medição (só existe gtag com o "sim" no aviso de cookies).
+ */
+const SCRIPT_DOS_ATALHOS = `<script>
+    (function(){
+      var b=document.querySelector('.cd-atalhos'),h=document.querySelector('header');
+      function medir(){if(b&&h){document.documentElement.style.setProperty('--cd-cab',h.offsetHeight+'px');}}
+      medir();window.addEventListener('resize',medir);
+      var f=document.querySelector('[data-cd-codigo]');
+      if(f){f.hidden=false;f.addEventListener('submit',function(e){e.preventDefault();var c=(f.codigo.value||'').trim().toUpperCase();if(/^[A-Z0-9]{6}$/.test(c)){location.href='${CAMINHO_DA_CAMPANHA}p/'+c;}});}
+      document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('[data-cd-baixar]'):null;if(a&&typeof window.gtag==='function'){window.gtag('event','file_download',{campanha:'desengasgo',file_name:a.getAttribute('data-cd-baixar')});}});
+    })();
+    </script>`
 
 function cartaoDeNumero(valor: number, rotulo: string, meta: number | null, rotuloDaMeta: string): string {
   const p = percentual(valor, meta)
@@ -629,9 +749,12 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
   const descricao = encerrada
     ? 'Campanha do Desengasgo da Cruz Vermelha Brasileira Rio de Janeiro: o que foi entregue, quem apoiou e a prestação de contas do fechamento.'
     : 'Bares, restaurantes e lanchonetes terão de afixar o cartaz do desengasgo em 2027. Apoie a campanha que leva o cartaz e o treinamento, e veja a prestação de contas.'
+  const comCartaz = Boolean(d.urlDasMiniaturas)
   const corpo = `<main id="conteudo" class="cd">
+    ${barraDeAtalhos(d)}
     <div class="cd-topo">
-      <div class="cd-dentro">
+      <div class="cd-dentro${comCartaz ? ' cd-topo-grade' : ''}">
+        <div>
         <p class="cd-olho">${encerrada ? 'Campanha encerrada' : 'Campanha'}</p>
         <h1>${encerrada ? 'Campanha do Desengasgo: o que foi feito' : 'Um cartaz na parede pode salvar quem engasga'}</h1>
         ${encerrada ? `<div class="cd-aviso">
@@ -639,10 +762,13 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
           ${paragrafos(c.fechamento ?? '')}
           ${c.relatorio_url ? `<p><a href="${escapar(c.relatorio_url)}">Ler o relatório final</a></p>` : ''}
         </div>` : `<p class="cd-lead">A partir do fim de maio de 2027, bares, restaurantes e lanchonetes do Brasil terão de manter à vista o cartaz que ensina a desengasgar. A Cruz Vermelha Brasileira Rio de Janeiro quer que ele chegue a todos, de graça, e com gente treinada para usá-lo.</p>
-        <p class="cd-botoes">${d.participacao ? '<a class="cd-botao cd-botao-cheio" href="#participar">Tenho um bar ou restaurante</a>' : `<a class="cd-botao cd-botao-cheio" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a>`}<a class="cd-botao cd-botao-vazado" href="#apoiar">Quero que a minha empresa apoie</a></p>`}
+        <p class="cd-botoes">${d.participacao ? '<a class="cd-botao cd-botao-cheio" href="#participar">Tenho um bar ou restaurante</a>' : comCartaz ? '' : `<a class="cd-botao cd-botao-cheio" href="${URL_DO_CARTAZ}">Baixar o cartaz grátis</a>`}${comCartaz ? `<a class="cd-botao ${d.participacao ? 'cd-botao-vazado' : 'cd-botao-cheio'}" href="#cartaz">Baixar o cartaz grátis</a>` : ''}<a class="cd-botao cd-botao-vazado" href="#apoiar">Quero que a minha empresa apoie</a></p>`}
         <p class="cd-atualizada">Página atualizada em ${diaPorExtenso(agora)}.</p>
+        </div>${comCartaz ? `
+        <a class="cd-topo-cartaz" href="#cartaz" aria-label="Ver os modelos do cartaz para baixar"><img src="${escapar(d.urlDasMiniaturas!)}/cartaz-em-pe.webp" alt="" width="560" height="791" decoding="async"><span>Grátis, em PDF</span></a>` : ''}
       </div>
     </div>
+    ${secaoDoCartaz(d)}
     ${secaoDosNumeros(d)}
     ${secaoDaLei()}
     ${secaoDoQueFaz()}
@@ -667,7 +793,7 @@ export function paginaDaCampanha(d: DadosDaCampanha): string {
     cssExtra: CSS,
     agora,
     indexar: d.indexar,
-    scriptsDoFim: [encerrada ? '' : SCRIPT_DO_FORMULARIO, d.participacao ? SCRIPT_DA_PARTICIPACAO : ''].filter(Boolean).join('\n    ') || undefined,
+    scriptsDoFim: [SCRIPT_DOS_ATALHOS, encerrada ? '' : SCRIPT_DO_FORMULARIO, d.participacao ? SCRIPT_DA_PARTICIPACAO : ''].filter(Boolean).join('\n    ') || undefined,
     jsonLd: {
       '@context': 'https://schema.org',
       '@graph': [
@@ -707,6 +833,8 @@ export function htaccessDaCampanha(dominioDoPalacio = 'palacio.cruzvermelhariode
   RewriteEngine On
   RewriteRule ^c/([A-Za-z0-9]{6})/?$ https://${dominioDoPalacio}/api/publico/campanha/c/$1 [R=302,L]
   RewriteRule ^p/([A-Za-z0-9]{6})/?$ https://${dominioDoPalacio}/api/publico/campanha/participante/$1 [R=302,L]
+  # O download do cartaz da vitrine da página: a arte fica no Palácio.
+  RewriteRule ^cartaz/([a-z0-9-]{3,40})\\.pdf$ https://${dominioDoPalacio}/api/publico/campanha/modelo?m=$1 [R=302,L]
 </IfModule>
 `
 }

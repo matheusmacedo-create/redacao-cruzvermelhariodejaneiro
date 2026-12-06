@@ -4,6 +4,7 @@
  *   npx tsx scripts/conferir-captacao.ts            confere
  *   npx tsx scripts/conferir-captacao.ts <pasta>    confere e grava as páginas de exemplo em <pasta>
  */
+import { existsSync } from 'node:fs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -132,7 +133,9 @@ const PARTICIPACAO = {
   urlDaNewsletter: 'https://palacio.cruzvermelhariodejaneiro.org/api/newsletter/inscrever', urlDoCnpj: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/cnpj',
   urlDoWhatsapp: linkDoWhatsapp('5521970000000', MENSAGEM_DE_CADASTRO),
 }
+const MINIATURAS = 'https://palacio.cruzvermelhariodejaneiro.org/images/desengasgo'
 const dados = (mudancas: Partial<DadosDaCampanha> = {}): DadosDaCampanha => ({
+  urlDasMiniaturas: MINIATURAS,
   config, apoiadores: naPagina, entregas: resultados, etapas, aplicacoes, resumo: r,
   urlDaRota: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/proposta',
   participacao: PARTICIPACAO,
@@ -263,6 +266,11 @@ confere('página: o botão do WhatsApp só existe com o número do Palácio', ch
 confere('página: a origem da visita vai no cadastro, pela função de sempre', cheia.includes('function origemDaVisita()') && cheia.includes('d.medicao=o.medicao'))
 confere('encerrada: o mapa fica, o cadastro sai', encerrada.includes('data-cd-mapa') && !/<form[^>]*data-cd-adesao/.test(encerrada))
 confere('sem as rotas, a página sai sem a seção do mapa', !paginaDaCampanha(dados({ participacao: undefined })).includes('data-cd-mapa'))
+confere('página: a barra de atalhos leva ao cartaz, ao cadastro, ao mapa, ao apoio, à lei, às contas e às dúvidas', ['#cartaz', '#participar', '#cd-mapa', '#cd-apoio', '#cd-lei', '#cd-contas', '#cd-perguntas'].every((a) => cheia.includes(`<a ${a === '#cartaz' ? 'class="cd-forte" ' : ''}href="${a}">`)) && ['cartaz', 'participar', 'cd-mapa', 'cd-apoio', 'cd-lei', 'cd-contas', 'cd-perguntas'].every((id) => cheia.includes(` id="${id}"`)))
+confere('página: a vitrine baixa os quatro modelos pelo endereço do site, com a miniatura do Palácio', ['retrato-a4', 'retrato-a3', 'paisagem-a4', 'paisagem-a3'].every((m) => cheia.includes(`href="/desengasgo/cartaz/${m}.pdf"`)) && !cheia.includes('retrato-a4-parceiros') && cheia.includes(`${MINIATURAS}/cartaz-em-pe.webp`) && cheia.includes(`${MINIATURAS}/cartaz-deitado.webp`) && existsSync('public/images/desengasgo/cartaz-em-pe.webp') && existsSync('public/images/desengasgo/cartaz-deitado.webp'))
+confere('página sem as miniaturas: sem vitrine e sem o atalho do cartaz', !paginaDaCampanha(dados({ urlDasMiniaturas: undefined })).includes('href="#cartaz"'))
+confere('página encerrada: a vitrine fica, o cadastro e o apoio saem dos atalhos', encerrada.includes('href="/desengasgo/cartaz/retrato-a4.pdf"') && !encerrada.includes('<a href="#participar">Cadastrar estabelecimento</a>') && !encerrada.includes('<a href="#cd-apoio">'))
+confere('htaccess: o download do cartaz vai à rota pública do Palácio', htaccessDaCampanha().includes('RewriteRule ^cartaz/([a-z0-9-]{3,40})\\.pdf$ https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/modelo?m=$1 [R=302,L]'))
 confere('htaccess: endereços curtos do QR e do comprovante vão ao Palácio', htaccessDaCampanha().includes('RewriteRule ^c/([A-Za-z0-9]{6})/?$ https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/c/$1 [R=302,L]') && htaccessDaCampanha().includes('/api/publico/campanha/participante/$1'))
 
 const pasta = process.argv[2]

@@ -110,6 +110,7 @@ export function dadosDaPagina(t: TudoDaCampanha, urlDoWhatsapp: string | null = 
     aplicacoes: t.aplicacoes,
     resumo: resumir(t),
     urlDaRota: urlDaRotaDeProposta(),
+    urlDasMiniaturas: `https://${DOMINIO_DO_PALACIO}/images/desengasgo`,
     participacao: {
       urlDaAdesao: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/adesao`,
       urlDoMapa: `https://${DOMINIO_DO_PALACIO}/api/publico/campanha/mapa`,
