@@ -26,5 +26,20 @@ export type IdDoModelo = Modelo['id']
 export const modeloDe = (v: unknown): Modelo | null => MODELOS.find((m) => m.id === v) ?? null
 /** Os modelos que o estabelecimento baixa no comprovante. */
 export const MODELOS_DA_CASA = MODELOS.filter((m) => m.para === 'casa')
+/**
+ * Como cada modelo aparece na vitrine de downloads da página da campanha
+ * (lib/captacao/pagina.ts): a miniatura (public/images/desengasgo/, uma por
+ * posição, porque o A3 é o mesmo desenho do A4) e para que serve o tamanho.
+ * **Trocou a arte, gere a miniatura de novo.**
+ */
+export const VITRINE_DOS_MODELOS = MODELOS_DA_CASA.map((m) => {
+  const emPe = m.mm[0] < m.mm[1]
+  return {
+    id: m.id, rotulo: m.rotulo, formato: m.formato,
+    miniatura: emPe ? 'cartaz-em-pe.webp' : 'cartaz-deitado.webp', largura: emPe ? 560 : 760, altura: emPe ? 791 : 538,
+    paraQue: m.formato === 'A4' ? 'Imprime em qualquer impressora' : 'O dobro do tamanho, para a gráfica',
+  }
+})
+
 /** O modelo do lote de um parceiro: o cartaz com os espaços das logos. */
 export const MODELO_DO_LOTE: IdDoModelo = 'retrato-a4-parceiros'

@@ -2649,6 +2649,16 @@ a equipe não lança nada.
   só sai no lote, na aba "Leituras do QR" (`/captacao/qr-do-lote?cartaz=1`), com o QR do lote.
   **Trocou um arquivo da arte, meça de novo onde fica o QR.** A resposta sai em fluxo, porque os
   arquivos passam de 4,5 MB. Os PDFs entram no pacote por `outputFileTracingIncludes`.
+- **A vitrine de downloads e a barra de atalhos** (06/12/2026): a página tem, logo abaixo do
+  cabeçalho do site, uma barra presa com os atalhos (baixar o cartaz, cadastrar, mapa, apoiar, a
+  lei, as contas, as dúvidas) e, depois do topo, a seção "Baixe o cartaz": os quatro modelos da
+  casa com miniatura (`VITRINE_DOS_MODELOS`; as imagens moram em `public/images/desengasgo/` e
+  a página aponta para elas no domínio do Palácio). O botão baixa por
+  `/desengasgo/cartaz/<modelo>.pdf`, que o `.htaccess` da pasta manda a
+  `/api/publico/campanha/modelo?m=`: é a arte como veio, com o QR dela, que abre `/engasgo` (o
+  guia do site). Serve a qualquer pessoa e não guarda nada de quem baixa. O quadro escuro leva o
+  dono de estabelecimento ao cartaz com o QR dele: o cadastro, ou o código de participação, que
+  abre o comprovante. **Trocou a arte, gere as miniaturas de novo.**
 - **Tela**: aba "Estabelecimentos" em `/captacao` (o funil por origem, confirmar pela equipe,
   ocultar, tirar do mapa, corrigir o ponto, excluir).
 

@@ -33,6 +33,7 @@ const nextConfig = {
     '/api/envios/cartaz': ['./lib/pdf/fontes/*.ttf', './public/images/logo-cvrj.png'],
     '/api/publico/campanha/participante/*/modelo': ['./lib/captacao/modelos/*.pdf'],
     '/captacao/qr-do-lote': ['./lib/captacao/modelos/*.pdf'],
+    '/api/publico/campanha/modelo': ['./lib/captacao/modelos/*.pdf'],
   },
   // A Caixa de entrada virou o Direct das redes (26/09/2026): links e favoritos antigos continuam chegando.
   async redirects() {
