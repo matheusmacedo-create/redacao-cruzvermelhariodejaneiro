@@ -2640,8 +2640,15 @@ a equipe não lança nada.
   publicação. Quem marca as ofertas no cadastro é inscrito na newsletter pela rota de sempre,
   com o aceite de sempre e a origem `desengasgo`.
 - **O que não se promete**: o comprovante diz que o estabelecimento participa da campanha, não
-  que está regular com a lei; o número é de leituras do QR, não de pessoas. O cartaz em PDF com
-  o QR ainda não é gerado: entra quando a arte existir.
+  que está regular com a lei; o número é de leituras do QR, não de pessoas.
+- **Os modelos do cartaz** (06/12/2026): a arte oficial mora em `lib/captacao/modelos/` (em pé e
+  deitado, A4 e A3, e o A4 em pé com os espaços das logos dos parceiros) e a lista, com a posição
+  do QR em cada arquivo, em `lib/captacao/modelos.ts`. O comprovante tem "Baixe o cartaz": a rota
+  `/api/publico/campanha/participante/<código>/modelo?m=` cobre o QR da arte e desenha no lugar o
+  QR geral da casa (`lib/captacao/modelos-pdf.ts`); nada mais da arte muda. O modelo com parceiros
+  só sai no lote, na aba "Leituras do QR" (`/captacao/qr-do-lote?cartaz=1`), com o QR do lote.
+  **Trocou um arquivo da arte, meça de novo onde fica o QR.** A resposta sai em fluxo, porque os
+  arquivos passam de 4,5 MB. Os PDFs entram no pacote por `outputFileTracingIncludes`.
 - **Tela**: aba "Estabelecimentos" em `/captacao` (o funil por origem, confirmar pela equipe,
   ocultar, tirar do mapa, corrigir o ponto, excluir).
 
