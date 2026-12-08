@@ -578,8 +578,8 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
           <li><strong data-cd-n="participantes">0</strong><span>estabelecimentos com o cartaz ativo</span></li>
           <li><strong data-cd-n="acessos">0</strong><span>leituras do QR dos cartazes</span></li>
         </ul>
-        <p class="cd-mapa-vazio" hidden>Ainda não há estabelecimentos no mapa. ${d.config.encerrada_em ? '' : 'O primeiro pode ser o seu.'}</p>
-        <p><button class="cd-botao cd-botao-vazado cd-mapa-abrir" type="button" hidden>Abrir o mapa</button></p>
+        <p class="cd-mapa-vazio" hidden>Ainda não há estabelecimentos no mapa. ${d.config.encerrada_em ? '' : 'A campanha começa pelo Centro do Rio de Janeiro, ao redor da nossa sede, na Praça da Cruz Vermelha, e avança a partir dali. O primeiro pode ser o seu.'}</p>
+        <p><button class="cd-botao cd-botao-vazado cd-mapa-abrir" type="button" data-cd-sede="${SEDE_NO_MAPA.lat},${SEDE_NO_MAPA.lng}">Abrir o mapa</button></p>
         <div class="cd-mapa-quadro" hidden></div>
         <p class="cd-mapa-nota" hidden>O mapa usa o OpenStreetMap. Ao abrir, o seu navegador busca as imagens do mapa nos servidores do OpenStreetMap e o programa do mapa em unpkg.com.</p>
         <ul class="cd-mapa-lista" aria-label="Estabelecimentos no mapa"></ul>${formulario}
@@ -596,6 +596,9 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
  * a pessoa é inscrita na newsletter pela rota de sempre, com a origem "desengasgo",
  * e o celular só segue junto quando é um celular com DDD (fixo não recebe WhatsApp).
  */
+/** A sede (Praça da Cruz Vermelha, 10), o ponto de referência do mapa: a campanha começa pelo Centro, em volta dela. */
+const SEDE_NO_MAPA = { lat: -22.9113, lng: -43.1878 }
+
 const SCRIPT_DA_PARTICIPACAO = `<script>
     (function(){
       ${FUNCAO_ORIGEM_DA_VISITA}
@@ -609,7 +612,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
           pontos=j.pontos||[];
           s.querySelector('[data-cd-n=participantes]').textContent=n(j.participantes);
           s.querySelector('[data-cd-n=acessos]').textContent=n(j.acessos);
-          nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;abrir.hidden=!pontos.length;
+          nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;
           lista.textContent='';
           pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')));lista.appendChild(li);});
         }).catch(function(){});
@@ -618,8 +621,12 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
       function desenhar(){
         var L=window.L;if(!L)return;
         quadro.hidden=false;nota.hidden=false;abrir.hidden=true;
-        var m=L.map(quadro,{scrollWheelZoom:false}).setView([-22.9068,-43.1729],10);
+        var sede=abrir.getAttribute('data-cd-sede').split(',').map(Number);
+        var m=L.map(quadro,{scrollWheelZoom:false}).setView(sede,15);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);
+        // A sede é o ponto de referência: sem estabelecimentos, o mapa abre no Centro do Rio, em volta dela.
+        var cs=document.createElement('div');cs.appendChild(el('strong','Sede da Cruz Vermelha Brasileira Rio de Janeiro'));cs.appendChild(document.createElement('br'));cs.appendChild(el('span','Praça da Cruz Vermelha, 10, Centro. A campanha começa aqui em volta.'));
+        var ms=L.circleMarker(sede,{radius:11,color:'#1a202c',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(m).bindPopup(cs);
         var area=[];
         pontos.forEach(function(p){
           var c=document.createElement('div');c.appendChild(el('strong',p.nome));c.appendChild(document.createElement('br'));
@@ -627,15 +634,17 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
           L.circleMarker([p.lat,p.lng],{radius:9,color:'#990000',weight:2,fillColor:'#cc0000',fillOpacity:.85}).addTo(m).bindPopup(c);
           area.push([p.lat,p.lng]);
         });
-        if(area.length>1)m.fitBounds(area,{padding:[30,30],maxZoom:15});else if(area.length)m.setView(area[0],15);
+        if(area.length)m.fitBounds(area.concat([sede]),{padding:[30,30],maxZoom:15});else ms.openPopup();
       }
       abrir.addEventListener('click',function(){
         if(window.L){desenhar();return;}
         abrir.disabled=true;abrir.textContent='Abrindo o mapa…';
-        var c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';c.integrity='sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H';c.crossOrigin='anonymous';document.head.appendChild(c);
+        var c=document.createElement('link');c.rel='stylesheet';c.href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';c.integrity='sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H';c.crossOrigin='anonymous';
         var j=document.createElement('script');j.src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';j.integrity='sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH';j.crossOrigin='anonymous';
         j.onload=desenhar;j.onerror=function(){abrir.disabled=false;abrir.textContent='Não foi possível abrir o mapa. Tentar de novo';};
-        document.head.appendChild(j);
+        // O programa só entra depois do estilo: sem o estilo aplicado, o mapa mede o quadro errado e o balão da sede sai fora do lugar.
+        c.onload=c.onerror=function(){document.head.appendChild(j);};
+        document.head.appendChild(c);
       });
 
       var f=s.querySelector('[data-cd-adesao]');if(!f)return;

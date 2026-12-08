@@ -2649,6 +2649,8 @@ a equipe não lança nada.
 - **Página**: duas portas no topo ("Tenho um bar ou restaurante" e "Quero que a minha empresa
   apoie"). A seção "Onde o cartaz já está" lê a rota `mapa`; o Leaflet e as imagens do
   OpenStreetMap só carregam quando a pessoa toca em "Abrir o mapa" (com integridade conferida).
+  O mapa abre mesmo sem estabelecimentos, no Centro do Rio, com a sede (Praça da Cruz Vermelha,
+  10) marcada como ponto de referência: a campanha começa em volta dela (08/12/2026).
   O botão "Prefiro cadastrar pelo WhatsApp" só sai com o número da campanha conectado na hora da
   publicação. Quem marca as ofertas no cadastro é inscrito na newsletter pela rota de sempre,
   com o aceite de sempre e a origem `desengasgo`.
