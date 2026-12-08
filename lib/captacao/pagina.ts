@@ -603,7 +603,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
     (function(){
       ${FUNCAO_ORIGEM_DA_VISITA}
       var s=document.querySelector('[data-cd-mapa]');if(!s||!window.fetch)return;
-      var nums=s.querySelector('.cd-mapa-numeros'),vazio=s.querySelector('.cd-mapa-vazio'),lista=s.querySelector('.cd-mapa-lista'),abrir=s.querySelector('.cd-mapa-abrir'),quadro=s.querySelector('.cd-mapa-quadro'),nota=s.querySelector('.cd-mapa-nota'),pontos=[];
+      var nums=s.querySelector('.cd-mapa-numeros'),vazio=s.querySelector('.cd-mapa-vazio'),lista=s.querySelector('.cd-mapa-lista'),abrir=s.querySelector('.cd-mapa-abrir'),quadro=s.querySelector('.cd-mapa-quadro'),nota=s.querySelector('.cd-mapa-nota'),pontos=[],mapa=null;
       function n(v){return Number(v||0).toLocaleString('pt-BR');}
       function el(t,x){var e=document.createElement(t);e.textContent=x;return e;}
       function carregar(){
@@ -615,6 +615,7 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
           nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;
           lista.textContent='';
           pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')));lista.appendChild(li);});
+          marcar();
         }).catch(function(){});
       }
       carregar();
@@ -627,14 +628,21 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
         // A sede é o ponto de referência: sem estabelecimentos, o mapa abre no Centro do Rio, em volta dela.
         var cs=document.createElement('div');cs.appendChild(el('strong','Sede da Cruz Vermelha Brasileira Rio de Janeiro'));cs.appendChild(document.createElement('br'));cs.appendChild(el('span','Praça da Cruz Vermelha, 10, Centro. A campanha começa aqui em volta.'));
         var ms=L.circleMarker(sede,{radius:11,color:'#1a202c',weight:3,fillColor:'#fff',fillOpacity:1}).addTo(m).bindPopup(cs);
-        var area=[];
+        mapa={m:m,sede:sede,ms:ms,camada:L.layerGroup().addTo(m)};
+        marcar();
+      }
+      // Os pontos entram numa camada só deles: o mapa pode abrir antes de a lista chegar, e a lista é lida de novo depois de um cadastro.
+      function marcar(){
+        if(!mapa)return;
+        var L=window.L,area=[];
+        mapa.camada.clearLayers();
         pontos.forEach(function(p){
           var c=document.createElement('div');c.appendChild(el('strong',p.nome));c.appendChild(document.createElement('br'));
           c.appendChild(el('span',[p.endereco,p.bairro,p.cidade].filter(Boolean).join(', ')));
-          L.circleMarker([p.lat,p.lng],{radius:9,color:'#990000',weight:2,fillColor:'#cc0000',fillOpacity:.85}).addTo(m).bindPopup(c);
+          L.circleMarker([p.lat,p.lng],{radius:9,color:'#990000',weight:2,fillColor:'#cc0000',fillOpacity:.85}).addTo(mapa.camada).bindPopup(c);
           area.push([p.lat,p.lng]);
         });
-        if(area.length)m.fitBounds(area.concat([sede]),{padding:[30,30],maxZoom:15});else ms.openPopup();
+        if(area.length)mapa.m.fitBounds(area.concat([mapa.sede]),{padding:[30,30],maxZoom:15});else mapa.ms.openPopup();
       }
       abrir.addEventListener('click',function(){
         if(window.L){desenhar();return;}
