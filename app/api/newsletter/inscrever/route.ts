@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import {
   normalizarEmail, normalizarNome, normalizarWhatsapp, ipDoPedido, origemDaInscricao,
-  TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP,
+  TEXTO_DO_CONSENTIMENTO, TEXTO_ANTIGO_DO_CONSENTIMENTO, TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP, aceiteAntigoDoMaterial, ehAceiteUnico,
 } from '@/lib/newsletter/inscricao'
 import {
   espacoDaNewsletter, urlDeSaida, urlDeSaidaEmUmClique, cabecalhosDeCors,
@@ -89,6 +89,8 @@ const RECADO_SEM_ENVIO = RECADO
 type Campos = {
   email: unknown; nome: unknown; armadilha: unknown; consentimento: unknown; material: unknown; origem: unknown
   whatsapp: unknown; consentimentoWhatsapp: unknown; lista: unknown
+  /** `unico` nos formulários de uma caixa só (06/12/2026); ausente nas páginas antigas, de duas caixas. */
+  aceite: unknown
   /** O "sim" para estatística no aviso de cookies e a origem da visita (lib/newsletter/origem-da-visita.ts). Só por JSON. */
   medicao: unknown; visita: unknown
 }
@@ -105,7 +107,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
   if (tipo.includes('application/json')) {
     const corpo = await request.json().catch(() => ({})) as Record<string, unknown>
     return { email: corpo.email, nome: corpo.nome, armadilha: corpo.site, consentimento: corpo.consentimento, material: corpo.material, origem: corpo.origem,
-      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista,
+      whatsapp: corpo.whatsapp, consentimentoWhatsapp: corpo.consentimento_whatsapp, lista: corpo.lista, aceite: corpo.aceite,
       medicao: corpo.medicao, visita: corpo.visita }
   }
   const form = await request.formData().catch(() => null)
@@ -119,6 +121,7 @@ async function lerCampos(request: NextRequest): Promise<Campos> {
     whatsapp: form?.get('whatsapp') ?? undefined,
     consentimentoWhatsapp: form?.get('consentimento_whatsapp') ?? undefined,
     lista: form?.get('lista') ?? undefined,
+    aceite: form?.get('aceite') ?? undefined,
     // Sem JavaScript a caixa não lê o aviso de cookies: a inscrição fica sem a informação (medicao_aceita nulo).
     medicao: undefined,
     visita: undefined,
@@ -188,13 +191,21 @@ export async function POST(request: NextRequest) {
     return responder(false, 'É preciso autorizar o envio para concluir a inscrição.', 400)
   }
 
-  // O WhatsApp é opcional e tem autorização própria (29/11/2026). Número digitado errado ou sem a autorização
-  // marcada volta com o recado, em vez de ser descartado em silêncio: a pessoa quis deixar o número.
+  // ACEITE ÚNICO (06/12/2026): o formulário de uma caixa só manda `aceite=unico`, e a caixa marcada autoriza o
+  // e-mail e, para quem informa o celular, o WhatsApp. Pedido sem o campo veio de página antiga, ainda com as duas
+  // caixas: ali vale a regra antiga (autorização própria do WhatsApp) e grava-se o texto que aquela página mostrava.
+  const unico = ehAceiteUnico(campos.aceite)
+  const textoDoAceite = unico
+    ? material?.consentimento ?? TEXTO_DO_CONSENTIMENTO
+    : material ? aceiteAntigoDoMaterial(material) : TEXTO_ANTIGO_DO_CONSENTIMENTO
+
+  // O WhatsApp é opcional. Número digitado errado volta com o recado, em vez de ser descartado em silêncio: a pessoa
+  // quis deixar o número.
   const whatsapp = normalizarWhatsapp(campos.whatsapp)
   if (whatsapp === null) {
     return responder(false, 'Confira o WhatsApp digitado, com o DDD. Se preferir, deixe o campo em branco.', 400)
   }
-  if (whatsapp && !caixaMarcada(campos.consentimentoWhatsapp)) {
+  if (whatsapp && !unico && !caixaMarcada(campos.consentimentoWhatsapp)) {
     return responder(false, 'Marque a autorização do WhatsApp ou apague o número.', 400)
   }
 
@@ -216,7 +227,7 @@ export async function POST(request: NextRequest) {
   } = whatsapp
     ? {
         whatsapp,
-        whatsapp_consentimento_texto: TEXTO_DO_CONSENTIMENTO_WHATSAPP,
+        whatsapp_consentimento_texto: unico ? textoDoAceite : TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP,
         whatsapp_consentido_em: new Date().toISOString(),
         whatsapp_consentimento_ip: ip,
       }
@@ -347,8 +358,8 @@ export async function POST(request: NextRequest) {
     // janela das páginas do site, "popup" (02/12/2026); a inscrição comum, na home. Qualquer outro valor conta como home
     // (origemDaInscricao, em lib/newsletter/inscricao.ts).
     origem: origemDaInscricao(campos.origem, Boolean(material)),
-    // O texto que a pessoa leu e aceitou: o do material, quando o pedido veio da caixa dele.
-    consentimento_texto: material?.consentimento ?? TEXTO_DO_CONSENTIMENTO,
+    // O texto que a pessoa leu e aceitou: o do material, quando o pedido veio da caixa dele; o antigo, de página antiga.
+    consentimento_texto: textoDoAceite,
     consentimento_ip: ip,
     consentimento_agente: agente,
     ...colunasDoWhatsapp,

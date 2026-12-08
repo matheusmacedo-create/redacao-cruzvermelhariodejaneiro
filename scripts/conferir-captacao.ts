@@ -14,13 +14,13 @@ import {
 } from '../lib/captacao/regras'
 import { htaccessDaCampanha, paginaDaCampanha, type DadosDaCampanha } from '../lib/captacao/pagina'
 import {
-  ACEITE_DA_ADESAO, ACEITE_DO_MAPA, ALFABETO_DO_CODIGO, codigoDeBytes, consentimentoDaAdesao, dadosDoMapa, ehCodigo, ehRobo, emailDaAdesao, lerAdesao,
+  ACEITE_DA_ADESAO, ACEITE_DO_MAPA, ACEITE_UNICO_DA_ADESAO, ALFABETO_DO_CODIGO, codigoDeBytes, consentimentoDaAdesao, dadosDoMapa, ehCodigo, ehRobo, emailDaAdesao, lerAdesao,
   paginaDoComprovante, pontoValido, urlDoComprovante, urlDoQr, type EstabelecimentoNoBanco,
   FALAS, MENSAGEM_DE_CADASTRO, adesaoPeloWhatsapp, chaveDeBytes, chaveNaMensagem, cnpjNaMensagem, dadosDaEmpresa, ehChaveDeEmail, etapaDoFunil, funilDosEstabelecimentos,
   idDoBotaoDaAdesao, lerBotaoDaAdesao, lerRespostaEscrita, linkDoWhatsapp, mensagemDeConfirmacao, paginaDeConfirmacaoInvalida, paginaDeConfirmado, paginaDoQr,
   rotuloDaOrigem,
 } from '../lib/captacao/estabelecimentos'
-import { TEXTO_DO_CONSENTIMENTO, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
+import { TEXTO_DO_CONSENTIMENTO } from '../lib/newsletter/inscricao'
 
 let falhas = 0
 function confere(nome: string, ok: boolean, detalhe = '') {
@@ -180,7 +180,9 @@ confere('htaccess: HTML sempre revalidado', /no-cache, must-revalidate/.test(hta
 const adesao = { nome: 'Bar do Zé', cnpj: '11.222.333/0001-81', responsavel: 'José da Silva', email: 'ze@bardoze.com.br', telefone: '(21) 99999-8888', endereco: 'Rua do Ouvidor, 50', bairro: 'Centro', cidade: 'Rio de Janeiro', cep: '20040-030' }
 const lida = lerAdesao({ ...adesao, mapa: true })
 confere('adesão completa é aceita', Boolean(lida.dados) && lida.dados!.cnpj === '11222333000181' && lida.dados!.uf === 'RJ' && lida.dados!.no_mapa === true && lida.dados!.cep === '20040030')
-confere('adesão: o mapa é opcional e nasce desmarcado', lerAdesao(adesao).dados?.no_mapa === false)
+confere('adesão de página antiga (sem aceite=unico): o mapa segue a caixa, desmarcada', lerAdesao(adesao).dados?.no_mapa === false)
+confere('adesão com o aceite único: vai ao mapa sem caixa própria', lerAdesao({ ...adesao, aceite: 'unico' }).dados?.no_mapa === true)
+confere('aceite único: cobre os dados, o mapa e termina com o texto que a newsletter grava', ACEITE_UNICO_DA_ADESAO.includes('mapa público') && ACEITE_UNICO_DA_ADESAO.endsWith(TEXTO_DO_CONSENTIMENTO) && TEXTO_DO_CONSENTIMENTO.includes('WhatsApp'))
 confere('adesão sem CNPJ é recusada', !lerAdesao({ ...adesao, cnpj: '' }).dados)
 confere('adesão com CNPJ errado é recusada', !lerAdesao({ ...adesao, cnpj: '11.222.333/0001-80' }).dados)
 confere('adesão sem endereço é recusada', !lerAdesao({ ...adesao, endereco: '' }).dados)
@@ -260,8 +262,8 @@ confere('página do QR: sem nome quando o código não vale, e fora dos buscador
 confere('confirmação: página de feito leva ao comprovante; link inválido não promete nada', paginaDeConfirmado({ nome: 'Bar', codigo: 'ABCDEF', ativado: false }).includes(urlDoComprovante('ABCDEF')) && paginaDeConfirmacaoInvalida().includes('não vale mais'))
 
 confere('página: seção do mapa com a rota e o cadastro', cheia.includes('data-cd-mapa="https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/mapa"') && cheia.includes('data-cd-adesao'))
-confere('página: os aceites do cadastro são os gravados', cheia.includes(ACEITE_DA_ADESAO) && cheia.includes(ACEITE_DO_MAPA))
-confere('página: as ofertas usam o aceite da newsletter, opcionais e desmarcadas', cheia.includes(TEXTO_DO_CONSENTIMENTO) && cheia.includes(TEXTO_DO_CONSENTIMENTO_WHATSAPP) && !/name="(mapa|ofertas|ofertas_whatsapp)" type="checkbox" (checked|required)/.test(cheia))
+confere('página: o cadastro tem uma caixa só, com o aceite único gravado', cheia.includes(ACEITE_UNICO_DA_ADESAO) && !/name="(mapa|ofertas|ofertas_whatsapp)"/.test(cheia) && cheia.split('<form class="cd-form" method="post" action="https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/adesao"')[1].split('</form>')[0].split('type="checkbox"').length === 2)
+confere('página: o cadastro e a inscrição nas novidades avisam as rotas de que o aceite é o único', cheia.includes("d.aceite='unico'") && cheia.includes("aceite:'unico',origem:'desengasgo'"))
 confere('página: o mapa só busca arquivos de fora no clique, com integridade', cheia.includes("integrity='sha384-") && !/<script[^>]+src="https:\/\/unpkg/.test(cheia) && !/<link[^>]+unpkg/.test(cheia))
 confere('página: diz que o total é de leituras do QR e que o mapa espera a primeira leitura', cheia.includes('O total é de leituras do QR, não de pessoas que viram o cartaz') && cheia.includes('quando o QR é lido pela primeira vez'))
 confere('página: duas portas no topo, o estabelecimento primeiro', cheia.indexOf('href="#participar">Tenho um bar ou restaurante') > 0 && cheia.indexOf('href="#participar">Tenho um bar ou restaurante') < cheia.indexOf('href="#apoiar">Quero que a minha empresa apoie'))

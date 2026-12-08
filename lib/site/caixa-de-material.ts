@@ -61,7 +61,6 @@ import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import {
   ACIDENTES_EM_CASA, CARTAZ_DA_CRUZ_VERMELHA, CHECKLIST_DENGUE, GUIA_DO_BOMBEIRO_CIVIL, GUIA_DO_CUIDADOR, GUIA_DOS_CURSOS, ONDE_BUSCAR_AJUDA, KIT_DE_EMERGENCIA, KIT_DE_PRIMEIROS_SOCORROS, KIT_LEI_LUCAS,
   MOCHILA_DE_EMERGENCIA, PLANO_FAMILIAR, QUANDO_LIGAR_192, VERAO_SEGURO, type Material,
-  TEXTO_DO_CONSENTIMENTO_WHATSAPP,
 } from '@/lib/newsletter/materiais'
 
 /**
@@ -282,21 +281,16 @@ export const ROTA_DE_INSCRICAO_PADRAO = `${ENDERECO_DO_PALACIO}/api/newsletter/i
  * O texto do aceite é o do material, igual ao que a rota grava: é o que a pessoa leu que fica registrado.
  */
 /**
- * O campo opcional de WhatsApp das caixas das matérias, com a autorização própria (29/11/2026), igual ao das caixas
- * dos guias do site. O texto é o que a rota grava (TEXTO_DO_CONSENTIMENTO_WHATSAPP). Com JavaScript, a autorização só
- * aparece quando a pessoa começa a digitar o número; sem ele, os dois aparecem e a rota confere.
- *
- * Desde 29/11/2026 o campo e a autorização são dois trechos: os dois campos (e-mail e WhatsApp) vêm primeiro, lado a
- * lado no computador, e as autorizações ficam juntas logo acima do botão.
+ * O campo opcional de WhatsApp das caixas das matérias (29/11/2026), igual ao das caixas dos guias do site. Desde
+ * 06/12/2026 não tem autorização própria: o aceite único da caixa (o `consentimento` do material, ou
+ * TEXTO_DO_ACEITE_UNICO na caixa de notícias) vale para o e-mail e, se a pessoa deixar o número, para o WhatsApp.
+ * Os dois campos (e-mail e WhatsApp) vêm primeiro, lado a lado no computador, e o aceite fica logo acima do botão.
  */
 export const CAMPO_DO_WHATSAPP = `<label class="news-material-rotulo news-material-rotulo-zap" for="news-material-whatsapp">Seu WhatsApp, com DDD <span class="news-material-opcional">(opcional)</span></label>
               <input id="news-material-whatsapp" type="tel" name="whatsapp" autocomplete="tel-national" inputmode="tel" placeholder="(21) 99999-9999" maxlength="20">`
 
-/** A autorização do WhatsApp: vem depois da do e-mail, as duas logo acima do botão. */
-export const ACEITE_DO_WHATSAPP = `<label class="news-material-aceite news-material-aceite-zap">
-                <input type="checkbox" name="consentimento_whatsapp" value="1">
-                <span>${escapar(TEXTO_DO_CONSENTIMENTO_WHATSAPP)}</span>
-              </label>`
+/** Diz à rota que o formulário é o de uma caixa só: o texto gravado é o aceite único, e não os dois de antes. */
+export const MARCA_DO_ACEITE_UNICO = '<input type="hidden" name="aceite" value="unico">'
 
 export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA_DE_INSCRICAO_PADRAO): string {
   const { material, variante } = caixa
@@ -312,6 +306,7 @@ export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA
             <p class="news-material-texto">${escapar(t.texto)}</p>
             <form class="news-material-form" action="${escapar(rota)}" method="post">
               <input type="hidden" name="material" value="${escapar(material.id)}">
+              ${MARCA_DO_ACEITE_UNICO}
               <label class="news-material-armadilha" aria-hidden="true">Não preencha este campo
                 <input type="text" name="site" tabindex="-1" autocomplete="off"></label>
               <label class="news-material-rotulo" for="news-material-email">Seu e-mail</label>
@@ -321,7 +316,6 @@ export function htmlDaCaixaDeMaterial(caixa: CaixaDaMateria, rota: string = ROTA
                 <input type="checkbox" name="consentimento" value="1" required>
                 <span>${escapar(material.consentimento)}</span>
               </label>
-              ${ACEITE_DO_WHATSAPP}
               <button type="submit">Enviar ${escapar(objeto)} para o meu e-mail</button>
             </form>
             <p class="news-material-recado" role="status" aria-live="polite"></p>
@@ -392,19 +386,13 @@ export const SCRIPT_DA_CAIXA_DE_MATERIAL = `<script>
         var caixa = document.querySelector('.news-material'); if (!caixa || !window.fetch) return;
         var f = caixa.querySelector('form'), r = caixa.querySelector('.news-material-recado'), guia = caixa.querySelector('.news-material-guia');
         if (!f || !r) return;
-        var zap = f.querySelector('input[name=whatsapp]'), zapAceite = f.querySelector('.news-material-aceite-zap');
-        if (zap && zapAceite) {
-          var zapCaixa = zapAceite.querySelector('input');
-          var verZap = function(){ var tem = zap.value.replace(/\\D/g, '').length > 0; zapAceite.hidden = !tem; zapCaixa.required = tem; if (!tem) zapCaixa.checked = false; };
-          zap.addEventListener('input', verZap); verZap();
-        }
         f.addEventListener('submit', function(ev){
           ev.preventDefault();
           var b = f.querySelector('button[type=submit]'), rotulo = b.textContent, d = new FormData(f);
           b.disabled = true; b.textContent = 'Enviando…'; r.removeAttribute('data-erro'); r.textContent = '';
           var o = origemDaVisita();
           fetch(f.action, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia', whatsapp: String(d.get('whatsapp') || ''), consentimento_whatsapp: d.get('consentimento_whatsapp') === '1', medicao: o.medicao, visita: o.visita }) })
+            body: JSON.stringify({ email: d.get('email'), site: d.get('site'), consentimento: d.get('consentimento') === '1', material: d.get('material'), origem: 'materia', aceite: 'unico', whatsapp: String(d.get('whatsapp') || ''), medicao: o.medicao, visita: o.visita }) })
             .then(function(x){ return x.json().catch(function(){ return {}; }); })
             .then(function(resp){
               if (resp && resp.ok) {

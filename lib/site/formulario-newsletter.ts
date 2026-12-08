@@ -21,6 +21,7 @@
  */
 
 import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
+import { TEXTO_DO_ACEITE_UNICO } from '@/lib/newsletter/materiais'
 
 /** A seção decorativa que está no ar hoje, reconhecida pela âncora abaixo. */
 const ABERTURA = '<section class="newsletter-section">'
@@ -56,6 +57,9 @@ export type Resultado =
  * estatística no aviso de cookies, `visita` (FUNCAO_ORIGEM_DA_VISITA, de
  * lib/newsletter/origem-da-visita.ts). É o que a tela da Newsletter compara
  * com o Google Ads.
+ *
+ * Aceite único (06/12/2026): uma caixa só, com TEXTO_DO_ACEITE_UNICO, que vale para o e-mail e, se a pessoa deixar
+ * o número, para o WhatsApp. O campo oculto `aceite=unico` diz à rota que o texto lido foi esse.
  */
 export function blocoLigado(urlDaRota: string): string {
   return `<section class="newsletter-section" ${MARCA}>
@@ -83,13 +87,10 @@ export function blocoLigado(urlDaRota: string): string {
           <input type="email" name="email" placeholder="Seu e-mail" autocomplete="email" required>
           <input type="tel" name="whatsapp" placeholder="Seu WhatsApp com DDD (opcional)" autocomplete="tel-national" inputmode="tel" maxlength="20">
           <button type="submit" class="btn">Quero Receber</button>
+          <input type="hidden" name="aceite" value="unico">
           <label class="newsletter-aceite">
             <input type="checkbox" name="consentimento" value="1" required>
-            <span>Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link presente em todas as mensagens.</span>
-          </label>
-          <label class="newsletter-aceite newsletter-aceite-zap">
-            <input type="checkbox" name="consentimento_whatsapp" value="1">
-            <span>Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar mensagens para este número pelo WhatsApp, com avisos de cursos, campanhas e orientações. Sei que posso pedir para parar a qualquer momento, respondendo à mensagem.</span>
+            <span>${TEXTO_DO_ACEITE_UNICO}</span>
           </label>
         </form>
         <p class="newsletter-recado" id="newsletter-recado" role="status" aria-live="polite"></p>
@@ -98,9 +99,6 @@ export function blocoLigado(urlDaRota: string): string {
       (function(){
         ${FUNCAO_ORIGEM_DA_VISITA}
         var f=document.getElementById('newsletter-form'),r=document.getElementById('newsletter-recado')
-        var z=f&&f.querySelector('input[name=whatsapp]'),za=f&&f.querySelector('.newsletter-aceite-zap'),zc=za&&za.querySelector('input')
-        function verZap(){if(!z||!za)return;var tem=/[0-9]/.test(z.value);za.hidden=!tem;zc.required=tem;if(!tem)zc.checked=false}
-        if(z)z.addEventListener('input',verZap);verZap()
         if(!f||!r||!window.fetch)return
         f.addEventListener('submit',function(ev){
           ev.preventDefault()
@@ -108,12 +106,12 @@ export function blocoLigado(urlDaRota: string): string {
           b.disabled=true;b.textContent='Enviando…';r.removeAttribute('data-erro');r.textContent=''
           var d=new FormData(f),o=origemDaVisita()
           fetch(f.action,{method:'POST',headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({nome:d.get('nome'),email:d.get('email'),site:d.get('site'),consentimento:d.get('consentimento')==='1',whatsapp:String(d.get('whatsapp')||''),consentimento_whatsapp:d.get('consentimento_whatsapp')==='1',medicao:o.medicao,visita:o.visita})})
+            body:JSON.stringify({nome:d.get('nome'),email:d.get('email'),site:d.get('site'),consentimento:d.get('consentimento')==='1',aceite:'unico',whatsapp:String(d.get('whatsapp')||''),medicao:o.medicao,visita:o.visita})})
             .then(function(x){return x.json().catch(function(){return{}})})
             .then(function(resp){
               if(resp&&resp.ok){
                 try{if(typeof window.gtag==='function'){window.gtag('event','material_pedido',{origem:'home',tipo:'newsletter'});if(/[0-9]/.test(String(d.get('whatsapp')||'')))window.gtag('event','whatsapp_deixado',{origem:'home'})}}catch(e){}
-                r.textContent=resp.recado||'Inscrição feita! Você passa a receber as nossas novidades no seu e-mail.';f.reset();verZap()}
+                r.textContent=resp.recado||'Inscrição feita! Você passa a receber as nossas novidades no seu e-mail.';f.reset()}
               else{r.setAttribute('data-erro','1');r.textContent=(resp&&resp.erro)||'Não foi possível concluir agora. Tente de novo.'}
             })
             .catch(function(){r.setAttribute('data-erro','1');r.textContent='Não foi possível concluir agora. Confira sua conexão e tente de novo.'})

@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { TEXTO_DO_ACEITE_UNICO } from './materiais'
 
 /**
  * As regras da inscrição, separadas de onde ela acontece.
@@ -14,11 +15,12 @@ import { randomBytes } from 'node:crypto'
  * lista: se amanhã a redação mudar a redação do aviso, o que foi aceito ontem
  * continua registrado como era. É isso que a LGPD pede para poder provar o
  * consentimento — e é por isso que ele não pode ser montado na tela.
+ *
+ * Desde 06/12/2026 é o ACEITE ÚNICO (lib/newsletter/materiais.ts): uma caixa só, que autoriza o e-mail e, para quem
+ * informa o celular, o WhatsApp. Os textos de antes, das duas caixas, continuam lá para os pedidos das páginas que
+ * ainda não foram publicadas de novo.
  */
-export const TEXTO_DO_CONSENTIMENTO =
-  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu '
-  + 'e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista '
-  + 'a qualquer momento pelo link presente em todas as mensagens.'
+export const TEXTO_DO_CONSENTIMENTO = TEXTO_DO_ACEITE_UNICO
 
 /**
  * De onde veio a inscrição: o valor gravado em `newsletter_inscritos.origem`.
@@ -106,13 +108,11 @@ export function normalizarNome(bruto: unknown): string {
     .slice(0, 80)
 }
 
-/**
- * O texto que a pessoa aceita ao deixar o WhatsApp (29/11/2026).
- *
- * É uma autorização à parte da do e-mail: são dois canais, e quem autoriza um não autorizou o outro. A caixa do site
- * (scripts/gerar_institucional.py, lá) mostra este texto letra por letra, e uma cópia fica gravada na linha da pessoa.
- */
-export { TEXTO_DO_CONSENTIMENTO_WHATSAPP } from './materiais'
+/** Os textos das duas caixas de antes do aceite único, para os pedidos de página antiga (lib/newsletter/materiais.ts). */
+export { TEXTO_ANTIGO_DO_CONSENTIMENTO, TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP, aceiteAntigoDoMaterial } from './materiais'
+
+/** O formulário novo, de uma caixa só, manda `aceite=unico`. Sem o campo, o pedido veio de uma página de duas caixas. */
+export const ehAceiteUnico = (valor: unknown) => valor === 'unico'
 
 /**
  * Normaliza um número de WhatsApp brasileiro.

@@ -2,7 +2,7 @@
  * Confere a normalização do WhatsApp das caixas de material e as colunas novas do CSV (29/11/2026).
  * Rodar: npx tsx scripts/conferir-newsletter-whatsapp.ts
  */
-import { normalizarWhatsapp, TEXTO_DO_CONSENTIMENTO_WHATSAPP } from '../lib/newsletter/inscricao'
+import { normalizarWhatsapp, TEXTO_DO_CONSENTIMENTO, TEXTO_ANTIGO_DO_CONSENTIMENTO, TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP, ehAceiteUnico } from '../lib/newsletter/inscricao'
 import { montarCsv } from '../lib/newsletter/csv'
 import { KIT_DE_EMERGENCIA, MANUAL_DE_IDENTIDADE, urlDaListaDaFamilia } from '../lib/newsletter/materiais'
 import { emailDoMaterial } from '../lib/newsletter/modelo'
@@ -36,7 +36,9 @@ igual('texto', normalizarWhatsapp('não tenho'), null)
 igual('não é texto', normalizarWhatsapp(21987654321), null)
 // O que sai tem de passar na regra do banco (a migração cvrj_newsletter_whatsapp).
 igual('formato do banco', /^55[1-9][1-9]9[0-9]{8}$/.test(normalizarWhatsapp('21 98765-4321') ?? ''), true)
-igual('o aceite cita o canal', TEXTO_DO_CONSENTIMENTO_WHATSAPP.includes('WhatsApp'), true)
+igual('o aceite único cita os dois canais e como sair de cada um', TEXTO_DO_CONSENTIMENTO.includes('e-mail') && TEXTO_DO_CONSENTIMENTO.includes('WhatsApp') && TEXTO_DO_CONSENTIMENTO.includes('link presente nos e-mails') && TEXTO_DO_CONSENTIMENTO.includes('respondendo à mensagem'), true)
+igual('os textos antigos continuam separados: o do e-mail não cita o WhatsApp', !TEXTO_ANTIGO_DO_CONSENTIMENTO.includes('WhatsApp') && TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP.includes('WhatsApp'), true)
+igual('só o valor exato marca o aceite único', [ehAceiteUnico('unico'), ehAceiteUnico(''), ehAceiteUnico(undefined), ehAceiteUnico(true)].join(), 'true,false,false,false')
 
 const base = { email: 'a@b.org', nome: 'Ana', estado: 'confirmado', origem: 'materia', created_at: '2026-11-29T12:00:00Z', confirmado_em: null, descadastrado_em: null, consentimento_texto: 't', consentimento_ip: null }
 const csv = montarCsv([{ ...base, whatsapp: '5521987654321', whatsapp_consentido_em: '2026-11-29T12:00:00Z', whatsapp_consentimento_texto: 'x' }, base])

@@ -55,12 +55,42 @@
 const SITE = 'https://cruzvermelhariodejaneiro.org'
 
 /**
- * O texto que a pessoa aceita ao deixar o WhatsApp (29/11/2026). Mora aqui, no módulo puro, porque as caixas do site
- * (que também rodam no navegador, na prévia) mostram este texto e a rota grava a mesma constante.
+ * O ACEITE ÚNICO (06/12/2026, decisão da filial: uma caixa só em todo formulário).
+ *
+ * Até aqui cada formulário tinha uma caixa para o e-mail e outra para o WhatsApp. Agora a pessoa marca uma caixa só,
+ * obrigatória, que autoriza os dois canais; o WhatsApp só vale para quem informa o celular. Mora aqui, no módulo puro,
+ * porque as caixas do site (que também rodam no navegador, na prévia) mostram este texto e a rota grava a mesma
+ * constante. O cadastro da Campanha do Desengasgo (lib/captacao/estabelecimentos.ts) e o cadastro de voluntário do
+ * site terminam o aceite deles com este mesmo texto, letra por letra: é ele que fica gravado na linha da newsletter.
  */
-export const TEXTO_DO_CONSENTIMENTO_WHATSAPP =
+const COMO_SAIR = 'Posso sair a qualquer momento, pelo link presente nos e-mails ou respondendo à mensagem no WhatsApp.'
+export const TEXTO_DO_ACEITE_UNICO =
+  'Autorizo a Cruz Vermelha Brasileira Rio de Janeiro a enviar notícias, campanhas e informações sobre cursos para o meu e-mail '
+  + `e, quando eu informar o celular, pelo WhatsApp. ${COMO_SAIR}`
+
+/** O aceite único da caixa de um material: o arquivo primeiro, depois as notícias, pelos dois canais. */
+const INICIO_DO_MATERIAL = 'Autorizo a Cruz Vermelha Brasileira Rio de Janeiro a enviar para o meu e-mail '
+const FIM_DO_MATERIAL = ` e, depois, notícias, campanhas e informações sobre cursos, por e-mail e, quando eu informar o celular, pelo WhatsApp. ${COMO_SAIR}`
+const aceiteDoMaterial = (oQue: string) => `${INICIO_DO_MATERIAL}${oQue}${FIM_DO_MATERIAL}`
+
+/**
+ * Os textos de ANTES do aceite único. Não aparecem mais em página nova, mas as páginas já publicadas (as matérias e
+ * os guias são arquivos estáticos, regravados um a um) continuam mostrando as duas caixas até serem publicadas de
+ * novo. O formulário novo manda `aceite=unico`; pedido sem esse campo veio de página antiga, e a rota grava o texto
+ * que aquela página mostrava. Quando nenhuma página antiga restar no ar, estes três saem.
+ */
+export const TEXTO_ANTIGO_DO_CONSENTIMENTO =
+  'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu '
+  + 'e-mail notícias, campanhas e informações sobre cursos. Sei que posso sair da lista '
+  + 'a qualquer momento pelo link presente em todas as mensagens.'
+export const TEXTO_ANTIGO_DO_CONSENTIMENTO_WHATSAPP =
   'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar mensagens para este número pelo WhatsApp, '
   + 'com avisos de cursos, campanhas e orientações. Sei que posso pedir para parar a qualquer momento, respondendo à mensagem.'
+export function aceiteAntigoDoMaterial(material: Pick<Material, 'consentimento'>): string {
+  const oQue = material.consentimento.slice(INICIO_DO_MATERIAL.length, -FIM_DO_MATERIAL.length)
+  return `Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail ${oQue} e, depois, notícias, campanhas e `
+    + 'informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link presente em todas as mensagens.'
+}
 
 export type Material = {
   /** Vai no formulário, no link do e-mail e no evento de medição. Só letras minúsculas, números e hífen. */
@@ -102,10 +132,7 @@ export const KIT_DE_EMERGENCIA: Material = {
   arquivo: `${SITE}/kit-de-emergencia/kit-de-emergencia-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/kit-de-emergencia/#baixar`,
   rotuloDoGuia: 'guia do kit de emergência',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail a lista do kit de '
-    + 'emergência e, depois, notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer '
-    + 'momento pelo link presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('a lista do kit de emergência'),
   recado: 'Pronto! A lista vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar a lista em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. A lista também está no guia do kit de emergência, no nosso site.',
   evento: 'kit_pedir',
@@ -126,10 +153,7 @@ export const MANUAL_DE_IDENTIDADE: Material = {
   arquivo: `${SITE}/manual-de-identidade/manual-de-identidade-institucional-cruz-vermelha-brasileira.pdf`,
   guia: `${SITE}/manual-de-identidade/#baixar`,
   rotuloDoGuia: 'página do manual de identidade',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o Manual de Identidade '
-    + 'Institucional e, depois, notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer '
-    + 'momento pelo link presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o Manual de Identidade Institucional'),
   recado: 'Pronto! O manual vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o manual em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O manual também está na página do manual de identidade, no nosso site.',
   evento: 'manual_pedir',
@@ -150,10 +174,7 @@ export const KIT_DE_PRIMEIROS_SOCORROS: Material = {
   arquivo: `${SITE}/kit-de-primeiros-socorros/kit-de-primeiros-socorros-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/kit-de-primeiros-socorros/#baixar`,
   rotuloDoGuia: 'guia do kit de primeiros socorros',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail a lista do kit de '
-    + 'primeiros socorros e, depois, notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a '
-    + 'qualquer momento pelo link presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('a lista do kit de primeiros socorros'),
   recado: 'Pronto! A lista vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar a lista em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. A lista também está no guia do kit de primeiros socorros, no nosso site.',
   evento: 'primeiros_socorros_pedir',
@@ -175,10 +196,7 @@ export const KIT_LEI_LUCAS: Material = {
   arquivo: `${SITE}/lei-lucas-para-escolas/lei-lucas-para-escolas-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/lei-lucas-para-escolas/#baixar`,
   rotuloDoGuia: 'guia da Lei Lucas para escolas',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o kit Lei Lucas para escolas '
-    + 'e, depois, notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo '
-    + 'link presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o kit Lei Lucas para escolas'),
   recado: 'Pronto! O kit vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o kit em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O kit também está no guia da Lei Lucas para escolas, no nosso site.',
   evento: 'leilucas_pedir',
@@ -199,10 +217,7 @@ export const ROTEIRO_PLANO_DE_CONTINGENCIA: Material = {
   arquivo: `${SITE}/plano-de-contingencia/plano-de-contingencia-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/plano-de-contingencia/#baixar`,
   rotuloDoGuia: 'guia do plano de contingência',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o roteiro do plano de '
-    + 'contingência e, depois, notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer '
-    + 'momento pelo link presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o roteiro do plano de contingência'),
   recado: 'Pronto! O roteiro vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o roteiro em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O roteiro também está no guia do plano de contingência, no nosso site.',
   evento: 'contingencia_pedir',
@@ -223,10 +238,7 @@ export const MOCHILA_DE_EMERGENCIA: Material = {
   arquivo: `${SITE}/mochila-de-emergencia/mochila-de-emergencia-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/mochila-de-emergencia/#baixar`,
   rotuloDoGuia: 'guia da mochila de emergência',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail a lista da mochila de emergência e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('a lista da mochila de emergência'),
   recado: 'Pronto! A lista vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar a lista em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. A lista também está no guia da mochila de emergência, no nosso site.',
   evento: 'mochila_pedir',
@@ -247,10 +259,7 @@ export const QUANDO_LIGAR_192: Material = {
   arquivo: `${SITE}/quando-ligar-192/quando-ligar-192-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/quando-ligar-192/#baixar`,
   rotuloDoGuia: 'guia Quando ligar 192',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz Quando ligar 192 e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz Quando ligar 192'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia Quando ligar 192, no nosso site.',
   evento: 'quandoligar_pedir',
@@ -271,10 +280,7 @@ export const VERAO_SEGURO: Material = {
   arquivo: `${SITE}/verao-seguro/verao-seguro-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/verao-seguro/#baixar`,
   rotuloDoGuia: 'guia Verão seguro no Rio',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia Verão seguro no Rio e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia Verão seguro no Rio'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia Verão seguro no Rio, no nosso site.',
   evento: 'verao_pedir',
@@ -295,10 +301,7 @@ export const PLANO_FAMILIAR: Material = {
   arquivo: `${SITE}/plano-familiar-de-emergencia/plano-familiar-de-emergencia-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/plano-familiar-de-emergencia/#baixar`,
   rotuloDoGuia: 'guia do plano familiar de emergência',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail a ficha do plano familiar de emergência e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('a ficha do plano familiar de emergência'),
   recado: 'Pronto! A ficha vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar a ficha em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. A ficha também está no guia do plano familiar de emergência, no nosso site.',
   evento: 'planofamiliar_pedir',
@@ -319,10 +322,7 @@ export const GUIA_DO_CUIDADOR: Material = {
   arquivo: `${SITE}/cuidador-de-idosos/cuidador-de-idosos-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/cuidador-de-idosos/#baixar`,
   rotuloDoGuia: 'guia do cuidador de idosos',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia do cuidador de idosos e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia do cuidador de idosos'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia do cuidador de idosos, no nosso site.',
   evento: 'cuidador_pedir',
@@ -343,10 +343,7 @@ export const ACIDENTES_EM_CASA: Material = {
   arquivo: `${SITE}/acidentes-em-casa/acidentes-em-casa-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/acidentes-em-casa/#baixar`,
   rotuloDoGuia: 'guia Acidentes em casa',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz Acidentes em casa e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz Acidentes em casa'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia Acidentes em casa, no nosso site.',
   evento: 'acidentes_pedir',
@@ -367,10 +364,7 @@ export const CARTAZ_DA_CRUZ_VERMELHA: Material = {
   arquivo: `${SITE}/cartaz-da-cruz-vermelha/cartaz-da-cruz-vermelha-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/cartaz-da-cruz-vermelha/#baixar`,
   rotuloDoGuia: 'guia A Cruz Vermelha em uma página',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz A Cruz Vermelha em uma página e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz A Cruz Vermelha em uma página'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia A Cruz Vermelha em uma página, no nosso site.',
   evento: 'movimento_pedir',
@@ -391,10 +385,7 @@ export const CHECKLIST_DENGUE: Material = {
   arquivo: `${SITE}/checklist-dengue/checklist-dengue-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/checklist-dengue/#baixar`,
   rotuloDoGuia: 'guia do checklist contra a dengue',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o checklist contra a dengue e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o checklist contra a dengue'),
   recado: 'Pronto! O checklist vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o checklist em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O checklist também está no guia do checklist contra a dengue, no nosso site.',
   evento: 'dengue_pedir',
@@ -415,10 +406,7 @@ export const GUIA_DO_BOMBEIRO_CIVIL: Material = {
   arquivo: `${SITE}/guia-do-bombeiro-civil/guia-do-bombeiro-civil-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/guia-do-bombeiro-civil/#baixar`,
   rotuloDoGuia: 'guia do bombeiro civil',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia do bombeiro civil e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia do bombeiro civil'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia do bombeiro civil, no nosso site.',
   evento: 'bombeirocivil_pedir',
@@ -439,10 +427,7 @@ export const GUIA_DOS_CURSOS: Material = {
   arquivo: `${SITE}/guia-dos-cursos/guia-dos-cursos-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/guia-dos-cursos/#baixar`,
   rotuloDoGuia: 'guia dos cursos',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia dos cursos e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia dos cursos'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia dos cursos, no nosso site.',
   evento: 'guiacursos_pedir',
@@ -463,10 +448,7 @@ export const ONDE_BUSCAR_AJUDA: Material = {
   arquivo: `${SITE}/onde-buscar-ajuda/onde-buscar-ajuda-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/onde-buscar-ajuda/#baixar`,
   rotuloDoGuia: 'guia Onde buscar ajuda',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz Onde buscar ajuda e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz Onde buscar ajuda'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia Onde buscar ajuda, no nosso site.',
   evento: 'ajuda_pedir',
@@ -487,10 +469,7 @@ export const RCP_E_HEIMLICH: Material = {
   arquivo: `${SITE}/rcp-e-manobra-de-heimlich/rcp-e-manobra-de-heimlich-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/rcp-e-manobra-de-heimlich/#baixar`,
   rotuloDoGuia: 'guia RCP e manobra de Heimlich',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz RCP e manobra de Heimlich e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz RCP e manobra de Heimlich'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia RCP e manobra de Heimlich, no nosso site.',
   evento: 'rcp_pedir',
@@ -511,10 +490,7 @@ export const INTOXICACAO_ALIMENTAR: Material = {
   arquivo: `${SITE}/intoxicacao-alimentar/intoxicacao-alimentar-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/intoxicacao-alimentar/#baixar`,
   rotuloDoGuia: 'guia da intoxicação alimentar',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da intoxicação alimentar e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da intoxicação alimentar'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da intoxicação alimentar, no nosso site.',
   evento: 'intoxicacao_pedir',
@@ -535,10 +511,7 @@ export const FEBRE_EM_CRIANCA: Material = {
   arquivo: `${SITE}/febre-em-crianca/febre-em-crianca-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/febre-em-crianca/#baixar`,
   rotuloDoGuia: 'guia da febre em criança',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da febre em criança e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da febre em criança'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da febre em criança, no nosso site.',
   evento: 'febre_pedir',
@@ -559,10 +532,7 @@ export const PRESSAO_ALTA_E_BAIXA: Material = {
   arquivo: `${SITE}/pressao-alta-e-pressao-baixa/pressao-alta-e-pressao-baixa-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/pressao-alta-e-pressao-baixa/#baixar`,
   rotuloDoGuia: 'guia da pressão alta e da pressão baixa',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da pressão alta e da pressão baixa e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da pressão alta e da pressão baixa'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da pressão alta e da pressão baixa, no nosso site.',
   evento: 'pressao_pedir',
@@ -583,10 +553,7 @@ export const QUEIMADURAS: Material = {
   arquivo: `${SITE}/queimaduras/queimaduras-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/queimaduras/#baixar`,
   rotuloDoGuia: 'guia das queimaduras',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o cartaz das queimaduras e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o cartaz das queimaduras'),
   recado: 'Pronto! O cartaz vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o cartaz em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O cartaz também está no guia das queimaduras, no nosso site.',
   evento: 'queimaduras_pedir',
@@ -611,10 +578,7 @@ export const EL_NINO: Material = {
   arquivo: `${SITE}/el-nino/el-nino-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/el-nino/#baixar`,
   rotuloDoGuia: 'guia do El Niño',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia El Niño: como se preparar e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia El Niño: como se preparar'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia do El Niño, no nosso site.',
   evento: 'elnino_pedir',
@@ -639,10 +603,7 @@ export const CURSO_DE_PRIMEIROS_SOCORROS: Material = {
   arquivo: `${SITE}/curso-de-primeiros-socorros/curso-de-primeiros-socorros-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/curso-de-primeiros-socorros/#baixar`,
   rotuloDoGuia: 'guia do curso de primeiros socorros',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia para escolher um curso de primeiros socorros e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia para escolher um curso de primeiros socorros'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia do curso de primeiros socorros, no nosso site.',
   evento: 'cursosocorros_pedir',
@@ -663,10 +624,7 @@ export const CURSO_DE_CUIDADOR_DE_IDOSOS: Material = {
   arquivo: `${SITE}/curso-de-cuidador-de-idosos/curso-de-cuidador-de-idosos-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/curso-de-cuidador-de-idosos/#baixar`,
   rotuloDoGuia: 'guia do curso de cuidador de idosos',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia para escolher um curso de cuidador de idosos e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia para escolher um curso de cuidador de idosos'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia do curso de cuidador de idosos, no nosso site.',
   evento: 'cursocuidador_pedir',
@@ -687,10 +645,7 @@ export const PROFISSAO_CUIDADOR_DE_IDOSOS: Material = {
   arquivo: `${SITE}/profissao-cuidador-de-idosos/profissao-cuidador-de-idosos-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/profissao-cuidador-de-idosos/#baixar`,
   rotuloDoGuia: 'guia da profissão de cuidador de idosos',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da profissão de cuidador de idosos e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da profissão de cuidador de idosos'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da profissão de cuidador de idosos, no nosso site.',
   evento: 'profcuidador_pedir',
@@ -711,10 +666,7 @@ export const CURSO_DE_BOMBEIRO_CIVIL: Material = {
   arquivo: `${SITE}/curso-de-bombeiro-civil/curso-de-bombeiro-civil-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/curso-de-bombeiro-civil/#baixar`,
   rotuloDoGuia: 'guia da profissão de bombeiro civil',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da profissão de bombeiro civil e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da profissão de bombeiro civil'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da profissão de bombeiro civil, no nosso site.',
   evento: 'cursobombeiro_pedir',
@@ -735,10 +687,7 @@ export const BRIGADA_DE_INCENDIO: Material = {
   arquivo: `${SITE}/brigada-de-incendio/brigada-de-incendio-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/brigada-de-incendio/#baixar`,
   rotuloDoGuia: 'guia da brigada de incêndio',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da brigada de incêndio e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da brigada de incêndio'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da brigada de incêndio, no nosso site.',
   evento: 'brigada_pedir',
@@ -759,10 +708,7 @@ export const COMO_SER_SOCORRISTA: Material = {
   arquivo: `${SITE}/como-ser-socorrista/como-ser-socorrista-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/como-ser-socorrista/#baixar`,
   rotuloDoGuia: 'guia Como ser socorrista',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia Como ser socorrista e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia Como ser socorrista'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia Como ser socorrista, no nosso site.',
   evento: 'socorrista_pedir',
@@ -783,10 +729,7 @@ export const CURSO_DE_BABA: Material = {
   arquivo: `${SITE}/curso-de-baba/curso-de-baba-cruz-vermelha-rj.pdf`,
   guia: `${SITE}/curso-de-baba/#baixar`,
   rotuloDoGuia: 'guia da babá e do cuidador infantil',
-  consentimento:
-    'Autorizo a Cruz Vermelha Brasileira — Filial Rio de Janeiro a enviar para o meu e-mail o guia da babá e do cuidador infantil e, depois, '
-    + 'notícias, campanhas e informações sobre cursos. Sei que posso sair da lista a qualquer momento pelo link '
-    + 'presente em todas as mensagens.',
+  consentimento: aceiteDoMaterial('o guia da babá e do cuidador infantil'),
   recado: 'Pronto! O guia vai para o seu e-mail em instantes. Abra a mensagem e toque em “Baixar o guia em PDF”. Confira também a caixa de spam.',
   recadoSemEnvio: 'Recebemos o seu pedido, mas o nosso envio de e-mail está fora do ar agora. O guia também está no guia da babá e do cuidador infantil, no nosso site.',
   evento: 'baba_pedir',
