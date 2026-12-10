@@ -44,7 +44,7 @@ dia, motivo em texto livre, nonce, id de origem.
 1. **Cadeia de hashes por fluxo** em `auditoria.eventos`, só de acréscimo, conferida todo dia.
 2. **Lote diário**: árvore de Merkle das folhas dos itens, **hash das cabeças das cadeias** e
    compromisso encadeado ao lote anterior. O manifesto é assinado com Ed25519 e carimbado por uma
-   autoridade RFC 3161 (FreeTSA); o compromisso é ancorado no Bitcoin pelo OpenTimestamps
+   autoridade RFC 3161 (FreeTSA; se ela falhar, DigiCert ou Sectigo, de reserva); o compromisso é ancorado no Bitcoin pelo OpenTimestamps
    (reaproveitando `lib/oficios/ots.ts` e `lib/oficios/carimbo.ts`). **Cada item tem prova própria**
    (`.ots` com o caminho de Merkle), conferível no cliente oficial do OpenTimestamps sem depender da
    filial. Como o lote ancora também as cabeças das cadeias, reescrever a história de forma coerente
@@ -223,7 +223,7 @@ AFTER, por linha; falha vira linha em `auditoria.falhas` e a operação principa
     certificado).
 - **Crons** (`vercel.json`, `Bearer CRON_SECRET`):
   - `/api/auditoria/diaria` (08h UTC): sincroniza, confere a cadeia, fecha o lote de ontem, assina,
-    carimba (FreeTSA e calendários do OpenTimestamps) e publica.
+    carimba (FreeTSA, com DigiCert e Sectigo de reserva, e calendários do OpenTimestamps) e publica.
   - `/api/auditoria/provas` (14h UTC): pergunta aos calendários se o lote já entrou num bloco
     (confirma pela raiz de Merkle do bloco num explorador) e republica o `.ots`.
   - Falha na conferência, falha de registro ou erro de lote vira aviso à administração por
@@ -249,7 +249,8 @@ AFTER, por linha; falha vira linha em `auditoria.falhas` e a operação principa
   botões de conferir, sincronizar e fechar o lote agora.
 - **Variáveis novas:** `AUDITORIA_CHAVE_PRIVADA` (Ed25519 PKCS#8 PEM; sem ela, os lotes ficam sem
   assinatura até ela chegar), `AUDITORIA_SEGREDO` (HMAC do limite; na falta, derivado da chave de
-  serviço), `AUDITORIA_ABERTA` (`1` na abertura) e `AUDITORIA_TSA_URL` (opcional; padrão FreeTSA).
+  serviço), `AUDITORIA_ABERTA` (`1` na abertura) e `AUDITORIA_TSA_URL` (opcional; padrão FreeTSA) e
+  `AUDITORIA_TSA_RESERVAS` (opcional; padrão DigiCert e Sectigo, tentadas quando a principal falha).
   Espelho: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (token só com leitura e
   escrita de objetos no bucket da trilha) e `R2_BUCKET_TRILHA` (`cvrj-trilha`).
 
@@ -259,6 +260,16 @@ conferência, lote, assinatura, FreeTSA e calendários reais), arquivos publicad
 idempotência. O espelho foi testado no R2 de verdade (bucket de testes): bytes iguais aos do site,
 `.ots` pendente fora do registro, divergência acusada sem sobrescrever e aviso à administração; a
 trava responde HTTP 409 `ObjectLockedByBucketPolicy` a quem tenta apagar ou trocar.
+
+**Reserva do carimbo de tempo (10/12/2026).** A FreeTSA passou a responder 500 a todo pedido, e os
+lotes de 06 a 09/12 ficaram sem `.tsr` (fechados, assinados, ancorados no Bitcoin e publicados; só o
+carimbo RFC 3161 pendente). Desde então `carimbarTempo` tenta a principal e, se ela falhar, as
+reservas na ordem (DigiCert, depois Sectigo; `AUDITORIA_TSA_RESERVAS` troca a lista). Cada
+autoridade tem 8 s, e a que falhou vai para o fim da fila por dez minutos, para os outros lotes da
+rodada não esperarem por ela. O passo do lote, na tela, diz qual autoridade emitiu. O carimbo de
+reserva se confere com as raízes do sistema operacional, e não com os certificados da FreeTSA: a
+página `/verificar/` do site ensina os dois comandos e como ver quem emitiu. Conferência:
+`npx tsx scripts/conferir-carimbo-de-tempo.ts` (não toca no banco).
 
 ## 5. Transparência e canais oficiais
 

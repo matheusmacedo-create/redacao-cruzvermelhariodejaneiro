@@ -9,7 +9,7 @@ import { notificar } from '@/lib/notificacoes/servidor'
 import { assinarManifesto, type ChaveDaTrilha } from './assinatura'
 import { obterChaveDaTrilha } from './chave'
 import { arquivosDoLote, espelharChave, espelharIndice, espelharLote, espelhoConfigurado, type LoteParaEspelhar } from './espelho'
-import { carimbarTempo } from './tsa'
+import { carimbarTempo, nomeDaAutoridade } from './tsa'
 
 /**
  * As rotinas da trilha (docs/auditoria-publica.md §4), chamadas pelos crons:
@@ -121,7 +121,11 @@ async function processarPendentes(admin: Admin, resumo: ResumoDaRotina, inicio: 
         if (e) throw e
         // Outra rodada (o botão manual junto do cron) carimbou antes: vale o que está no banco,
         // que a próxima publicação leva. Este aqui não é publicado.
-        if (gravou) { l.tsr = tsr; r.passos.push(`carimbo de tempo (${c.horario.toISOString()})`) }
+        if (gravou) {
+          l.tsr = tsr
+          const reserva = c.falhas.length ? `, pela reserva: ${c.falhas.join(' e ')}` : ''
+          r.passos.push(`carimbo de tempo (${c.horario.toISOString()}, ${nomeDaAutoridade(c.autoridade)}${reserva})`)
+        }
       } catch (causa) { await falhou('carimbo de tempo', causa) }
     }
 

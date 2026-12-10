@@ -83,6 +83,7 @@ Settings → Environment Variables. Aqui só existem nomes.
 | `AUDITORIA_SEGREDO` | server | **segredo**, opcional — HMAC do limite da consulta pública; na falta, derivado da chave de serviço |
 | `AUDITORIA_ABERTA` | server | `1` só na abertura da trilha: tira o `noindex` das páginas de transparência e canais oficiais |
 | `AUDITORIA_TSA_URL` | server | opcional — autoridade de carimbo de tempo RFC 3161 (padrão: FreeTSA) |
+| `AUDITORIA_TSA_RESERVAS` | server | opcional — autoridades de reserva, separadas por vírgula, tentadas na ordem quando a principal falha (padrão: DigiCert e Sectigo; vazia ou `nenhuma` desliga a reserva) |
 | `R2_ACCOUNT_ID` `R2_ACCESS_KEY_ID` `R2_SECRET_ACCESS_KEY` | server | **segredo** — token do Cloudflare R2 só com leitura e escrita de objetos nos buckets da trilha e do acervo; sem elas, o espelho da trilha e o acervo ficam desligados (§7.9, §7.10, `docs/armazenamento-r2.md`) |
 | `R2_BUCKET_TRILHA` | server | bucket do espelho da trilha (`cvrj-trilha`) |
 | `GOOGLE_SAFE_BROWSING_KEY` | server | opcional — reserva da chave do Safe Browsing (o lugar preferido é Configurações → Integrações); sem ela, os links não são conferidos (§8.4) |
@@ -1032,7 +1033,7 @@ onde ele veio). **Ativo em produção desde 25/09/2026, em lançamento oculto**:
   Trilha pública — nasce no servidor, vai direto ao cofre, só a impressão digital volta. Não se troca
   pela tela.
 - **Rotinas** (`vercel.json`): `/api/auditoria/diaria` (confere a cadeia, fecha, assina, carimba na
-  FreeTSA e no OpenTimestamps, publica em `/verificar/lotes/` no site) e `/api/auditoria/provas`
+  FreeTSA (com DigiCert e Sectigo de reserva, `lib/auditoria/tsa.ts`) e no OpenTimestamps, publica em `/verificar/lotes/` no site) e `/api/auditoria/provas`
   (confirmação no Bitcoin). Lógica em `lib/auditoria/rotina.ts`.
 - **Consulta pública**: `/api/publico/verificar` (+ `/prova`, `/conteudo`), com CORS só para o
   site, limite por hora com HMAC do IP e fora do `proxy`. Consumida pela página
