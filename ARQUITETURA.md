@@ -4292,6 +4292,20 @@ caladas, a partir do milésimo lançamento.
 ou vira uma contagem (`count: 'exact', head: true`) ou uma soma no SQL. Listas
 para a tela podem ter teto, desde que a tela diga que cortou.
 
+### 10.9 Valor importado de arquivo `'use client'` não existe no servidor
+
+Página ou rota (servidor) que importa de um arquivo `'use client'` qualquer coisa que não seja
+componente ou tipo recebe uma **referência**, não o valor: a lista não é lista, a função não roda. O
+`tsc` e o `build` passam; só estoura quando a linha é executada. Em `/captacao`, a página conferia o
+`?aba=` com `ABAS_VALIDAS`, exportada pelo painel (`'use client'`): abrir a tela funcionava, mas trocar
+de aba põe `?aba=` no endereço, e o salvar seguinte (que redesenha a página no servidor) caía em
+"Algo deu errado" com `ABAS_VALIDAS.includes is not a function`. O lançamento já estava gravado, e
+quem tentava de novo lançava em dobro. Em 06/12/2026 o mesmo sintoma foi tratado como demora do FTP
+(`maxDuration`), sem ser.
+
+**A regra:** constante, lista ou função que o servidor e a tela usam mora num módulo sem
+`'use client'` (em `lib/`), e os dois importam de lá (`lib/captacao/abas.ts`).
+
 ## 11. O que ainda não existe
 
 - **Suíte de testes das páginas do site** — a conferência (render com exemplos,

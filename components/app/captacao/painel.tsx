@@ -18,9 +18,8 @@ import { Estabelecimentos } from './estabelecimentos'
 import { ContatoDepoisDoCartaz, type ContatoNaTela } from './contato'
 import { LeiturasDoQr, type LeiturasNaTela } from './leituras'
 import type { EstabelecimentoNoBanco, WhatsappDaCampanha } from '@/lib/captacao/estabelecimentos'
+import type { Aba } from '@/lib/captacao/abas'
 
-export type Aba = 'resumo' | 'estabelecimentos' | 'leituras' | 'contato' | 'apoiadores' | 'entregas' | 'cronograma' | 'dinheiro' | 'pedidos' | 'metas'
-export const ABAS_VALIDAS: Aba[] = ['resumo', 'estabelecimentos', 'leituras', 'contato', 'apoiadores', 'entregas', 'cronograma', 'dinheiro', 'pedidos', 'metas']
 
 export type PropostaNaTela = {
   id: string; empresa: string; cnpj: string | null; contato: string; email: string; telefone: string
