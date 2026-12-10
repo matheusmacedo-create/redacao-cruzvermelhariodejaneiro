@@ -2,7 +2,8 @@ import { ShieldAlert, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/app/page-header'
 import { AbasDaArea } from '@/components/app/abas-da-area'
 import { Card } from '@/components/ui/card'
-import { ABAS_VALIDAS, PainelDaCaptacao, type Aba, type PropostaNaTela } from '@/components/app/captacao/painel'
+import { PainelDaCaptacao, type PropostaNaTela } from '@/components/app/captacao/painel'
+import { ehAba, type Aba } from '@/lib/captacao/abas'
 import { requireWorkspace } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { pode } from '@/lib/permissoes'
@@ -26,7 +27,7 @@ export const metadata = { title: tituloDaArea('/captacao') }
 export const dynamic = 'force-dynamic'
 
 // As ações desta tela regravam a página /desengasgo/ no site por FTP (publicarCampanha), o que pode passar do
-// tempo padrão: sem isto a página sobe, mas a resposta cai e a tela mostra "Algo deu errado" (06/12/2026).
+// tempo padrão. (O "Algo deu errado" depois de salvar, de 06 e 10/12/2026, tinha outra causa: ARQUITETURA §10.9.)
 export const maxDuration = 120
 
 const CAMPANHA: SlugDaCampanha = 'desengasgo'
@@ -125,7 +126,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     console.warn('[captacao] número da campanha:', causa instanceof Error ? causa.message : causa)
   }
 
-  const abaInicial: Aba = typeof aba === 'string' && (ABAS_VALIDAS as string[]).includes(aba) ? (aba as Aba) : 'resumo'
+  const abaInicial: Aba = ehAba(aba) ? aba : 'resumo'
 
   return (
     <div>
