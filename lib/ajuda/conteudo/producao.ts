@@ -814,7 +814,7 @@ const ACERVO: GuiaDaArea = {
         {
           alvo: 'acervo.triagem-abas',
           titulo: 'Aguardando e descartadas',
-          texto: '“Aguardando” é a fila: o que ainda espera a sua decisão. “Descartadas” guarda o que saiu da fila, com o botão “Desfazer” para voltar atrás.',
+          texto: '“Aguardando” é a fila: o que ainda espera a sua decisão. O arquivo que está ali já está guardado no Google Drive (o selo “no Drive” do cartão e o passo 1 do alto da tela dizem isso) e pode esperar o tempo que precisar. “Descartadas” guarda o que saiu da fila, com o botão “Desfazer” para voltar atrás.',
         },
         {
           alvo: 'acervo.triagem-grade',
