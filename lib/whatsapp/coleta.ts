@@ -1,8 +1,9 @@
 import 'server-only'
 import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { obterChave } from '@/lib/integracoes/chaves'
 import { ErroDoGoogle, emailDaContaDeServico, tokenDaContaDeServico } from '@/lib/google/conta-de-servico'
-import { driveConectado, garantirPasta, tokenDaConexaoDoDrive } from '@/lib/google/drive'
+import { driveConectado, esquecerTokenDoDrive, garantirPasta, tokenDaConexaoDoDrive } from '@/lib/google/drive'
 import { ESCOPOS_DO_ACERVO, conferirPastaDoDrive, enviarEmFluxoAoDrive, moverParaAPasta } from '@/lib/google/drive-em-fluxo'
 import { acrescentarLinha, atualizarIntervalos, criarPlanilha, lerIntervalo } from '@/lib/google/planilhas'
 import { abrirMidiaKapso } from './kapso'
@@ -67,11 +68,15 @@ export async function configDaColeta(admin: Admin, workspaceId: string): Promise
 export type ModoDoGoogle = 'conta' | 'drive'
 const modos = new Map<string, { modo: ModoDoGoogle | null; ate: number }>()
 
-export async function modoDoGoogle(workspaceId: string): Promise<ModoDoGoogle | null> {
+export async function modoDoGoogle(workspaceId: string, opcoes: { semCache?: boolean } = {}): Promise<ModoDoGoogle | null> {
   const lembrado = modos.get(workspaceId)
-  if (lembrado && lembrado.ate > Date.now()) return lembrado.modo
+  if (!opcoes.semCache && lembrado && lembrado.ate > Date.now()) return lembrado.modo
   let modo: ModoDoGoogle | null = null
-  if (await emailDaContaDeServico(workspaceId, 'google_acervo').catch(() => null)) modo = 'conta'
+  // Basta haver chave no cofre (mesmo inválida) para o modo ser `conta`: o erro da chave aparece na hora de usar.
+  if (await obterChave(workspaceId, 'google_acervo').catch(() => null)) modo = 'conta'
+  // O cofre devolve vazio também quando a leitura falha: quem estava na conta de serviço não cai para o Drive
+  // por causa de uma leitura que não respondeu. A dúvida dura pouco: pergunta de novo em 20 segundos.
+  else if (lembrado?.modo === 'conta' && !opcoes.semCache) { modos.set(workspaceId, { modo: 'conta', ate: Date.now() + 20_000 }); return 'conta' }
   else if (await driveConectado(createAdminClient(), workspaceId)) modo = 'drive'
   // Sem credencial, pergunta de novo logo: quem acabou de conectar não espera 5 minutos.
   modos.set(workspaceId, { modo, ate: Date.now() + (modo ? 5 * 60_000 : 20_000) })
@@ -84,6 +89,20 @@ async function token(workspaceId: string): Promise<string> {
     return await tokenDaConexaoDoDrive(workspaceId)
   } catch (causa) {
     throw new ErroDoGoogle(causa instanceof Error ? causa.message : 'O Google Drive do Palácio não respondeu.')
+  }
+}
+
+/**
+ * Um pedido ao Google com o token da coleta. O 401 no modo `drive` (acesso revogado, token invalidado) esquece o
+ * token guardado: a tentativa seguinte pede um novo, e é aí que a conexão vencida é marcada e a administração avisada.
+ */
+async function comToken<T>(workspaceId: string, fazer: (token: string) => Promise<T>): Promise<T> {
+  const t = await token(workspaceId)
+  try {
+    return await fazer(t)
+  } catch (causa) {
+    if (causa instanceof ErroDoGoogle && causa.status === 401 && modos.get(workspaceId)?.modo === 'drive') esquecerTokenDoDrive(workspaceId)
+    throw causa
   }
 }
 
@@ -103,54 +122,81 @@ export type DestinoPreparado = { ok: true; pastaId: string; planilhaId: string; 
  * preenchido fica como está. A vez é marcada no banco (atualizado_em): duas chamadas ao mesmo tempo não
  * criam duas planilhas. Nunca lança.
  */
-export async function prepararDestinoDaColeta(admin: Admin, workspaceId: string, opcoes: { naHora?: boolean } = {}): Promise<DestinoPreparado> {
+export async function prepararDestinoDaColeta(admin: Admin, workspaceId: string, opcoes: { naHora?: boolean; novas?: boolean } = {}): Promise<DestinoPreparado> {
+  const antiga = new Date(0).toISOString()
+  let comAVez = false
+  /** A preparação que falhou devolve a vez: o botão pode tentar de novo na hora (a rotina espera os 10 minutos). */
+  const devolverAVez = async () => {
+    if (!comAVez || !opcoes.naHora) return
+    await admin.from('acervo_coleta_config').update({ atualizado_em: antiga }).eq('workspace_id', workspaceId).or('pasta_id.is.null,planilha_id.is.null')
+  }
+  const falhou = async (erro: string): Promise<DestinoPreparado> => { await devolverAVez(); return { ok: false, erro } }
   try {
+    // "Criar pasta e planilha novas" (o Drive foi reconectado com outra conta): esquece as guardadas e cria de novo.
+    // Só no modo `drive`; as antigas continuam onde estão, nada é apagado no Google.
+    if (opcoes.novas && await modoDoGoogle(workspaceId, { semCache: true }) === 'drive') {
+      await admin.from('acervo_coleta_config').update({ pasta_id: null, planilha_id: null, atualizado_em: antiga }).eq('workspace_id', workspaceId)
+    }
     const atual = await configDaColeta(admin, workspaceId)
     let pastaId = atual?.pastaId ?? ''
     let planilhaId = atual?.planilhaId ?? ''
     if (pastaId && planilhaId) return { ok: true, pastaId, planilhaId, criou: { pasta: false, planilha: false } }
-    if (await modoDoGoogle(workspaceId) !== 'drive') return { ok: false, erro: 'Para o Palácio criar a pasta e a planilha, conecte antes o Google Drive em Configurações → E-mail dos setores → Google Drive.' }
+    // A tela decide sem a memória: quem acabou de conectar o Drive (ou de tirar a conta de serviço) não espera.
+    if (await modoDoGoogle(workspaceId, { semCache: opcoes.naHora }) !== 'drive') return { ok: false, erro: 'Para o Palácio criar a pasta e a planilha, conecte antes o Google Drive em Configurações → E-mail dos setores → Google Drive.' }
 
-    const antiga = new Date(0).toISOString()
-    if (!atual) await admin.from('acervo_coleta_config').upsert({ workspace_id: workspaceId, ligado: false, atualizado_em: antiga }, { onConflict: 'workspace_id', ignoreDuplicates: true })
-    const limite = new Date(Date.now() - (opcoes.naHora ? 20_000 : PREPARO_DE_NOVO_MIN * 60_000)).toISOString()
+    if (!atual) {
+      const { error } = await admin.from('acervo_coleta_config').upsert({ workspace_id: workspaceId, ligado: false, atualizado_em: antiga }, { onConflict: 'workspace_id', ignoreDuplicates: true })
+      if (error) return { ok: false, erro: 'A coleta ainda não está pronta no banco (falta aplicar a migração dela).' }
+    }
+    // A vez: a preparação inteira cabe com folga em 2 minutos (uma dezena de pedidos ao Google, 20 s cada no pior caso).
+    const limite = new Date(Date.now() - (opcoes.naHora ? 120_000 : PREPARO_DE_NOVO_MIN * 60_000)).toISOString()
     const { data: minha } = await admin.from('acervo_coleta_config').update({ atualizado_em: new Date().toISOString() }).eq('workspace_id', workspaceId)
       .or('pasta_id.is.null,planilha_id.is.null').lt('atualizado_em', limite).select('workspace_id')
-    if (!minha?.length) return { ok: false, erro: 'A pasta e a planilha já estão sendo preparadas. Espere um minuto e tente de novo.' }
+    if (!minha?.length) return { ok: false, erro: 'A configuração acabou de ser salva ou a pasta e a planilha já estão sendo criadas. Espere dois minutos e tente de novo.' }
+    comAVez = true
 
+    /** O que ficou guardado, quando outra chamada guardou antes desta. */
+    const guardado = async () => await configDaColeta(admin, workspaceId)
     const criou = { pasta: false, planilha: false }
     const mae = await garantirPasta(workspaceId, PASTAS_DA_COLETA.slice(0, 1))
-    if (!mae.ok) return { ok: false, erro: mae.erro }
+    if (!mae.ok) return falhou(mae.erro)
     if (!pastaId) {
       const entrada = await garantirPasta(workspaceId, PASTAS_DA_COLETA)
-      if (!entrada.ok) return { ok: false, erro: entrada.erro }
-      pastaId = entrada.id
-      criou.pasta = true
-      const { error } = await admin.from('acervo_coleta_config').update({ pasta_id: pastaId }).eq('workspace_id', workspaceId).is('pasta_id', null)
-      if (error) return { ok: false, erro: 'A pasta foi criada, mas não foi guardada na configuração.' }
+      if (!entrada.ok) return falhou(entrada.erro)
+      const { data: gravou, error } = await admin.from('acervo_coleta_config').update({ pasta_id: entrada.id }).eq('workspace_id', workspaceId).is('pasta_id', null).select('workspace_id')
+      if (error) return falhou('A pasta foi criada, mas não foi guardada na configuração.')
+      if (gravou?.length) { pastaId = entrada.id; criou.pasta = true }
+      else pastaId = (await guardado())?.pastaId ?? ''
+      if (!pastaId) return falhou('A pasta foi criada, mas não foi guardada na configuração.')
     }
     if (!planilhaId) {
-      const t = await token(workspaceId)
-      const planilha = await criarPlanilha(t, TITULO_DA_PLANILHA, ABA_DA_PLANILHA)
-      planilhaId = planilha.id
-      criou.planilha = true
-      // Guarda antes de qualquer outro passo: uma falha daqui em diante não cria outra planilha na próxima vez.
-      const { error } = await admin.from('acervo_coleta_config').update({ planilha_id: planilhaId }).eq('workspace_id', workspaceId).is('planilha_id', null)
-      if (error) return { ok: false, erro: 'A planilha foi criada, mas não foi guardada na configuração.' }
-      try { await moverParaAPasta(t, planilhaId, mae.id) } catch (causa) { log('a planilha ficou na raiz do Drive', { motivo: motivoCurto(causa) }) }
-      await atualizarIntervalos(t, planilhaId, [{ intervalo: `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`, valores: [[...COLUNAS_DA_PLANILHA]] }])
+      // O cabeçalho vai na própria criação: não existe planilha da coleta sem ele.
+      const planilha = await comToken(workspaceId, (t) => criarPlanilha(t, TITULO_DA_PLANILHA, ABA_DA_PLANILHA, COLUNAS_DA_PLANILHA))
+      const { data: gravou, error } = await admin.from('acervo_coleta_config').update({ planilha_id: planilha.id }).eq('workspace_id', workspaceId).is('planilha_id', null).select('workspace_id')
+      if (error) return falhou('A planilha foi criada, mas não foi guardada na configuração.')
+      if (gravou?.length) {
+        planilhaId = planilha.id
+        criou.planilha = true
+        try { await comToken(workspaceId, (t) => moverParaAPasta(t, planilha.id, mae.id)) } catch (causa) { log('a planilha ficou na raiz do Drive', { motivo: motivoCurto(causa) }) }
+      } else {
+        // Outra chamada guardou a dela antes: vale a que está no banco. A desta sobra, vazia, na raiz do Drive.
+        planilhaId = (await guardado())?.planilhaId ?? ''
+        log('uma planilha a mais foi criada e ficou sem uso', {})
+        if (!planilhaId) return falhou('A planilha foi criada, mas não foi guardada na configuração.')
+      }
     }
     log('destino da coleta preparado', { pasta: criou.pasta, planilha: criou.planilha })
     return { ok: true, pastaId, planilhaId, criou }
   } catch (causa) {
     log('o destino da coleta não foi preparado', { motivo: motivoCurto(causa) })
+    await devolverAVez().catch(() => undefined)
     return { ok: false, erro: causa instanceof ErroDoGoogle ? causa.message : 'Não foi possível criar a pasta e a planilha no Google Drive.' }
   }
 }
 
 /** A linha de cada mensagem na planilha (a coluna A é o message_id). */
 async function linhasPorMensagem(workspaceId: string, planilhaId: string): Promise<Map<string, number>> {
-  const coluna = await lerIntervalo(await token(workspaceId), planilhaId, `${ABA_DA_PLANILHA}!A:A`)
+  const coluna = await comToken(workspaceId, (t) => lerIntervalo(t, planilhaId, `${ABA_DA_PLANILHA}!A:A`))
   const mapa = new Map<string, number>()
   coluna.forEach((l, i) => { if (l[0]) mapa.set(l[0], i + 1) })
   return mapa
@@ -240,10 +286,10 @@ function portasDaColeta(admin: Admin, workspaceId: string, whatsapp: ConfigDoWha
     },
     abrirMidia: (midiaId, reserva) => abrirMidiaKapso(whatsapp, midiaId ?? '', TAMANHO_MAXIMO_DA_COLETA, reserva),
     async subirAoDrive(p, corpo) {
-      return enviarEmFluxoAoDrive(await token(workspaceId), { ...p, pastaId: coleta.pastaId }, corpo)
+      return comToken(workspaceId, (t) => enviarEmFluxoAoDrive(t, { ...p, pastaId: coleta.pastaId }, corpo))
     },
     async acrescentarNaPlanilha(linha) {
-      await acrescentarLinha(await token(workspaceId), coleta.planilhaId, ABA_DA_PLANILHA, linha)
+      await comToken(workspaceId, (t) => acrescentarLinha(t, coleta.planilhaId, ABA_DA_PLANILHA, linha))
     },
     async marcarAnoNaPlanilha(mensagens, resposta) {
       if (!mensagens.length) return
@@ -252,7 +298,7 @@ function portasDaColeta(admin: Admin, workspaceId: string, whatsapp: ConfigDoWha
         const linha = linhas.get(id)
         return linha ? [{ intervalo: `${ABA_DA_PLANILHA}!${COLUNA.eh2026}${linha}`, valores: [[resposta]] }] : []
       })
-      if (dados.length) await atualizarIntervalos(await token(workspaceId), coleta.planilhaId, dados)
+      if (dados.length) await comToken(workspaceId, (t) => atualizarIntervalos(t, coleta.planilhaId, dados))
     },
     async enviar(numero, saida) {
       await entregar(admin, workspaceId, { numero, texto: saida.texto, tipo: 'bot', userId, interativo: saida.interativo }, { config: whatsapp, semFila: true })
@@ -391,10 +437,10 @@ export async function rotinaDaColeta(admin: Admin, whatsappDe: (workspaceId: str
             linhas ??= await linhasPorMensagem(workspaceId, coleta.planilhaId)
             const n = linhas.get(e.message_id)
             if (n) {
-              await atualizarIntervalos(await token(workspaceId), coleta.planilhaId, [
+              await comToken(workspaceId, (t) => atualizarIntervalos(t, coleta.planilhaId, [
                 { intervalo: `${ABA_DA_PLANILHA}!${COLUNA.arquivo}${n}:${COLUNA.link}${n}`, valores: [[linha.driveId ?? '', linha.link ?? '']] },
                 { intervalo: `${ABA_DA_PLANILHA}!${COLUNA.status}${n}:${COLUNA.erro}${n}`, valores: [[linha.status, linha.erro ?? '']] },
-              ])
+              ]))
             }
           } else {
             naPlanilha = await escreverNaPlanilha(portas, linha)
@@ -453,15 +499,25 @@ export async function estadoDaColeta(admin: Admin, workspaceId: string): Promise
  * o cabeçalho. Devolve o que a tela mostra; lança ErroDoGoogle com o motivo em português.
  */
 export async function testarColeta(workspaceId: string, pastaId: string, planilhaId: string): Promise<{ pasta: string; emDriveCompartilhado: boolean; modo: ModoDoGoogle | null; cabecalho: 'criado' | 'certo' | 'diferente' }> {
-  const t = await token(workspaceId)
-  const pasta = await conferirPastaDoDrive(t, pastaId)
-  const primeira = (await lerIntervalo(t, planilhaId, `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`))[0] ?? []
-  let cabecalho: 'criado' | 'certo' | 'diferente' = 'certo'
-  if (!primeira.some((c) => c.trim())) {
-    await atualizarIntervalos(t, planilhaId, [{ intervalo: `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`, valores: [[...COLUNAS_DA_PLANILHA]] }])
-    cabecalho = 'criado'
-  } else if (COLUNAS_DA_PLANILHA.some((c, i) => (primeira[i] ?? '').trim() !== c)) {
-    cabecalho = 'diferente'
+  const modo = await modoDoGoogle(workspaceId, { semCache: true })
+  try {
+    return await comToken(workspaceId, async (t) => {
+      const pasta = await conferirPastaDoDrive(t, pastaId)
+      const primeira = (await lerIntervalo(t, planilhaId, `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`))[0] ?? []
+      let cabecalho: 'criado' | 'certo' | 'diferente' = 'certo'
+      if (!primeira.some((c) => c.trim())) {
+        await atualizarIntervalos(t, planilhaId, [{ intervalo: `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`, valores: [[...COLUNAS_DA_PLANILHA]] }])
+        cabecalho = 'criado'
+      } else if (COLUNAS_DA_PLANILHA.some((c, i) => (primeira[i] ?? '').trim() !== c)) {
+        cabecalho = 'diferente'
+      }
+      return { pasta: pasta.nome, emDriveCompartilhado: pasta.emDriveCompartilhado, modo, cabecalho }
+    })
+  } catch (causa) {
+    // Com o Drive do Palácio, só existe o que ele mesmo criou com a conta conectada hoje.
+    if (modo === 'drive' && causa instanceof ErroDoGoogle && causa.status === 404) {
+      throw new ErroDoGoogle('A pasta ou a planilha salva não é desta conta do Google Drive (ou não foi criada pelo Palácio). Toque em “Criar pasta e planilha novas”.', 404)
+    }
+    throw causa
   }
-  return { pasta: pasta.nome, emDriveCompartilhado: pasta.emDriveCompartilhado, modo: await modoDoGoogle(workspaceId), cabecalho }
 }

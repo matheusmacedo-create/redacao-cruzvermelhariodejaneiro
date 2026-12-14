@@ -84,7 +84,7 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
           {c.modo === 'drive' && faltaDestino && (
             <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
               <p className="text-sm">O Palácio pode criar sozinho a pasta “Acervo 2026/_entrada” e a planilha de controle, as duas privadas.</p>
-              <Button className="min-h-11 sm:self-start" disabled={ocupado} onClick={() => acao(prepararColetaDoAcervo)}>
+              <Button className="min-h-11 sm:self-start" disabled={ocupado} onClick={() => acao(() => prepararColetaDoAcervo())}>
                 {ocupado ? <Loader2 className="size-4 animate-spin" /> : <FolderPlus className="size-4" />}Criar a pasta e a planilha
               </Button>
             </div>
@@ -127,6 +127,12 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
               <PlugZap className="size-4" />Testar pasta e planilha
             </Button>
           </div>
+          {c.modo === 'drive' && !faltaDestino && (
+            <button type="button" className="min-h-11 self-start text-left text-sm text-muted-foreground underline underline-offset-4" disabled={ocupado}
+              onClick={() => { if (confirm('Criar pasta e planilha novas? Use só se o Google Drive foi reconectado com outra conta. As antigas continuam no Drive, mas a coleta passa a usar as novas.')) acao(() => prepararColetaDoAcervo({ novas: true })) }}>
+              Criar pasta e planilha novas (só se o Drive mudou de conta)
+            </button>
+          )}
           <p className="text-xs text-muted-foreground">
             A pasta e a planilha são internas: acesso restrito, sem link público. Nada daqui vai para o site; publicar é outra etapa, com triagem.
             Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa.

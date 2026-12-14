@@ -360,10 +360,14 @@ export async function retomarAssistenteDoWhatsapp(): Promise<Resultado> {
 export async function salvarColetaDoAcervo(entrada: unknown): Promise<Resultado> {
   try {
     const context = await requirePermissao('integracoes.configurar')
-    const lido = lerConfigDaColeta(entrada)
+    const admin = createAdminClient()
+    // Campo vazio não apaga a pasta nem a planilha já guardadas: o Palácio pode tê-las criado com a tela aberta
+    // (a rotina faz isso sozinha), e apagar faria nascer outra planilha. Para trocar, cola-se o endereço novo.
+    const guardada = await configDaColeta(admin, context.workspace.id)
+    const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>
+    const lido = lerConfigDaColeta({ ...e, pasta: String(e.pasta ?? '').trim() || guardada?.pastaId || '', planilha: String(e.planilha ?? '').trim() || guardada?.planilhaId || '' })
     if (!lido.ok) throw new Error(lido.erro)
     const c = lido.valor
-    const admin = createAdminClient()
     const { error } = await admin.from('acervo_coleta_config').upsert({
       workspace_id: context.workspace.id, ligado: c.ligado, pasta_id: c.pastaId || null, planilha_id: c.planilhaId || null, janela_seg: c.janelaSeg, piloto: c.piloto,
       atualizado_por: context.user.id, atualizado_em: new Date().toISOString(),
@@ -385,11 +389,11 @@ export async function salvarColetaDoAcervo(entrada: unknown): Promise<Resultado>
 }
 
 /** "Criar a pasta e a planilha": o Palácio cria as duas no Google Drive já conectado e guarda na configuração. */
-export async function prepararColetaDoAcervo(): Promise<Resultado> {
+export async function prepararColetaDoAcervo(opcoes: { novas?: boolean } = {}): Promise<Resultado> {
   try {
     const context = await requirePermissao('integracoes.configurar')
     const admin = createAdminClient()
-    const r = await prepararDestinoDaColeta(admin, context.workspace.id, { naHora: true })
+    const r = await prepararDestinoDaColeta(admin, context.workspace.id, { naHora: true, novas: opcoes?.novas === true })
     if (!r.ok) throw new Error(r.erro)
     await admin.from('activity_log').insert({
       workspace_id: context.workspace.id, actor_id: context.user.id, action: 'acervo_coleta_destino_criado', entity_type: 'integracao',

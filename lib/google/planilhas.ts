@@ -29,9 +29,12 @@ async function pedir(token: string, url: string, init: { method?: string; body?:
 
 const intervalo = (planilhaId: string, a1: string) => `${BASE}/${encodeURIComponent(planilhaId)}/values/${encodeURIComponent(a1)}`
 
-/** Cria uma planilha nova, com uma aba só, e devolve o id e o link. Nasce privada, no Drive de quem é o token. */
-export async function criarPlanilha(token: string, titulo: string, aba: string): Promise<{ id: string; link: string }> {
-  const d = await pedir(token, BASE, { method: 'POST', body: { properties: { title: titulo, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' }, sheets: [{ properties: { title: aba, gridProperties: { frozenRowCount: 1 } } }] } })
+/** Cria uma planilha nova, com uma aba só (e o cabeçalho na primeira linha, congelada), e devolve o id e o link. Nasce privada, no Drive de quem é o token. */
+export async function criarPlanilha(token: string, titulo: string, aba: string, cabecalho: readonly string[] = []): Promise<{ id: string; link: string }> {
+  const d = await pedir(token, BASE, { method: 'POST', body: { properties: { title: titulo, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' }, sheets: [{
+    properties: { title: aba, gridProperties: { frozenRowCount: cabecalho.length ? 1 : 0 } },
+    ...(cabecalho.length ? { data: [{ startRow: 0, startColumn: 0, rowData: [{ values: cabecalho.map((c) => ({ userEnteredValue: { stringValue: c } })) }] }] } : {}),
+  }] } })
   const id = typeof d.spreadsheetId === 'string' ? d.spreadsheetId : ''
   if (!id) throw new ErroDoGoogle('O Google Planilhas não devolveu a planilha criada.')
   return { id, link: typeof d.spreadsheetUrl === 'string' ? d.spreadsheetUrl : `https://docs.google.com/spreadsheets/d/${id}/edit` }
