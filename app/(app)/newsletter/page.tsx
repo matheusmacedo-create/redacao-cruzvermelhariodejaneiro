@@ -10,6 +10,9 @@ import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
 import { regiaoDoDdd, TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
 import { inicioDaSerie, inscricoesPorDia, origemPorDia } from '@/lib/newsletter/crescimento'
+import type { WhatsappDaNewsletter } from '@/lib/newsletter/whatsapp-regras'
+import { configDaNewsletter, perfilConectado, situacaoDoWebhookDaNewsletter } from '@/lib/whatsapp/servidor'
+import { formatarNumero } from '@/lib/whatsapp/regras'
 
 export const metadata = { title: tituloDaArea('/newsletter') }
 
@@ -143,6 +146,24 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     }
   })
 
+  // O número de WhatsApp só da newsletter: qual é, o nome que aparece para quem recebe e se o recebimento está ligado.
+  // Só consulta a Kapso quando há número salvo em Integrações. Cada consulta cai sozinha: sem o perfil, o cartão mostra
+  // o recebimento (e o contrário, "desconhecido"), e falha de rede não derruba a tela.
+  let whatsapp: WhatsappDaNewsletter = null
+  const doNumero = await configDaNewsletter(espaco)
+  if (doNumero) {
+    const [perfil, recebimento] = await Promise.allSettled([perfilConectado(doNumero), situacaoDoWebhookDaNewsletter(doNumero, espaco)])
+    for (const r of [perfil, recebimento]) {
+      if (r.status === 'rejected') console.warn('[newsletter] número da newsletter:', r.reason instanceof Error ? r.reason.message : r.reason)
+    }
+    const doPerfil = perfil.status === 'fulfilled' ? perfil.value : { numero: null, nome: null }
+    whatsapp = {
+      numero: doPerfil.numero ? formatarNumero(doPerfil.numero) : null,
+      nome: doPerfil.nome,
+      recebimento: recebimento.status === 'fulfilled' ? recebimento.value : 'desconhecido',
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -170,6 +191,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           responderPara: respostaPara() ?? '',
         }}
         sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento: emAndamento ?? 0, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
+        whatsapp={whatsapp}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}
         abaInicial={aba}

@@ -830,6 +830,22 @@ de anúncio do Google, a coluna que se compara com a conversão "Cadastro no sit
 a quem já está na lista (`entregar`) não muda a linha e não grava origem. Conferência:
 `npx tsx scripts/conferir-newsletter-origem.ts` e `scripts/conferir-newsletter-crescimento.ts`.
 
+**O número de WhatsApp da newsletter** (14/12/2026). Como o da campanha (§7.41), é **um número só dela, nunca o do
+Palácio nem o da campanha**: outro número da mesma conta da Kapso, com o Phone number ID no campo `numeroDaNewsletter`
+do cartão `kapso` do cofre (`configDaNewsletter`; igual a `numeroId` ou a `numeroDaCampanha`, vale como ausente). O
+recebimento é ligado no cartão “WhatsApp da newsletter” da aba Configuração (`ligarWhatsappDaNewsletter`, de quem tem
+`newsletter.enviar`) e chega pela rota do webhook com `n=newsletter`, com senha própria (derivada do id do número):
+dali segue só para `atenderNoNumeroDaNewsletter` (`lib/newsletter/whatsapp.ts`), sem passar pelo bot da equipe. Por
+enquanto ele só responde a quem escreve, dentro da janela de 24 h: SAIR (`pedeParaSair`: tirada a cortesia, uma frase
+de saída seguida só de palavras do assunto; "Parar de chover agora?" não conta) põe `whatsapp = null` em toda linha do
+espaço com aquele número, nas duas formas (`numerosDoInscrito`: a Meta às vezes entrega o celular sem o 9), e o aceite
+gravado fica como histórico. A gravação vem antes do registro e se repete a cada entrega da mesma mensagem; a resposta
+sai uma vez só, e não sai quando a contagem do teto falha. Qualquer outra mensagem recebe a apresentação. O registro
+fica em `whatsapp_mensagens` com o comando `newsletter_sair` ou `newsletter`. O cartão mostra o nome que aparece para
+quem recebe e avisa quando ele não é o da filial ou quando a Kapso não o informou: o aceite foi dado à Cruz Vermelha
+Brasileira Rio de Janeiro. Os envios da esteira pelo WhatsApp pedem modelo aprovado na Meta e ainda não existem.
+Conferência: `npx tsx scripts/conferir-newsletter-numero.ts`.
+
 **Chat.** As páginas usam a versão (`?v=`) que a home usa, lida da home na hora
 (`chat-do-site.ts`); sem ela, saem sem o chat. **Redirecionamentos** 301 de notícias:
 `REDIRECIONAMENTOS_DAS_NOTICIAS` em `cache-do-site.ts` (vazio até alguém preencher).

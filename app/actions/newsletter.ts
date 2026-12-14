@@ -14,6 +14,7 @@ import { conferirEdicao, MINUTOS_SEM_REPETIR } from '@/lib/newsletter/edicao'
 import { enviarEdicao } from '@/lib/newsletter/envio'
 import { createClient } from '@/lib/supabase/server'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
+import { configDaNewsletter, ligarWebhookDaNewsletter } from '@/lib/whatsapp/servidor'
 
 /**
  * As ações da Newsletter.
@@ -552,5 +553,30 @@ export async function definirSequenciaDeBoasVindas(ligar: boolean): Promise<Resu
       : 'Sequência desligada. Nenhuma mensagem dela sai até ser ligada de novo.' }
   } catch (causa) {
     return { erro: causa instanceof Error ? causa.message : 'Não foi possível concluir.' }
+  }
+}
+
+/**
+ * Liga o recebimento do número só da newsletter (lib/newsletter/whatsapp.ts): cadastra na Kapso o endereço que recebe o
+ * que chega àquele número. Os números do Palácio e da campanha não entram nisso. Por enquanto o número só responde a
+ * quem escreve (a apresentação e o SAIR); os envios pelo WhatsApp são uma etapa seguinte.
+ */
+export async function ligarWhatsappDaNewsletter(): Promise<Resultado> {
+  try {
+    const { workspaceId, userId, role } = await espacoAutorizado()
+    if (!pode(role, 'newsletter.enviar')) throw new Error('Só administradores e editores ligam o WhatsApp da newsletter.')
+    const config = await configDaNewsletter(workspaceId)
+    if (!config) throw new Error('Salve primeiro o Phone number ID do número da newsletter em Configurações → Integrações, no cartão do WhatsApp. Tem de ser outro número, não o do Palácio nem o da campanha.')
+    const r = await ligarWebhookDaNewsletter(config, workspaceId)
+    if (r.erro) throw new Error(r.erro)
+    // O recebimento já está ligado na Kapso: a falha do registro não desfaz isso, mas fica no log do servidor.
+    const { error: semRegistro } = await createAdminClient().from('activity_log').insert({
+      workspace_id: workspaceId, actor_id: userId, action: 'whatsapp_webhook_ligado', entity_type: 'integracao', metadata: { servico: 'kapso', numero: 'newsletter' },
+    })
+    if (semRegistro) console.error('[newsletter] registro do WhatsApp ligado não gravado:', semRegistro.message)
+    revalidatePath('/newsletter')
+    return { recado: 'Recebimento ligado. Quem escrever para o número da newsletter recebe a apresentação, e quem responder SAIR deixa de receber por lá.' }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível ligar o recebimento do número da newsletter.') }
   }
 }

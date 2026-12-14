@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import {
-  AlertTriangle, CheckCircle2, Download, Info, Loader2, Mail, MailCheck, PenLine, Plus,
+  AlertTriangle, CheckCircle2, Download, Info, Loader2, Mail, MailCheck, MessageCircle, PenLine, Plus,
   Globe, ListOrdered, RefreshCw, Search, Send, Settings, Trash2, Users, X,
 } from 'lucide-react'
 import { Card } from '@/components/ui/card'
@@ -11,11 +11,12 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { rotuloDoEstado } from '@/lib/newsletter/csv'
 import {
-  adicionarInscrito, apagarInscrito, definirSequenciaDeBoasVindas, ligarFormularioDoSite, reenviarConvite,
-  reenviarConvitesPendentes,
+  adicionarInscrito, apagarInscrito, definirSequenciaDeBoasVindas, ligarFormularioDoSite, ligarWhatsappDaNewsletter,
+  reenviarConvite, reenviarConvitesPendentes,
 } from '@/app/actions/newsletter'
 import { DIAS_DA_SEQUENCIA, TOTAL_DE_PASSOS, etapaNoFunil, mensagemDaSequencia, type NoFunil } from '@/lib/newsletter/sequencia'
 import { resumoDosDias, temOrigemInformada, type Dia, type OrigemDoDia } from '@/lib/newsletter/crescimento'
+import type { WhatsappDaNewsletter } from '@/lib/newsletter/whatsapp-regras'
 
 export type Inscrito = {
   id: string
@@ -112,7 +113,7 @@ const ABAS = [
 type Aba = (typeof ABAS)[number]['id']
 
 export function Central({
-  contagens, inscritos, truncada, limiteDaTela, meses, dias, origem, historico, envio, sequencia, podeApagar, podeExportar, abaInicial,
+  contagens, inscritos, truncada, limiteDaTela, meses, dias, origem, historico, envio, sequencia, whatsapp, podeApagar, podeExportar, abaInicial,
 }: {
   contagens: Contagens
   inscritos: Inscrito[]
@@ -124,6 +125,7 @@ export function Central({
   historico: Edicao[]
   envio: { configurado: boolean; remetente: string; responderPara: string }
   sequencia: Sequencia
+  whatsapp: WhatsappDaNewsletter
   podeApagar: boolean
   podeExportar: boolean
   abaInicial?: string
@@ -293,6 +295,7 @@ export function Central({
       <div id="painel-configuracao" role="tabpanel" hidden={aba !== 'configuracao'} className="space-y-5">
         <FormularioDaHome podeLigar={podeApagar} executar={executar} processando={processando} aoConferir={setFormularioDesligado} />
         <SequenciaDeBoasVindas sequencia={sequencia} executar={executar} processando={processando} />
+        <NumeroDaNewsletter whatsapp={whatsapp} podeLigar={sequencia.podeLigar} executar={executar} processando={processando} />
         <EstadoDoEnvio envio={envio} pendentes={contagens.pendentes} executar={executar} processando={processando} />
       </div>
     </div>
@@ -507,6 +510,69 @@ function SequenciaDeBoasVindas({ sequencia, executar, processando }: {
           </li>
         ))}
       </ol>
+    </Card>
+  )
+}
+
+/**
+ * O número de WhatsApp só da newsletter (14/12/2026): outro número da mesma conta da Kapso, nunca o do Palácio nem o da
+ * campanha. Por enquanto ele só responde a quem escreve: apresenta a newsletter e atende o SAIR, que tira o número da
+ * lista. O cartão mostra qual é o número, o nome que aparece para quem recebe e se o recebimento está ligado.
+ *
+ * O nome conta: o aceite da pessoa foi para a Cruz Vermelha Brasileira Rio de Janeiro, e um número que aparece com
+ * outro nome parece golpe. Por isso o aviso quando o nome não é o da filial.
+ */
+function NumeroDaNewsletter({ whatsapp, podeLigar, executar, processando }: {
+  whatsapp: WhatsappDaNewsletter
+  podeLigar: boolean
+  executar: (a: () => Promise<{ erro?: string; recado?: string }>) => void
+  processando: boolean
+}) {
+  const ligado = whatsapp?.recebimento === 'ligado'
+  // Sem o nome (a Kapso não respondeu), não dá para afirmar que é o da filial: o cartão pede a conferência.
+  const nomeDaFilial = !!whatsapp?.nome && /cruz vermelha/i.test(whatsapp.nome)
+  const situacao = !whatsapp ? 'Sem número' : ligado ? 'Recebendo' : whatsapp.recebimento === 'desconhecido' ? 'Sem resposta da Kapso' : 'Desligado'
+  return (
+    <Card data-ajuda="newsletter.whatsapp" className="p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <MessageCircle className="size-4 text-muted-foreground" aria-hidden />
+        <h2 className="font-semibold">WhatsApp da newsletter</h2>
+        <span className={cn('rounded-md px-2 py-0.5 text-xs font-medium', ligado ? 'bg-success/14 text-success' : 'bg-muted text-muted-foreground')}>{situacao}</span>
+      </div>
+      {!whatsapp ? (
+        <div className="mt-2 max-w-2xl space-y-2 text-sm leading-relaxed text-muted-foreground">
+          <p>A newsletter usa um número de WhatsApp só dela, separado do número do Palácio e do número da campanha. Quem assina nunca conversa com o número da equipe.</p>
+          <p>Para ligar: conecte o número na Kapso e salve o Phone number ID dele em <Link href="/configuracoes/integracoes" className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-2">Integrações</Link>, no cartão do WhatsApp, no campo do número da newsletter. Depois volte aqui.</p>
+        </div>
+      ) : (
+        <div className="mt-2 max-w-2xl space-y-2 text-sm leading-relaxed">
+          <p>{whatsapp.numero ? <>Número: <span className="font-semibold">{whatsapp.numero}</span></> : 'O número está salvo, mas a Kapso não respondeu qual é agora.'}</p>
+          <p>Nome que aparece para quem recebe: {whatsapp.nome ? <span className="font-semibold">{whatsapp.nome}</span> : <span className="text-muted-foreground">a Kapso não informou agora</span>}</p>
+          {!nomeDaFilial && (
+            <p className="flex items-start gap-2 rounded-md bg-warning/14 p-3 text-warning-foreground">
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>
+                {whatsapp.nome
+                  ? 'Esse não é o nome da Cruz Vermelha Brasileira Rio de Janeiro. Quem autorizou receber pelo WhatsApp autorizou a filial: antes de usar o número, peça na Kapso a troca do nome que aparece.'
+                  : 'Confira no painel da Kapso se o nome que aparece é o da Cruz Vermelha Brasileira Rio de Janeiro antes de usar o número. Quem autorizou receber pelo WhatsApp autorizou a filial.'}
+              </span>
+            </p>
+          )}
+          <p className="text-muted-foreground">
+            {ligado
+              ? 'Quem escreve para este número recebe a apresentação da newsletter, e quem responde SAIR deixa de receber por lá.'
+              : whatsapp.recebimento === 'desconhecido'
+                ? 'Não foi possível conferir o recebimento agora. Tente de novo em instantes.'
+                : 'Recebimento desligado: quem escreve para este número fica sem resposta, e o SAIR não é atendido.'}
+            {' '}Por enquanto o número só responde a quem escreve; os envios da newsletter pelo WhatsApp vêm depois.
+          </p>
+          {podeLigar && !ligado && (
+            <Button type="button" className="h-11 px-4" disabled={processando} onClick={() => executar(() => ligarWhatsappDaNewsletter())}>
+              {processando ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <MessageCircle className="size-4" aria-hidden />}Ligar o recebimento
+            </Button>
+          )}
+        </div>
+      )}
     </Card>
   )
 }
