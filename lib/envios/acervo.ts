@@ -20,6 +20,49 @@ import { nomeDaChave } from './regras'
 /** O que a pessoa confere uma vez e vale para todos os arquivos do lote. */
 export type LoteParaOAcervo = {
   titulo: string; descricao: string; data: string; local: string; autoria: string; credito: string; palavrasChave: string
+  /** Quem cataloga marcou a caixa da confirmação (CONFIRMACAO_DE_REGISTRO_REAL). Nasce falso: sem ela, nada vai. */
+  registroReal: boolean
+}
+
+// ------------------------------------------------------------------ só registro real
+
+/**
+ * O acervo só guarda registros REAIS da filial e dos eventos dela (decisão do responsável, 14/12/2026).
+ * Ilustração de matéria e imagem gerada por IA não entram, por nenhum dos três caminhos (envio da
+ * equipe, Biblioteca, triagem da coleta). São duas travas:
+ *
+ *  1. quem cataloga marca a caixa abaixo antes de mandar, e as três actions recusam o lote sem ela;
+ *  2. na Biblioteca, onde as ilustrações moram, a etiqueta do arquivo já barra antes (ehIlustracaoOuIA).
+ */
+export const CONFIRMACAO_DE_REGISTRO_REAL = 'Confirmo que são registros reais da Cruz Vermelha Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)'
+
+/** O que a action responde a um lote sem a confirmação. */
+export const FALTA_CONFIRMAR_REGISTRO_REAL = 'Marque a confirmação de que são registros reais da Cruz Vermelha Brasileira Rio de Janeiro: ilustração e imagem gerada por IA não entram no acervo.'
+
+/** O servidor confere de novo, e só `true` de verdade vale: a tela pode ser antiga, e o pedido pode não vir dela. */
+export function confirmouRegistroReal(lote: { registroReal?: unknown } | null | undefined): boolean {
+  return lote?.registroReal === true
+}
+
+/**
+ * As etiquetas que a Biblioteca põe no que foi feito para uma matéria, um post ou um conteúdo, e no
+ * que veio de fora: a arte gerada por IA ('ia:…', lib/ia/etiqueta.ts), a foto subida de dentro da
+ * matéria ou do post ('materia', 'redes', 'conteudo'), o pacote importado ('importado') e a capa
+ * trazida pelo Cérebro ('cerebro', 'referencia-de-terceiro'). 'artigo-seo' fica na lista para o que
+ * já foi etiquetado assim. Nada disso é registro da filial.
+ *
+ * A trava erra para o lado seguro: a foto REAL que alguém subiu de dentro de uma matéria também leva
+ * 'materia' e fica de fora por aqui. Ela entra pela tela Acervo, com o arquivo original.
+ */
+const ETIQUETAS_DE_ILUSTRACAO = ['materia', 'artigo-seo', 'redes', 'conteudo', 'importado', 'cerebro', 'referencia-de-terceiro']
+
+/** A etiqueta diz que o arquivo é ilustração de matéria ou imagem gerada por IA. */
+export function ehIlustracaoOuIA(tags: readonly unknown[] | null | undefined): boolean {
+  if (!Array.isArray(tags)) return false
+  return tags.some((t) => {
+    const etiqueta = String(t ?? '').trim().toLowerCase()
+    return etiqueta.startsWith('ia:') || ETIQUETAS_DE_ILUSTRACAO.includes(etiqueta)
+  })
 }
 
 export type EnvioParaOAcervo = { titulo: string; relato: string | null; data_da_acao: string | null; local: string | null; nome: string }
@@ -44,7 +87,21 @@ export function loteInicial(envio: EnvioParaOAcervo): LoteParaOAcervo {
     // O crédito vai a público: o nome da filial por extenso.
     credito: cortar(nome ? `${nome}/Cruz Vermelha Brasileira Rio de Janeiro` : 'Cruz Vermelha Brasileira Rio de Janeiro', 200),
     palavrasChave: '',
+    registroReal: false,
   }
+}
+
+const CAMPOS_ESCRITOS = ['titulo', 'descricao', 'data', 'local', 'autoria', 'credito', 'palavrasChave'] as const
+
+/**
+ * A ficha na hora em que o painel abre. O campo que a pessoa não mexeu acompanha a sugestão de agora
+ * (na triagem da coleta ela muda com os arquivos marcados); o que ela escreveu fica como está.
+ * A confirmação de registro real nunca atravessa de uma abertura para a outra: cada lote é confirmado.
+ */
+export function loteAoAbrir(atual: LoteParaOAcervo, sugeridoAntes: LoteParaOAcervo, sugeridoAgora: LoteParaOAcervo): LoteParaOAcervo {
+  const lote: LoteParaOAcervo = { ...atual, registroReal: false }
+  for (const campo of CAMPOS_ESCRITOS) if (atual[campo] === sugeridoAntes[campo]) lote[campo] = sugeridoAgora[campo]
+  return lote
 }
 
 /**
@@ -90,11 +147,14 @@ export function chaveDaCopiaNoAcervo(arquivoId: string, chaveNoEnvio: string, me
  * vez para as fotos marcadas da mesma ação. Só vai o que tem o uso de imagem autorizado, e a ficha
  * nasce com o id do arquivo da Biblioteca (files.id = acervo_itens.id), pela mesma razão do envio.
  * O arquivo passa pela memória do servidor: por isso o teto.
+ *
+ * A Biblioteca é onde moram as ilustrações de matéria e as imagens geradas por IA: o que tem etiqueta
+ * de ilustração (ehIlustracaoOuIA, acima) não vai, nem com a confirmação marcada.
  */
 export const TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO = 60 * 1024 * 1024
 
 export function loteDaBiblioteca(): LoteParaOAcervo {
-  return { titulo: '', descricao: '', data: '', local: '', autoria: '', credito: 'Cruz Vermelha Brasileira Rio de Janeiro', palavrasChave: '' }
+  return { titulo: '', descricao: '', data: '', local: '', autoria: '', credito: 'Cruz Vermelha Brasileira Rio de Janeiro', palavrasChave: '', registroReal: false }
 }
 
 /** Onde a cópia fica na caixa de entrada do acervo: entrada/biblioteca/AAAA-MM/<id>-<nome>. O id vai inteiro: dois arquivos nunca disputam a mesma chave. */
@@ -103,9 +163,14 @@ export function chaveDaBibliotecaNoAcervo(arquivoId: string, nomeNaBiblioteca: s
   return { chave: `entrada/biblioteca/${mes}/${arquivoId}-${nome}`, nome }
 }
 
+/** O que a tela e a action dizem do arquivo barrado pela etiqueta. */
+export const IMPEDIMENTO_DE_ILUSTRACAO = 'É ilustração de matéria ou imagem gerada por IA: o acervo só guarda registros reais da filial.'
+
 /** Por que este arquivo da Biblioteca não vai para o acervo por aqui; null = vai. */
-export function impedimentoDaBiblioteca(a: { tipo: string; autorizacao: string | null; tamanho: number }): string | null {
+export function impedimentoDaBiblioteca(a: { tipo: string; autorizacao: string | null; tamanho: number; tags: readonly unknown[] | null | undefined }): string | null {
   if (!colecaoDaCategoria(a.tipo)) return 'Só fotos e vídeos vão para o acervo por aqui.'
+  // Antes da autorização: autorizar o uso de uma ilustração não a transforma em registro da filial.
+  if (ehIlustracaoOuIA(a.tags)) return IMPEDIMENTO_DE_ILUSTRACAO
   if (a.autorizacao !== 'authorized') return 'O uso de imagem ainda não foi autorizado. Autorize na Biblioteca antes de mandar para o acervo.'
   if (a.tamanho > TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO) return 'O arquivo é grande demais para ir por aqui: envie pela tela Acervo.'
   return null

@@ -14,10 +14,14 @@ Google), `coleta-nucleo.ts` (o caminho de cada mídia) e `coleta-regras.ts`
 - A pasta e a planilha são INTERNAS. Acesso restrito, sem link público.
 - Não expor telefone em logs públicos. O log da coleta traz só os quatro
   últimos dígitos, o tipo e o tamanho do arquivo.
-- Nada desse fluxo torna conteúdo público. Isso será outra etapa, com triagem.
+- Nada desse fluxo torna conteúdo público, nem põe nada no acervo. Quem decide
+  o que entra no acervo é uma pessoa, na triagem (abaixo, "Depois da coleta: a
+  triagem"). Publicar no site continua sendo um passo de cada ficha.
 
 A planilha tem telefone e nome de perfil de quem mandou: compartilhe só com
-quem faz a triagem.
+quem precisa. A triagem é feita no Palácio, que mostra só o nome do perfil e os
+quatro últimos dígitos do telefone: quem faz a triagem não precisa de acesso à
+pasta nem à planilha.
 
 ## O que muda no número, e o que não muda
 
@@ -87,6 +91,34 @@ de cada entrega do webhook:
 - 100 MB por arquivo (o teto da própria Meta).
 - Janela do lote: de 5 a 120 s (padrão 30).
 
+## Depois da coleta: a triagem
+
+A coleta recebe de tudo: foto de ação, meme, ilustração, imagem gerada por IA.
+No acervo só entram **registros reais** da Cruz Vermelha Brasileira Rio de
+Janeiro e dos eventos dela. Por isso nada da pasta `_entrada` entra sozinho:
+quem gerencia o acervo (Administrador ou Editor) abre a tela **Triagem da
+coleta** (`/acervo/coleta`, com o botão "Abrir a triagem" na tela Acervo), olha
+cada foto e cada vídeo e decide:
+
+- **mandar para o acervo**: o arquivo é copiado do Drive para o acervo e ganha
+  uma ficha privada, com a confirmação de que é registro real. O nome no acervo
+  é o do Drive sem o telefone;
+- **descartar**: o arquivo sai da fila. Nada é apagado, e dá para desfazer.
+
+O passo a passo, as rotas e os limites estão em
+[`acervo.md`](./acervo.md), "Triagem da coleta". Para a coleta, o que importa:
+
+- a triagem lê o arquivo do Drive na hora de mostrar e na hora de mandar. **Não
+  apague da pasta `_entrada` o que ainda está na fila**, e não troque a conta do
+  Google conectada no meio do caminho: com o Drive conectado (sem conta de
+  serviço), o Palácio só alcança o que ele mesmo criou com a conta de agora. O
+  arquivo fora do alcance aparece sem prévia e falha ao ser mandado;
+- a resposta ao "Essas fotos são deste ano (2026)?" vira o selo do cartão
+  ("2026", "antiga" ou "sem resposta") e, quando todos os marcados responderam
+  "Sim", a palavra-chave `acervo-2026` na ficha;
+- a decisão fica no banco do Palácio (`acervo_coleta_entradas.triagem`). A
+  planilha de controle e a pasta do Drive não mudam.
+
 ## Preparar o Google: o caminho curto (Drive já conectado)
 
 Se o Palácio já tem o Google Drive conectado (Configurações → E-mail dos setores → Google Drive), **não
@@ -96,8 +128,9 @@ Se o Palácio já tem o Google Drive conectado (Configurações → E-mail dos s
   `Palácio – Arquivos/Acervo 2026/_entrada` e a planilha "Acervo 2026 – controle da coleta" (aba
   `entradas`, com o cabeçalho), e guarda os dois ids na configuração. A rotina faz o mesmo sozinha quando
   encontra a configuração salva sem pasta ou sem planilha (`prepararDestinoDaColeta`).
-- A pasta e a planilha nascem privadas, na conta do Google conectada. Para a equipe de triagem ver,
-  compartilhe a pasta "Acervo 2026" **com pessoas específicas**, nunca com "qualquer pessoa com o link".
+- A pasta e a planilha nascem privadas, na conta do Google conectada. A triagem é feita no Palácio e não
+  precisa de acesso à pasta. Se mesmo assim alguém precisar vê-la, compartilhe a pasta "Acervo 2026"
+  **com pessoas específicas**, nunca com "qualquer pessoa com o link".
 - A conexão tem o escopo `drive.file`: o Palácio só enxerga o que ele mesmo criou. Por isso, neste modo,
   não adianta colar o endereço de uma pasta ou planilha feita à mão.
 - A planilha depende da API do Google Planilhas ativada no projeto do Google Cloud do cliente OAuth do
@@ -149,6 +182,10 @@ partir da próxima mensagem, sem deploy.
 - [ ] Migração `20261214120000_cvrj_acervo_coleta.sql` aplicada em produção
       (as três tabelas `acervo_coleta_*`, com RLS e sem acesso para usuário
       comum). A coleta nasce desligada.
+- [ ] Migração `20261214130000_cvrj_acervo_coleta_triagem.sql` aplicada em
+      produção **antes** do código da triagem (só acrescenta três colunas e
+      dois índices em `acervo_coleta_entradas`). Sem ela, a tela avisa que a
+      triagem não está pronta no banco, e a coleta segue igual.
 - [ ] Código publicado (merge na `main`).
 - [ ] APIs do Drive e do Planilhas ativadas no projeto do Google.
 - [ ] Chave da conta de serviço no cofre (Integrações).
@@ -159,6 +196,10 @@ partir da próxima mensagem, sem deploy.
 - [ ] Piloto com um número: 1 foto, várias fotos de uma vez, 1 vídeo, 1 foto
       como documento, toque no botão. Conferir pasta, planilha e respostas.
 - [ ] Mensagem só de texto ao número: o bot responde como antes.
+- [ ] Triagem com o que o piloto mandou: na tela Acervo, tocar em "Abrir a
+      triagem", ver uma foto maior, assistir a um vídeo (também num iPhone),
+      mandar uma foto real para o acervo e conferir a ficha privada, descartar
+      um arquivo e desfazer.
 - [ ] Piloto apagado, coleta aberta para todos.
 - [ ] Mensagem de divulgação enviada com o número certo.
 
@@ -172,3 +213,8 @@ fora do ar; teto diário; duas pessoas ao mesmo tempo.
 
 Não coberto pela simulação, só pelo piloto em produção: o download real na
 Kapso, o envio real ao Drive compartilhado e a escrita real na planilha.
+
+As regras da triagem têm o próprio script:
+`npx tsx scripts/conferir-triagem-acervo.ts` (docs/acervo.md, "Testes"). A
+leitura real do Drive pela triagem (a miniatura, o vídeo e a cópia para o
+acervo) também só se confere no piloto.

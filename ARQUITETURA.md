@@ -1067,9 +1067,21 @@ Especificação: `docs/acervo.md`. Os arquivos ficam no bucket `cvrj-acervo` do 
   PDF, e grava por FTP a página do item, as coleções (24 por página), a apresentação, o `.htaccess`
   do acervo, o `sitemap.xml` e o `robots.txt`. O FTP só escreve nos caminhos de `ARQUIVO_DO_ACERVO`
   (`lib/publicacao/ftp.ts`).
+- **Só registros reais (14/12/2026)**: no acervo só entram arquivos reais, ligados à filial e aos
+  eventos dela; ilustração de matéria e imagem gerada por IA ficam na Biblioteca. O painel "Guardar
+  no acervo" (envio, Biblioteca e triagem) só manda com a confirmação de registro real, conferida de
+  novo no servidor, e a Biblioteca barra o arquivo com etiqueta de ilustração ou de IA
+  (`ehIlustracaoOuIA`, `lib/envios/acervo.ts`).
+- **Triagem da coleta** (`/acervo/coleta`, `lib/acervo/triagem.ts`, regras em `triagem-regras.ts`):
+  o que a coleta do WhatsApp guardou no Drive (§8.5) espera a decisão de quem tem
+  `acervo.gerenciar`: mandar para o acervo (cópia do Drive para `entrada/coleta/`, ficha privada com
+  o id da entrada) ou descartar (nada é apagado). A decisão fica em `acervo_coleta_entradas.triagem`
+  (migração `20261214130000`); sem ela, a tela avisa e nada quebra. A miniatura e o vídeo saem por
+  `/api/acervo/coleta/[id]/…`, sem expor o link do Drive nem o telefone.
 - **Permissões**: `acervo.ver` (admin, editor, colaborador) navega e baixa; `acervo.gerenciar`
-  (admin, editor) envia, cataloga, publica e exclui.
-- **Testes**: `supabase/tests/acervo.test.sql` (pgTAP).
+  (admin, editor) envia, cataloga, faz a triagem da coleta, publica e exclui.
+- **Testes**: `supabase/tests/acervo.test.sql` (pgTAP); `scripts/conferir-envio-acervo.ts` e
+  `scripts/conferir-triagem-acervo.ts` (regras puras).
 
 ### 7.11 Perfil de cada pessoa (`/pessoas/[id]`)
 
@@ -3948,6 +3960,7 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   `message_id` único (a entrega repetida não duplica o arquivo) e o `seq` que vai no nome do arquivo. Três tentativas;
   falhou, a linha entra com `status = erro`. `rotinaDaColeta` (rotina diária e fim de cada webhook) fecha o lote
   esquecido e retoma arquivo e linha pendentes. Interno: nada disso publica, e o log leva só o final do telefone.
+  O que foi guardado só entra no acervo pela triagem, com uma pessoa decidindo (§7.10, "Triagem da coleta").
 - **Baileys é não oficial:** o WhatsApp pode bloquear número que pareça spam. Por isso só mandamos para
   quem confirmou o número, com teto por link. Use um chip só do Palácio.
 

@@ -1024,7 +1024,7 @@ const WHATSAPP: GuiaDaArea = {
         'Toque em “Testar pasta e planilha” para conferir.',
         'Ponha o seu número no piloto, marque “Coleta ligada”, salve e mande uma foto ao número do Palácio. Deu certo? Apague o piloto e salve de novo: a coleta passa a valer para todos.',
       ],
-      dica: 'A pasta e a planilha são internas, sem link público, e nada da coleta vai para o site. Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa; o envio pela tela “Enviar ação” continua igual. Quem prefere um Drive compartilhado usa uma conta de serviço do Google: o passo a passo está em docs/acervo-2026-whatsapp.md.',
+      dica: 'A pasta e a planilha são internas, sem link público, e nada da coleta vai sozinho para o acervo nem para o site: quem gerencia o acervo olha cada arquivo e decide, na tela Acervo, em “Abrir a triagem”. Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa; o envio pela tela “Enviar ação” continua igual. Quem prefere um Drive compartilhado usa uma conta de serviço do Google: o passo a passo está em docs/acervo-2026-whatsapp.md.',
     },
     {
       id: 'ligar-o-assistente',

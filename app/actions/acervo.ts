@@ -9,6 +9,7 @@ import { apagarObjeto, infoDoObjeto, listarPasta, sha256DoObjeto, urlAssinada, t
 import { bucketDoAcervo } from '@/lib/acervo/dados'
 import { guardarNaColecao, lerItemDoAcervo, publicarNoSite, refazerPaginasDoItem, regerarAcervo, tirarDoSite } from '@/lib/acervo/publicacao'
 import { caracteres, cortar, ehColecao, lerItem, nomeSeguro, TAMANHO_MAXIMO, TAMANHO_PARA_SHA256, type Colecao } from '@/lib/acervo/regras'
+import { devolverAFilaDaColeta } from '@/lib/acervo/triagem'
 
 /**
  * O acervo da filial (docs/acervo.md). Os arquivos vão do navegador direto ao bucket do acervo no
@@ -204,6 +205,9 @@ export async function excluirItemDoAcervo(id: string): Promise<Resultado> {
     const { error } = await admin.from('acervo_itens').delete().eq('id', id).eq('workspace_id', workspaceId)
     if (error?.code === 'P0001' && error.message) throw new Error(error.message)
     if (error) throw new Error('Não foi possível excluir o item.')
+    // O item veio da triagem da coleta (a ficha tem o id da entrada, ou a chave do arquivo o traz): sem a ficha,
+    // a entrada volta para a fila. Nunca lança; `false` é a entrada que devia ter voltado e não voltou.
+    const voltouParaAFila = await devolverAFilaDaColeta(admin, workspaceId, { id, chave: item.chave_r2 })
     let aviso: string | undefined
     if (item.chave_r2?.startsWith('entrada/')) {
       const { config, bucket } = r2()
@@ -211,6 +215,8 @@ export async function excluirItemDoAcervo(id: string): Promise<Resultado> {
     } else if (item.chave_r2) {
       aviso = 'Ficha excluída. O arquivo continua na pasta da coleção no R2 (lá nada se apaga antes de 30 dias).'
     }
+    // A ficha já saiu: a pessoa fica sabendo que o arquivo não reapareceu na triagem (ele continua no Google Drive).
+    if (!voltouParaAFila) aviso = `${aviso ?? 'Ficha excluída.'} Atenção: o arquivo não voltou para a fila da triagem da coleta, porque o banco não respondeu. Ele continua guardado no Google Drive; avise a administração para devolvê-lo à fila.`
     revalidatePath('/acervo')
     return { aviso }
   } catch (causa) {

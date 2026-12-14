@@ -4,9 +4,10 @@
  */
 import { faltaParaPublicar, lerItem } from '../lib/acervo/regras'
 import {
-  TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, loteDaBiblioteca, loteInicial, resumoDoLote,
-  tituloDoItemDoEnvio,
+  CONFIRMACAO_DE_REGISTRO_REAL, FALTA_CONFIRMAR_REGISTRO_REAL, IMPEDIMENTO_DE_ILUSTRACAO, TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, colecaoDaCategoria,
+  confirmouRegistroReal, ehIlustracaoOuIA, fichaDoArquivo, impedimentoDaBiblioteca, loteAoAbrir, loteDaBiblioteca, loteInicial, resumoDoLote, tituloDoItemDoEnvio,
 } from '../lib/envios/acervo'
+import { ETIQUETA_DE_IA } from '../lib/ia/etiqueta'
 
 let falhas = 0
 function igual<T>(obtido: T, esperado: T, rotulo: string) {
@@ -25,8 +26,8 @@ const envio = { titulo: '  Ação de prevenção  na Central ', relato: ' Atende
 const lote = loteInicial(envio)
 igual(lote, {
   titulo: 'Ação de prevenção na Central', descricao: 'Atendemos 120 pessoas na Central do Brasil, com aferição de pressão.', data: '2026-09-26', local: 'Central do Brasil',
-  autoria: 'Ana Souza', credito: 'Ana Souza/Cruz Vermelha Brasileira Rio de Janeiro', palavrasChave: '',
-}, 'a ficha do lote vem do envio')
+  autoria: 'Ana Souza', credito: 'Ana Souza/Cruz Vermelha Brasileira Rio de Janeiro', palavrasChave: '', registroReal: false,
+}, 'a ficha do lote vem do envio, sem a confirmação de registro real')
 igual(loteInicial({ ...envio, relato: null, data_da_acao: null, local: null }).data, '', 'sem data, o campo fica vazio')
 
 igual(tituloDoItemDoEnvio('Ação na Central', 'foto', 1, 1), 'Ação na Central', 'um arquivo só: sem número')
@@ -62,11 +63,46 @@ igual(lerItem(fichaDoArquivo({ ...loteDaBiblioteca(), titulo: 'Formatura de soco
   'Biblioteca: com o título, a ficha passa e leva o número da foto')
 igual(chaveDaBibliotecaNoAcervo('12345678-aaaa-bbbb-cccc-000000000000', 'Formatura / turma 3.JPG', '2026-12'), { chave: 'entrada/biblioteca/2026-12/12345678-aaaa-bbbb-cccc-000000000000-Formatura - turma 3.jpg', nome: 'Formatura - turma 3.jpg' },
   'Biblioteca: a cópia fica na entrada do acervo, com o nome seguro')
-igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000 }), null, 'Biblioteca: foto autorizada vai')
-igual([impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'pending', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'internal', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: null, tamanho: 1 })].every(Boolean), true,
+igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000, tags: [] }), null, 'Biblioteca: foto autorizada vai')
+igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000, tags: null }), null, 'Biblioteca: foto autorizada sem etiqueta nenhuma vai')
+igual([impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'pending', tamanho: 1, tags: [] }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'internal', tamanho: 1, tags: [] }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: null, tamanho: 1, tags: [] })].every(Boolean), true,
   'Biblioteca: sem o uso autorizado (pendente, interno ou vazio), não vai')
-igual(Boolean(impedimentoDaBiblioteca({ tipo: 'documento', autorizacao: 'authorized', tamanho: 1 })), true, 'Biblioteca: documento não vai')
-igual(Boolean(impedimentoDaBiblioteca({ tipo: 'video', autorizacao: 'authorized', tamanho: TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO + 1 })), true, 'Biblioteca: arquivo acima do teto não vai por aqui')
+igual(Boolean(impedimentoDaBiblioteca({ tipo: 'documento', autorizacao: 'authorized', tamanho: 1, tags: [] })), true, 'Biblioteca: documento não vai')
+igual(Boolean(impedimentoDaBiblioteca({ tipo: 'video', autorizacao: 'authorized', tamanho: TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO + 1, tags: [] })), true, 'Biblioteca: arquivo acima do teto não vai por aqui')
+
+// Só registro real: a etiqueta de ilustração de matéria ou de imagem gerada por IA barra o arquivo da Biblioteca.
+igual(ETIQUETA_DE_IA.startsWith('ia:'), true, 'a etiqueta das artes geradas começa com "ia:" (é por ela que a trava reconhece)')
+for (const etiqueta of [ETIQUETA_DE_IA, 'ia:outro-modelo', 'materia', 'artigo-seo', 'redes', 'conteudo', 'importado', 'cerebro', 'referencia-de-terceiro']) {
+  igual(ehIlustracaoOuIA([etiqueta]), true, `etiqueta "${etiqueta}": é ilustração ou IA`)
+  igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000, tags: ['pasta:Ação na Central', etiqueta] }), IMPEDIMENTO_DE_ILUSTRACAO, `etiqueta "${etiqueta}": não vai para o acervo, mesmo com o uso autorizado`)
+}
+igual(IMPEDIMENTO_DE_ILUSTRACAO, 'É ilustração de matéria ou imagem gerada por IA: o acervo só guarda registros reais da filial.', 'o texto do impedimento')
+igual(ehIlustracaoOuIA([' Materia ', 'IA:OpenAI']), true, 'a etiqueta vale com maiúscula e com espaço em volta')
+igual(ehIlustracaoOuIA(['envio-da-equipe', 'credito:Ana Souza', 'pasta:Formatura', 'material-da-casa', 'evento', 'socorro']), false, 'envio da equipe, pasta e etiqueta livre não são ilustração')
+igual(ehIlustracaoOuIA(['materias', 'redes-sociais', 'iatismo', 'historia']), false, 'só a etiqueta inteira conta: "materias" e "iatismo" não barram')
+igual([ehIlustracaoOuIA([]), ehIlustracaoOuIA(null), ehIlustracaoOuIA(undefined), ehIlustracaoOuIA('materia' as unknown as unknown[])], [false, false, false, false], 'sem etiquetas (ou com algo que não é lista), não é ilustração')
+igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'pending', tamanho: 1, tags: [ETIQUETA_DE_IA] }), IMPEDIMENTO_DE_ILUSTRACAO, 'a ilustração é dita antes da autorização: autorizar o uso não a faz registro da filial')
+igual(impedimentoDaBiblioteca({ tipo: 'documento', autorizacao: 'authorized', tamanho: 1, tags: ['materia'] }), 'Só fotos e vídeos vão para o acervo por aqui.', 'documento continua sendo dito primeiro')
+igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000, tags: ['envio-da-equipe', 'credito:Ana Souza'] }), null, 'a foto real que veio de um envio da equipe vai')
+
+// A confirmação de quem cataloga: nasce desmarcada nos dois lotes, e o servidor só aceita `true` de verdade.
+igual([loteInicial(envio).registroReal, loteDaBiblioteca().registroReal], [false, false], 'a confirmação nasce desmarcada, no envio e na Biblioteca')
+igual(confirmouRegistroReal({ ...lote, registroReal: true }), true, 'lote confirmado passa')
+igual([confirmouRegistroReal(lote), confirmouRegistroReal(null), confirmouRegistroReal(undefined), confirmouRegistroReal({}), confirmouRegistroReal({ registroReal: 'true' }), confirmouRegistroReal({ registroReal: 1 })],
+  [false, false, false, false, false, false], 'sem a confirmação (ou com algo que não é `true`), o lote é recusado')
+igual(CONFIRMACAO_DE_REGISTRO_REAL, 'Confirmo que são registros reais da Cruz Vermelha Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)', 'o texto da caixa de confirmação')
+igual(FALTA_CONFIRMAR_REGISTRO_REAL.includes('Cruz Vermelha Brasileira Rio de Janeiro'), true, 'a recusa leva o nome da filial por extenso')
+// A ficha continua a mesma: a confirmação não vira campo do item.
+igual(Object.keys(fichaDoArquivo({ ...lote, registroReal: true }, { colecao: 'fotos', categoria: 'foto', posicao: 1, total: 1 })).includes('registroReal'), false, 'a confirmação não vai para a ficha do item')
+
+// Ao abrir o painel: o que a pessoa não mexeu acompanha a sugestão nova; o que ela escreveu fica; a confirmação volta a zero.
+const antes = { ...loteDaBiblioteca(), descricao: 'Legenda da primeira foto', data: '2026-12-10', palavrasChave: 'acervo-2026' }
+const agora = { ...loteDaBiblioteca(), descricao: 'Legenda da outra ação', data: '', palavrasChave: '' }
+igual(loteAoAbrir({ ...antes, titulo: 'Ação na Central', registroReal: true }, antes, agora),
+  { ...agora, titulo: 'Ação na Central', registroReal: false }, 'ao abrir: título escrito fica, sugestões não mexidas acompanham, confirmação desmarca')
+igual(loteAoAbrir({ ...antes, descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }, antes, agora).descricao, 'Texto que a pessoa escreveu', 'ao abrir: a descrição que a pessoa escreveu não é trocada pela legenda nova')
+igual(loteAoAbrir({ ...antes, descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }, antes, agora).data, '2026-11-02', 'ao abrir: a data que a pessoa escolheu fica')
+igual(loteAoAbrir({ ...lote, registroReal: true }, lote, lote), { ...lote, registroReal: false }, 'ao abrir com a mesma sugestão (envio e Biblioteca), só a confirmação muda')
 
 if (falhas) { console.error(`\n${falhas} falha(s).`); process.exit(1) }
 console.log('Envio para o acervo: tudo certo.')

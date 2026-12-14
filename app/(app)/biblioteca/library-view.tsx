@@ -59,10 +59,10 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
   const [confirmando, setConfirmando] = useState<Item | null>(null)
   /** Fotos e vídeos marcados para pedir autorização às pessoas por link (/biblioteca/autorizacoes). */
   const [selecionadas, setSelecionadas] = useState<string[]>([])
-  // Dos selecionados, o que pode ir para o acervo agora: foto ou vídeo com o uso autorizado, ainda sem ficha lá.
+  // Dos selecionados, o que pode ir para o acervo agora: foto ou vídeo real (sem etiqueta de ilustração ou de IA), com o uso autorizado, ainda sem ficha lá.
   const jaNoAcervo = useMemo(() => new Set(acervo?.noAcervo ?? []), [acervo])
   const paraOAcervo = useMemo(() => !acervo ? [] : initialFiles
-    .filter((f) => selecionadas.includes(f.id) && !jaNoAcervo.has(f.id) && !impedimentoDaBiblioteca({ tipo: f.kind, autorizacao: f.status, tamanho: f.size }))
+    .filter((f) => selecionadas.includes(f.id) && !jaNoAcervo.has(f.id) && !impedimentoDaBiblioteca({ tipo: f.kind, autorizacao: f.status, tamanho: f.size, tags: f.tags }))
     .map((f) => ({ id: f.id, nome: f.name, categoria: (f.kind === 'video' ? 'video' : 'foto') as 'foto' | 'video' })), [acervo, initialFiles, selecionadas, jaNoAcervo])
   const [loteDoAcervo] = useState(loteDaBiblioteca)
   const alternarSelecao = (id: string) => setSelecionadas((a) => a.includes(id) ? a.filter((x) => x !== id) : [...a, id])
@@ -299,13 +299,13 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
       )}
       {acervo && selecionadas.length > 0 && (
         <ParaOAcervo
-          daBiblioteca
+          onde="biblioteca"
           mandarUm={mandarDaBibliotecaAoAcervo}
           marcados={paraOAcervo}
           acervo={{ inicial: loteDoAcervo, conferirImagem: false }}
           textos={{
-            explicacao: 'As fotos marcadas com o uso autorizado ganham ficha no acervo da filial. Marque as fotos da mesma ação e escreva a ficha uma vez: ela vale para todas. Tudo entra privado: ir para o site é outro passo, na tela Acervo.',
-            semMarcados: 'Das marcadas, nenhuma pode ir agora: ou já está no acervo, ou falta autorizar o uso da imagem.',
+            explicacao: 'As fotos marcadas com o uso autorizado ganham ficha no acervo da filial. Marque as fotos da mesma ação e escreva a ficha uma vez: ela vale para todas. Só entram registros reais da filial: ilustração de matéria e imagem gerada por IA ficam de fora. Tudo entra privado: ir para o site é outro passo, na tela Acervo.',
+            semMarcados: 'Das marcadas, nenhuma pode ir agora: ou já está no acervo, ou falta autorizar o uso da imagem, ou é ilustração de matéria ou imagem gerada por IA.',
             descricao: 'O que foi a ação, para quem e com quem. Para ir ao site, precisa de pelo menos 40 letras.',
           }}
         />

@@ -12,7 +12,11 @@ import type { GuiaDaArea } from '../tipos'
  * - Biblioteca: app/(app)/biblioteca, lib/storage.ts, app/api/files/** e
  *   autorizarUsoDeImagem em app/actions/arquivos.ts;
  * - Acervo: app/(app)/acervo, components/app/acervo/**, app/actions/acervo.ts,
- *   lib/acervo/regras.ts e docs/acervo.md.
+ *   lib/acervo/regras.ts e docs/acervo.md. A triagem da coleta (/acervo/coleta):
+ *   components/app/acervo/triagem.tsx, app/actions/acervo-triagem.ts,
+ *   lib/acervo/triagem-regras.ts e, do painel "Guardar no acervo" (o mesmo da
+ *   Biblioteca e do envio), components/app/envios/para-o-acervo.tsx e
+ *   lib/envios/acervo.ts.
  * Quem pode o quê: lib/permissoes.ts (biblioteca.apagar_de_outros,
  * biblioteca.liberar_terceiros, acervo.ver, acervo.gerenciar).
  *
@@ -467,7 +471,7 @@ const BIBLIOTECA: GuiaDaArea = {
     {
       alvo: 'biblioteca.acervo',
       titulo: 'Guardar no acervo',
-      texto: 'Para quem gerencia o acervo: com fotos marcadas, este painel manda as que têm o uso autorizado para o acervo da filial, com uma ficha só para todas. Elas entram privadas; publicar no site é na tela Acervo.',
+      texto: 'Para quem gerencia o acervo: com fotos marcadas, este painel manda ao acervo as que têm o uso autorizado e são registros reais da filial. Ilustração de matéria e imagem gerada por IA não vão. Tudo entra privado.',
       seAusente: 'pular',
     },
   ],
@@ -545,10 +549,11 @@ const BIBLIOTECA: GuiaDaArea = {
         'Na Biblioteca, filtre a pasta da ação e marque “Selecionar” nas fotos (ou toque em “Selecionar as fotos da lista”).',
         'No painel “Guardar no acervo”, toque em “Mandar para o acervo”. O número ao lado é de quantas marcadas podem ir.',
         'Escreva o título, a descrição, a data, o local, quem fotografou e o crédito. Vale para todas as marcadas.',
-        'Toque em “Mandar para o acervo” e espere a barra chegar ao fim, sem fechar a tela.',
+        'Marque a caixa “Confirmo que são registros reais da Cruz Vermelha Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)”: sem ela, o botão não libera.',
+        'Toque em “Mandar 12 para o acervo” (o número é o de fotos que vão) e espere a barra chegar ao fim, sem fechar a tela.',
         'Abra o Acervo: cada foto está lá, privada. Para publicar uma no site, escreva o texto alternativo dela na ficha e toque em “Publicar no site”.',
       ],
-      dica: 'Só vai a foto com o selo “Uso autorizado”. A foto continua na Biblioteca, e mandar de novo não duplica: o cartão ganha o selo “No acervo”.',
+      dica: 'Só vai a foto com o selo “Uso autorizado”, e só registro real: a imagem criada com IA, a que veio do Cérebro e a que subiu por dentro de uma matéria ou de um pacote não vão por aqui. A foto continua na Biblioteca, e mandar de novo não duplica: o cartão ganha o selo “No acervo”. Se você marcar ou desmarcar uma foto com o painel aberto, a caixa da confirmação desmarca sozinha: confira e marque de novo.',
     },
     {
       id: 'conferir-autorizacao',
@@ -732,7 +737,7 @@ const BIBLIOTECA: GuiaDaArea = {
     {
       id: 'biblioteca-ou-acervo',
       pergunta: 'Qual a diferença entre a Biblioteca e o Acervo?',
-      resposta: 'A Biblioteca é o material de trabalho da equipe, de onde saem as mídias das publicações. O Acervo é a memória da filial: cada item ganha ficha, e o que for publicado vai para cruzvermelhariodejaneiro.org/acervo. Quem gerencia o acervo leva as fotos autorizadas da Biblioteca para lá pelo painel “Guardar no acervo”.',
+      resposta: 'A Biblioteca é o material de trabalho da equipe, de onde saem as mídias das publicações. O Acervo é a memória da filial: cada item ganha ficha, e o que for publicado vai para cruzvermelhariodejaneiro.org/acervo. Quem gerencia o acervo leva as fotos autorizadas da Biblioteca para lá pelo painel “Guardar no acervo”. Só vão registros reais: ilustração de matéria e imagem gerada por IA ficam na Biblioteca.',
       termos: ['acervo', 'memória', 'onde guardar'],
     },
   ],
@@ -743,8 +748,8 @@ const BIBLIOTECA: GuiaDaArea = {
 
 const ACERVO: GuiaDaArea = {
   href: '/acervo',
-  paraQueServe: 'O Acervo guarda a memória da filial: documentos, fotos, vídeos, recortes de imprensa e registros da história. Cada arquivo ganha uma ficha (o que é, de quando, de quem). Tudo entra privado; só vai para cruzvermelhariodejaneiro.org/acervo o que alguém publica, com a ficha completa.',
-  quemUsa: 'Administradores, editores e colaboradores veem e baixam tudo. Enviar, catalogar, publicar, tirar do site e excluir é de editores e administradores.',
+  paraQueServe: 'O Acervo guarda a memória da filial: documentos, fotos, vídeos, recortes de imprensa e registros da história. Só entram registros reais: ilustração de matéria e imagem gerada por IA ficam de fora. Cada arquivo ganha uma ficha (o que é, de quando, de quem) e entra privado; só vai para cruzvermelhariodejaneiro.org/acervo o que alguém publica, com a ficha completa.',
+  quemUsa: 'Administradores, editores e colaboradores veem e baixam tudo. Enviar, catalogar, fazer a triagem do que chega pelo WhatsApp, publicar, tirar do site e excluir é de editores e administradores.',
   naPratica: {
     titulo: 'Uma foto de 1950 volta a contar a história da filial',
     passos: [
@@ -759,6 +764,12 @@ const ACERVO: GuiaDaArea = {
     {
       titulo: 'O acervo da filial',
       texto: 'Aqui fica a memória da filial: documentos, fotos, vídeos, imprensa e história. Tudo é privado até alguém publicar no site, com a ficha completa.',
+    },
+    {
+      alvo: 'acervo.triagem',
+      titulo: 'Triagem da coleta',
+      texto: 'As fotos e os vídeos que chegam pelo WhatsApp esperam a decisão de quem gerencia o acervo. “Abrir a triagem” mostra cada um: só entram registros reais da filial.',
+      seAusente: 'pular',
     },
     {
       alvo: 'acervo.abas',
@@ -790,6 +801,44 @@ const ACERVO: GuiaDaArea = {
       seAusente: 'pular',
     },
   ],
+  telas: [
+    {
+      caminho: '/acervo/coleta',
+      rotulo: 'Triagem da coleta',
+      tour: [
+        {
+          alvo: 'acervo.triagem-aviso',
+          titulo: 'Só registros reais',
+          texto: 'Aqui você decide o que fazer com as fotos e os vídeos que chegaram pelo WhatsApp. Só entram no acervo registros reais da filial, e entrar não publica nada: ir para o site é depois, foto a foto, na ficha.',
+        },
+        {
+          alvo: 'acervo.triagem-abas',
+          titulo: 'Aguardando e descartadas',
+          texto: '“Aguardando” é a fila: o que ainda espera a sua decisão. “Descartadas” guarda o que saiu da fila, com o botão “Desfazer” para voltar atrás.',
+        },
+        {
+          alvo: 'acervo.triagem-grade',
+          titulo: 'Olhe antes de decidir',
+          texto: 'Cada cartão diz quem enviou, quando chegou e a legenda. O botão no canto da imagem abre a foto maior ou o vídeo, para assistir. Marque a caixa dos arquivos da mesma ação.',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'acervo.triagem-mandar',
+          titulo: 'Mandar para o acervo',
+          texto: '“Mandar para o acervo” abre a ficha, que vale para todos os marcados. Só vai com a confirmação de que são registros reais. Tudo entra privado.',
+          lado: 'top',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'acervo.triagem-descartar',
+          titulo: 'Descartar',
+          texto: 'Para ilustração, imagem gerada por IA, meme ou foto que veio por engano. O arquivo sai da fila e continua no Google Drive: nada é apagado.',
+          lado: 'top',
+          seAusente: 'pular',
+        },
+      ],
+    },
+  ],
   tarefas: [
     {
       id: 'enviar-ao-acervo',
@@ -802,6 +851,44 @@ const ACERVO: GuiaDaArea = {
         'No fim, toque em “Completar a ficha” para descrever o primeiro item.',
       ],
       dica: 'Até 50 arquivos por vez, até 2 GB cada. Não feche a aba no meio do envio: o que ainda não subiu se perde.',
+      quem: 'Editores e administradores',
+    },
+    {
+      id: 'triar-a-coleta',
+      titulo: 'Fazer a triagem do que chegou pelo WhatsApp',
+      exemplo: 'Chegaram 14 arquivos da campanha de vacinação pelo WhatsApp. A Carla abre cada um, marca as 12 fotos que mostram a ação e escreve a ficha uma vez; elas entram no acervo como “Campanha de vacinação — foto 1” até “foto 12”. Os outros 2, um meme e uma imagem feita por IA, ela descarta.',
+      passos: [
+        'No Acervo, no cartão “Triagem da coleta”, toque em “Abrir a triagem”.',
+        'Em “Aguardando”, toque no botão do canto de cada imagem para ver a foto maior ou assistir ao vídeo.',
+        'Marque a caixa dos arquivos que são registros reais da mesma ação e toque em “Decidir”.',
+        'No bloco “Guardar no acervo”, toque em “Mandar para o acervo”. O número ao lado é de quantos marcados podem ir.',
+        'Escreva o título e confira a descrição (vem com a legenda do WhatsApp), a data da ação, o local, quem fotografou e o crédito. A ficha vale para todos os marcados.',
+        'Marque a caixa “Confirmo que são registros reais da Cruz Vermelha Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)”: sem ela, o botão não libera.',
+        'Toque em “Mandar 12 para o acervo” (o número é o de arquivos que vão) e espere a barra chegar ao fim, sem fechar a tela.',
+        'Abra o Acervo: cada arquivo está lá, privado. Para publicar uma foto no site, complete a ficha dela e toque em “Publicar no site”.',
+      ],
+      dica: 'Marque juntos só os arquivos da mesma ação: a ficha é uma só. Se você marcar ou desmarcar um arquivo com a ficha aberta, a caixa da confirmação desmarca sozinha e a descrição, a data e as palavras-chave que você não escreveu acompanham os marcados: confira e marque de novo. O original continua no Google Drive. Arquivo com mais de 60 MB não vai por aqui: o cartão avisa, e o original entra pela tela Acervo, em “Enviar arquivos”.',
+      quem: 'Editores e administradores',
+    },
+    {
+      id: 'descartar-da-coleta',
+      titulo: 'Descartar o que não é registro da filial',
+      passos: [
+        'Na “Triagem da coleta”, em “Aguardando”, marque a caixa dos arquivos que não são registros reais da filial.',
+        'Toque em “Decidir” e, no bloco “Descartar”, toque em “Descartar”. O número ao lado é de quantos estão marcados.',
+        'Leia o aviso e toque em “Descartar” de novo para confirmar.',
+      ],
+      dica: 'Use para ilustração, imagem gerada por IA, meme ou foto que veio por engano. Nada é apagado: o arquivo sai da fila e continua no Google Drive.',
+      quem: 'Editores e administradores',
+    },
+    {
+      id: 'desfazer-descarte',
+      titulo: 'Trazer de volta um arquivo descartado',
+      passos: [
+        'Na “Triagem da coleta”, toque em “Descartadas”.',
+        'Ache o arquivo: o cartão diz quando ele foi descartado e por quem.',
+        'Toque em “Desfazer”. O arquivo volta para a fila, em “Aguardando”.',
+      ],
       quem: 'Editores e administradores',
     },
     {
@@ -882,7 +969,7 @@ const ACERVO: GuiaDaArea = {
         'Abra o cartão do item e toque em “Excluir”.',
         'Leia o aviso e toque em “Excluir” para confirmar. Não dá para desfazer.',
       ],
-      dica: 'Se o arquivo ainda está na caixa de entrada, ele sai junto. Se já está na pasta da coleção, continua lá e pode ganhar ficha de novo pela aba “Pastas do acervo”.',
+      dica: 'Se o arquivo ainda está na caixa de entrada, ele sai junto. Se já está na pasta da coleção, continua lá e pode ganhar ficha de novo pela aba “Pastas do acervo”. Item que veio da triagem da coleta volta para a fila dela, em “Aguardando”.',
       quem: 'Editores e administradores',
     },
     {
@@ -905,6 +992,12 @@ const ACERVO: GuiaDaArea = {
       termos: ['privado', 'público', 'site', 'quem acessa'],
     },
     {
+      id: 'so-registros-reais',
+      pergunta: 'Por que ilustração e imagem gerada por IA não entram no acervo?',
+      resposta: 'O acervo é a memória da filial: só guarda registros reais da Cruz Vermelha Brasileira Rio de Janeiro e dos eventos dela. Ilustração de matéria e imagem gerada por IA não registram o que aconteceu, e ficam na Biblioteca.\n\nPor isso, quem manda arquivos para o acervo marca a confirmação de que são registros reais, e a Biblioteca não deixa mandar o que foi criado com IA, o que veio do Cérebro e o que subiu por dentro de uma matéria ou de um pacote. A foto real que subiu por dentro de uma matéria entra pela tela Acervo, em “Enviar arquivos”, com o arquivo original.',
+      termos: ['IA', 'inteligência artificial', 'ilustração', 'imagem gerada', 'registro real', 'É ilustração de matéria ou imagem gerada por IA', 'Marque a confirmação de que são registros reais'],
+    },
+    {
       id: 'acervo-fora-do-google',
       pergunta: 'Por que o acervo não aparece no Google nem no rodapé do site?',
       resposta: 'Enquanto nenhum item estiver “No site”, a página cruzvermelhariodejaneiro.org/acervo fica fora do Google e do mapa do site, e o rodapé não tem link para ela: página vazia conta contra o site. Coleção sem item também não aparece na página. Com o primeiro item publicado, a página e a coleção dele entram no Google e no mapa sozinhas; o link no rodapé volta só quando alguém o puser de novo no site.',
@@ -915,6 +1008,12 @@ const ACERVO: GuiaDaArea = {
       pergunta: 'Por que não aparece “Enviar arquivos” para mim?',
       resposta: 'Enviar, catalogar e publicar é de editores e administradores. Quem é colaborador vê e baixa tudo; para pôr algo no acervo, fale com um editor ou um administrador. Se o topo da tela avisa que o acervo não está configurado, o envio e o download ficam desligados para todo mundo.',
       termos: ['não consigo enviar', 'permissão', 'colaborador'],
+    },
+    {
+      id: 'triagem-nao-publica',
+      pergunta: 'Mandei para o acervo uma foto que chegou pelo WhatsApp. Ela já aparece no site?',
+      resposta: 'Não. Entrar no acervo não publica nada: o arquivo ganha uma ficha privada, que só a equipe vê. Ir para o site é outro passo, foto a foto: abra a ficha, complete o que falta e toque em “Publicar no site”.',
+      termos: ['triagem', 'coleta', 'publicar', 'privado', 'Triagem da coleta'],
     },
     {
       id: 'caixa-de-entrada',
@@ -945,6 +1044,30 @@ const ACERVO: GuiaDaArea = {
       pergunta: 'Minha foto do iPhone não vai para o site. Por quê?',
       resposta: 'A foto está em HEIC, o formato do iPhone, que o Palácio Virtual não consegue converter para o site. Exporte a foto como JPEG e envie de novo; o HEIC continua guardado no acervo.',
       termos: ['HEIC', 'iPhone', 'JPEG', 'foto não publica'],
+    },
+    {
+      id: 'triagem-nao-aparece',
+      pergunta: 'Por que o cartão “Triagem da coleta” não aparece para mim?',
+      resposta: 'O cartão aparece só para editores e administradores, e só depois que a coleta pelo WhatsApp guardou o primeiro arquivo. Quem liga a coleta é a administração, na área WhatsApp, no cartão “Coleta de fotos do acervo”.',
+      termos: ['triagem', 'coleta', 'não vejo', 'permissão', 'Abrir a triagem'],
+    },
+    {
+      id: 'selos-da-triagem',
+      pergunta: 'O que querem dizer os selos “2026”, “antiga” e “sem resposta” nas fotos da coleta?',
+      resposta: 'É o que a pessoa respondeu quando o Palácio perguntou, pelo WhatsApp, “Essas fotos são deste ano (2026)?”: “2026” para quem disse que sim, “antiga” para quem disse que são de outros anos e “sem resposta” para quem não respondeu.\n\nO selo ajuda a escrever a data na ficha, mas é só a palavra de quem enviou: confira a foto antes de decidir.',
+      termos: ['selo', 'ano', 'triagem', 'WhatsApp', 'data da foto'],
+    },
+    {
+      id: 'sem-previa-na-triagem',
+      pergunta: 'A foto que chegou pelo WhatsApp está sem prévia, ou o vídeo não toca. O que faço?',
+      resposta: 'A foto no formato do iPhone (HEIC) e a foto muito grande ficam sem prévia em qualquer aparelho; se a prévia de uma foto comum falhou, recarregue a página. Já o vídeo pode não tocar em um navegador e tocar em outro: tente em outro aparelho ou mais tarde.\n\nSe não deu para ver o arquivo, deixe na fila: só mande para o acervo o que você conferiu.',
+      termos: ['triagem', 'coleta', 'Foto sem prévia', 'Vídeo sem prévia', 'O vídeo não tocou neste aparelho', 'A foto não abriu agora', 'miniatura'],
+    },
+    {
+      id: 'descartado-na-triagem',
+      pergunta: 'O arquivo que descartei da coleta foi apagado?',
+      resposta: 'Não. Descartar só tira o arquivo da fila: ele continua guardado no Google Drive da coleta. Para voltar atrás, abra “Descartadas” e toque em “Desfazer”: o arquivo volta para “Aguardando”.',
+      termos: ['triagem', 'descarte', 'apagou', 'recuperar', 'WhatsApp'],
     },
     {
       id: 'endereco-permanente',

@@ -7,12 +7,39 @@ a equipe envia, cataloga e decide o que vai a público. O que for público apare
 
 | Parte | Endereço | Quem acessa |
 | --- | --- | --- |
-| privada | tela **Acervo** da Redação (`/acervo`) | ver e baixar: `acervo.ver` (admin, editor, colaborador); enviar, catalogar, publicar e excluir: `acervo.gerenciar` (admin, editor) |
+| privada | tela **Acervo** da Redação (`/acervo`) | ver e baixar: `acervo.ver` (admin, editor, colaborador); enviar, catalogar, fazer a triagem da coleta, publicar e excluir: `acervo.gerenciar` (admin, editor) |
 | pública | `cruzvermelhariodejaneiro.org/acervo/`, com as coleções e uma página por item | qualquer pessoa e a busca |
 | porta da equipe | `cruzvermelhariodejaneiro.org/acervo/equipe/` | 302 para a tela da Redação; `Disallow` no `robots.txt` |
 
 Tudo nasce privado. Um item só vai ao site quando alguém com `acervo.gerenciar` publica, e a
 ficha precisa estar completa para isso.
+
+**Só registros reais (14/12/2026).** No acervo só entram arquivos reais, ligados à Cruz Vermelha
+Brasileira Rio de Janeiro e aos eventos dela. Ilustração de matéria e imagem gerada por IA não
+entram: ficam na Biblioteca, que é o material de trabalho. O que o sistema faz por essa regra:
+
+- nos três caminhos que levam arquivos em lote ao acervo (o envio da equipe, a Biblioteca e a
+  triagem da coleta), o painel "Guardar no acervo" só manda com a caixa "Confirmo que são registros
+  reais da Cruz Vermelha Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)"
+  marcada, e a ação do servidor recusa o lote sem ela (`confirmouRegistroReal`, lib/envios/acervo.ts);
+- a Biblioteca não deixa mandar o que tem etiqueta de ilustração ou de IA (abaixo, "Da Biblioteca
+  para o acervo");
+- o que chega pelo WhatsApp não entra sozinho: passa pela triagem, com uma pessoa olhando cada
+  arquivo (abaixo, "Triagem da coleta").
+
+A confirmação vale para os arquivos marcados naquele momento: se a pessoa marca ou desmarca um
+arquivo com o painel aberto, a caixa desmarca sozinha e os campos que ela não escreveu acompanham
+a sugestão nova. Cada lote é confirmado de novo.
+
+**O que é barreira de verdade.** A caixa de confirmação é a barreira: é a pessoa que cataloga que
+responde por só mandar registro real. A trava por etiqueta da Biblioteca evita o engano mais
+comum (mandar em lote o que foi feito para matéria ou gerado por IA), mas depende de a etiqueta
+existir: uma imagem de IA feita fora do Palácio e subida pela tela da Biblioteca não tem etiqueta,
+e as etiquetas são escritas pelo próprio navegador de quem envia. Não é trava dura.
+
+O envio direto pela tela Acervo ("Enviar arquivos") não tem trava nem caixa: é de quem gerencia o
+acervo, vale a mesma regra, e o diálogo de envio a traz escrita. Publicar no site continua sendo
+um passo de cada item, com a ficha completa.
 
 ## O caminho de um arquivo
 
@@ -24,7 +51,9 @@ ficha precisa estar completa para isso.
    catalogado na navegação por pastas, com "Catalogar" (`catalogarArquivoDoBucket`).
    As fotos e os vídeos de um envio da equipe (link `/enviar` ou WhatsApp) entram pela tela do
    envio, com "Mandar para o acervo": vários de uma vez, com a ficha já preenchida
-   (docs/envio-de-acoes.md §10).
+   (docs/envio-de-acoes.md §10). As fotos da Biblioteca e o que a coleta do WhatsApp recebeu entram
+   do mesmo jeito, cada um pela sua tela (abaixo, "Da Biblioteca para o acervo" e "Triagem da
+   coleta").
 2. **Ficha.** Título, coleção, descrição, data (ano, mês ou dia, com a precisão guardada), autoria,
    local, direitos (todos reservados, quatro licenças Creative Commons 4.0 ou domínio público),
    crédito, texto alternativo, até 20 palavras-chave e, para vídeo, o link do YouTube ou do Vimeo.
@@ -38,7 +67,11 @@ ficha precisa estar completa para isso.
 5. **Tirar do site.** O banco volta para privado primeiro; depois saem a página e os arquivos
    públicos do item, e a apresentação e as coleções são refeitas. O original continua no R2.
 6. **Excluir a ficha.** Só de item privado, e com a retirada do site terminada. Se o arquivo ainda está em `entrada/`, sai junto; se
-   já está numa coleção, fica lá (a trava não deixa apagar antes de 30 dias).
+   já está numa coleção, fica lá (a trava não deixa apagar antes de 30 dias). Se o item veio da
+   triagem da coleta, a entrada volta para a fila da triagem (`devolverAFilaDaColeta`): o original
+   continua no Google Drive e pode ser mandado de novo. A devolução é tentada três vezes; se o
+   banco recusar as três, a tela avisa que o arquivo não voltou para a fila e o id da entrada vai
+   para o log (abaixo, "Triagem da coleta").
 
 ### O que a ficha precisa para ir ao site
 
@@ -74,12 +107,154 @@ Biblioteca; e a ficha nasce com o id do arquivo (`files.id = acervo_itens.id`), 
 Publicar no site continua sendo um clique por item, na tela Acervo, depois do texto alternativo
 (`app/actions/arquivos.ts`, `mandarDaBibliotecaAoAcervo`; regras em `lib/envios/acervo.ts`).
 
+**Ilustração e IA ficam de fora.** `impedimentoDaBiblioteca` recusa, na tela e de novo no servidor,
+o arquivo com etiqueta (`files.tags`) que comece com `ia:` (a arte gerada por IA, lib/ia/etiqueta.ts)
+ou que seja `materia`, `artigo-seo`, `redes`, `conteudo`, `importado`, `cerebro` ou
+`referencia-de-terceiro`: é o que a Biblioteca põe no que foi feito para uma matéria, um post ou um
+conteúdo, no pacote importado e na capa trazida pelo Cérebro. A mensagem é "É ilustração de matéria
+ou imagem gerada por IA: o acervo só guarda registros reais da filial." (`ehIlustracaoOuIA`). A
+trava erra para o lado seguro: a foto REAL que alguém subiu de dentro de uma matéria ou de um pacote
+também leva `materia` ou `redes` e não vai por aqui; ela entra pela tela Acervo, com o arquivo
+original. Além disso, o lote só vai com a confirmação de registro real marcada.
+
 ## Coleta pelo WhatsApp (Acervo 2026)
 
 Desde 14/12/2026 existe uma porta de entrada em massa: fotos e vídeos mandados ao número do Palácio no WhatsApp vão
 para a pasta `Acervo 2026/_entrada` do Google Drive, com uma linha na planilha de controle. É material bruto e
-interno: não cria ficha no acervo e não publica nada. A triagem (escolher, descrever e trazer para o acervo) é a
-etapa seguinte. Tudo em [`acervo-2026-whatsapp.md`](./acervo-2026-whatsapp.md).
+interno: não cria ficha no acervo e não publica nada. Quem escolhe, descreve e traz para o acervo é uma pessoa, na
+triagem (a seção seguinte). Tudo o que é da coleta em si está em [`acervo-2026-whatsapp.md`](./acervo-2026-whatsapp.md).
+
+## Triagem da coleta
+
+Desde 14/12/2026. A coleta guarda no Google Drive toda foto e todo vídeo que chega pelo WhatsApp,
+e ali vem de tudo: foto de ação, meme, ilustração, imagem gerada por IA. Como o acervo só guarda
+registros reais, nada da coleta entra sozinho: uma pessoa com `acervo.gerenciar` olha cada arquivo
+e decide, na tela **Triagem da coleta** (`/acervo/coleta`). A tela Acervo mostra, só para quem
+gerencia, um cartão com quantos arquivos aguardam e o botão "Abrir a triagem" (aparece depois que
+a coleta guardou o primeiro arquivo do espaço).
+
+O aviso fixo da tela resume a regra: "Só entram no acervo registros reais da filial. Entrar no
+acervo não publica nada: publicar no site é feito depois, foto a foto, na ficha."
+
+### A tela
+
+- **Aguardando** é a fila: as entradas que a coleta terminou de guardar (`status = 'ok'`) e que
+  ainda não têm decisão, da mais nova para a mais antiga, 30 por página (um álbum inteiro do
+  WhatsApp). **Descartadas** mostra o que saiu da fila, com quem descartou e quando.
+- Cada cartão traz a miniatura, o selo do que a pessoa respondeu ao "Essas fotos são deste ano
+  (2026)?" ("2026", "antiga" ou "sem resposta"), a legenda, quem enviou (o nome do perfil do
+  WhatsApp e os quatro últimos dígitos do telefone) e quando chegou.
+- O botão no canto da imagem abre a foto maior (1280 px) ou o vídeo, para assistir: é com isso que
+  a pessoa decide se é registro real. A caixa do cartão marca o arquivo.
+- **Mandar para o acervo** é o painel "Guardar no acervo" do envio e da Biblioteca
+  (`components/app/envios/para-o-acervo.tsx`): uma ficha para todos os marcados, e só vai com a
+  confirmação de registro real. Por isso a tela pede para marcar juntos só os arquivos da mesma ação.
+- **Descartar** pede confirmação e tira os marcados da fila. Nada é apagado: o arquivo continua no
+  Drive e a linha, no banco. Em "Descartadas", **Desfazer** devolve o arquivo à fila.
+
+### O que "Mandar para o acervo" faz
+
+Um arquivo de cada vez (`mandarDaColetaAoAcervo` → `mandarEntradaAoAcervo`, lib/acervo/triagem.ts):
+
+1. confere a permissão, a confirmação de registro real e que a entrada é do espaço de quem pede;
+2. lê o arquivo do Drive, com o token da coleta (`comTokenDaColeta`), para a memória do servidor.
+   Teto de 60 MB, como na Biblioteca: acima disso o cartão avisa, e o original entra pela tela
+   Acervo;
+3. copia para a caixa de entrada do acervo, em
+   `entrada/coleta/AAAA-MM/<id da entrada>-coleta_AAAA-MM-DD_HHMMSS_<seq>.<ext>` (o mês é o do
+   recebimento), e confere o tamanho da cópia. O nome é o do Drive **sem o telefone**;
+4. cria a ficha privada, na coleção Fotos ou Vídeos, com o tamanho, o tipo e o SHA-256. A ficha
+   nasce com o id da entrada (`acervo_coleta_entradas.id = acervo_itens.id`): mandar de novo, ou
+   duas pessoas mandarem ao mesmo tempo, não duplica;
+5. marca a entrada com `triagem = 'acervo'`, quem decidiu e quando.
+
+A ficha vem com o que a coleta sabe, para quem cataloga conferir: a descrição é a legenda (as
+legendas diferentes dos marcados, uma embaixo da outra); a data é o dia em que os arquivos chegaram,
+quando é o mesmo para todos e ninguém respondeu "Não, são antigas" (a tela diz que é um palpite);
+a palavra-chave `acervo-2026` entra quando todos os marcados vieram com a resposta "Sim, são de
+2026"; o crédito sugerido é o nome da filial. O título, o local e quem fotografou a pessoa escreve.
+O painel lembra que quem enviou não confirmou a autorização de imagem: guardar pode; antes de
+publicar no site, vale o termo assinado.
+
+O que falha num arquivo só (saiu do Drive, é grande demais, o Google demorou) fica na lista de
+falhas e a rodada segue com os outros. Credencial ou permissão recusada pelo Google e ficha
+inválida valem para todos: se nenhum arquivo passou ainda, a rodada para ali. Se a ficha foi criada
+e a marca na entrada não foi gravada, a fila conserta sozinha na leitura seguinte: entrada com
+ficha é marcada e sai da página.
+
+Se a criação da ficha esbarra em ficha repetida (23505), o servidor procura a ficha antes de marcar
+a entrada: a de mesmo id (outra pessoa mandou no mesmo instante) ou a que aponta para a mesma cópia
+na caixa de entrada (alguém catalogou a cópia à mão, em "Pastas do acervo"). Sem achar nenhuma, a
+entrada não é marcada e o arquivo entra na lista de falhas.
+
+Quando a rodada manda tudo o que havia na página, o aviso do resultado ("3 fotos foram para o
+acervo", com o atalho "Abrir o acervo") continua na tela: no lugar da fila vazia, ou no próprio
+painel quando a tela recua para a página anterior.
+
+Excluir, na tela Acervo, a ficha de um item que veio da coleta devolve a entrada à fila. A entrada
+é a que tem o id da ficha ou, na ficha feita à mão sobre a cópia da caixa de entrada, a que está na
+chave do arquivo (`idDaEntradaNaChave`). A devolução é tentada três vezes. Se o banco recusar as
+três, a ficha já foi excluída e a entrada fica com `triagem = 'acervo'` sem ficha, fora das duas
+abas: a tela Acervo avisa a pessoa, e o log `[triagem] a entrada <id> não voltou para a fila` traz
+o id. O conserto é pôr `triagem`, `triado_em` e `triado_por` da entrada em nulo, com a autorização
+do responsável (regra 2 do AGENTS.md).
+
+### Ver a foto e assistir ao vídeo
+
+- `GET /api/acervo/coleta/<id>/miniatura`: WebP de até 480 px (com `?grande=1`, 1280 px), feito na
+  hora pelo sharp a partir do arquivo do Drive, com a rotação corrigida e sem os dados da câmera.
+  No máximo 4 de cada vez por servidor (cada uma traz o original para a memória). Responde 204
+  quando não há miniatura: vídeo, HEIC (o sharp da Vercel não lê), foto acima de 40 MB ou o Drive
+  sem resposta. A tela mostra o ícone.
+- `GET /api/acervo/coleta/<id>/video`: o vídeo vem do Drive **em fluxo**, sem passar pela memória
+  do servidor, e aos pedaços quando o navegador pede (cabeçalho `Range`, repassado ao Google; o
+  Safari do iPhone só toca assim). O tipo da resposta é o que a coleta registrou, nunca o que o
+  Drive disser. Se o navegador não aceita o formato (o `.mov` de alguns iPhones, por exemplo), a
+  tela avisa e sugere outro aparelho.
+- As duas rotas respondem só a quem tem `acervo.gerenciar`, e só para entrada do espaço de quem
+  pede (404 nos outros casos). A miniatura fica no cache do navegador de quem pediu; o vídeo, não.
+
+### Privacidade
+
+- O telefone de quem enviou nunca vai inteiro para a tela, para o nome do arquivo no acervo nem
+  para o log: só os quatro últimos dígitos (`quemEnviou`, `nomeDaEntrada`, `entradaNaTela`).
+- O link do Drive não sai do servidor: a tela recebe só a miniatura e o vídeo, pelas rotas acima.
+- As tabelas da coleta continuam sem política de leitura. A fila é lida com a chave de serviço,
+  depois de conferir a permissão, sempre filtrada pelo espaço.
+- São fotos que ninguém conferiu ainda: quem só consulta o acervo (`acervo.ver`) não as vê.
+
+### Banco
+
+A migração `20261214130000_cvrj_acervo_coleta_triagem.sql` só acrescenta, em
+`acervo_coleta_entradas`: `triagem` (`'acervo'`, `'descartada'` ou vazio, que é "na fila"),
+`triado_em`, `triado_por` e dois índices: o parcial da fila (`acervo_coleta_entradas_na_fila`) e
+o de `triado_por`, para a chave estrangeira. Está em produção desde 14/12/2026.
+
+**Sem a migração, nada quebra.** As leituras respondem "não está pronta" (o cartão da tela Acervo
+não aparece, e `/acervo/coleta` mostra "A triagem ainda não está pronta no banco"), as três ações
+recusam com a mesma frase e nada é lido do Drive nem gravado. A coleta continua guardando no Drive
+como antes. O código reconhece a falta pelos códigos `42703`/`PGRST204` (coluna) e
+`42P01`/`PGRST205` (tabela), em `faltaAMigracaoDaTriagem`.
+
+### Onde está o código
+
+| O quê | Onde |
+| --- | --- |
+| regras puras (o que pode ir, nomes, a ficha sugerida, o que a tela mostra) | `lib/acervo/triagem-regras.ts` |
+| banco, Drive e R2 (fila, mandar, descartar, desfazer, miniatura, vídeo) | `lib/acervo/triagem.ts` |
+| ações, todas começando por `requirePermissao('acervo.gerenciar')` | `app/actions/acervo-triagem.ts` |
+| tela | `app/(app)/acervo/coleta/page.tsx`, `components/app/acervo/triagem.tsx` |
+| rotas da miniatura e do vídeo | `app/api/acervo/coleta/[id]/miniatura/route.ts`, `…/video/route.ts` |
+| leitura do Drive (`baixarDoDrive`, `abrirNoDrive`) | `lib/google/drive-em-fluxo.ts` |
+
+### Limites conhecidos
+
+- Foto em HEIC não tem miniatura: a pessoa decide pela legenda e por quem enviou, ou deixa na fila.
+  Ela pode ir para o acervo, mas não vai ao site nesse formato (acima, "O que a ficha precisa").
+- Arquivo acima de 60 MB não vai pela triagem (a cópia passa pela memória do servidor).
+- A tela mostra 30 arquivos por vez, e as marcações recomeçam ao mudar de página ou de aba.
+- A triagem não mexe na planilha de controle da coleta nem move o arquivo de pasta no Drive: a
+  decisão fica só no banco do Palácio.
 
 ## Endereço permanente
 
@@ -121,6 +296,7 @@ O que cada página leva, gerado em `lib/acervo/paginas.ts` sobre o esqueleto do 
 | O quê | Onde |
 | --- | --- |
 | migração `20260926003000_cvrj_acervo.sql` (tabela `acervo_itens`, gatilho, RLS) | Supabase |
+| para a triagem da coleta: as migrações `20261214120000_cvrj_acervo_coleta.sql` (a coleta) e `20261214130000_cvrj_acervo_coleta_triagem.sql` (a decisão), e a coleta com o Google Drive ao alcance do Palácio (docs/acervo-2026-whatsapp.md) | Supabase e Configurações → WhatsApp |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (as mesmas do espelho da trilha) e `R2_BUCKET_ACERVO=cvrj-acervo` | Vercel da Redação |
 | FTP do site (as mesmas variáveis da publicação de notícias) | Vercel da Redação |
 | CORS do bucket: `PUT`, `GET` e `HEAD` só de `https://palacio.cruzvermelhariodejaneiro.org` e `https://redacao.cruzvermelhariodejaneiro.org` (o antigo, enquanto redirecionar) (e `http://localhost:3000`) | Cloudflare → R2 → `cvrj-acervo` → Settings → CORS |
@@ -148,6 +324,15 @@ pelas ações do servidor, com a chave de serviço, depois de conferir a permiss
 
 - `supabase/tests/acervo.test.sql` (pgTAP): privilégios, regras da tabela, RLS, endereço
   permanente, proteção contra apagar item público e unicidade.
+- `npx tsx scripts/conferir-envio-acervo.ts`: as regras do painel "Guardar no acervo" (a ficha do
+  lote, a confirmação de registro real, a trava de ilustração e de IA da Biblioteca).
+- `npx tsx scripts/conferir-triagem-acervo.ts`: as regras da triagem da coleta (o que pode ir, o
+  nome sem telefone, a chave no R2, a ficha sugerida, o que a tela mostra, a miniatura, o vídeo e o
+  `Range`).
+- A triagem foi testada de ponta a ponta em 14/12/2026 com Postgres e PostgREST locais e com o
+  Drive e o R2 de mentira (com e sem a migração; mandar, descartar, desfazer, as falhas do Drive, a
+  miniatura e o vídeo em pedaços), e a tela em 390 px num navegador. **Não foi testada** com o
+  Google Drive, o R2 e o banco de produção, nem num iPhone: isso é do piloto.
 - Testado de ponta a ponta em 24/09/2026 com banco local, FTP local e o R2 de verdade: foto, PDF e
   vídeo do YouTube publicados, tirados do site e publicados de novo no mesmo endereço, e as páginas
   regeradas do zero; as páginas geradas passaram no validador de SEO e nas capturas de tela em
