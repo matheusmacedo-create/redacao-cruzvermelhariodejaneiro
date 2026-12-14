@@ -326,8 +326,7 @@ function midiaDoItem(i: ItemPublico, origem: string): string {
     return `<figure class="acervo-figura">
         <img src="${e(urlDoArquivo(media.arquivo, origem))}" srcset="${srcset}" sizes="(max-width: 860px) 100vw, 640px" width="${media.largura}" height="${media.altura}" alt="${e(i.texto_alternativo ?? i.titulo)}" fetchpriority="high" decoding="async">
         ${legenda ? `<figcaption>${e(legenda)}</figcaption>` : ''}
-      </figure>
-      <p><a class="acervo-botao acervo-botao-claro" href="${e(urlDoArquivo(maior.arquivo, origem))}" download>Baixar a imagem (${maior.largura} × ${maior.altura})</a></p>`
+      </figure>`
   }
   if (i.arquivos?.video) {
     const v = i.arquivos.video
