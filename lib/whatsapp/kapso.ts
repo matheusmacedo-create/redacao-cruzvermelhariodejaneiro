@@ -292,6 +292,39 @@ export async function baixarMidiaKapso(config: ConfigDaKapso, midiaId: string, t
   return { ok: false, erro: r?.erro ?? 'A Kapso não devolveu o endereço do arquivo.' }
 }
 
+export type MidiaAberta = { ok: true; corpo: ReadableStream<Uint8Array>; mime: string | null; tamanho: number | null } | { ok: false; erro: string }
+
+/**
+ * Abre a mídia recebida SEM carregá-la na memória: devolve o corpo em fluxo, para quem vai repassar
+ * o arquivo em partes (a coleta do acervo, lib/whatsapp/coleta.ts). O mesmo caminho de baixarMidiaKapso:
+ * o download_url de 4 minutos pelo id da mídia e, sem ele, o endereço de reserva na própria Kapso.
+ */
+export async function abrirMidiaKapso(config: ConfigDaKapso, midiaId: string, tetoBytes: number, reserva?: string | null): Promise<MidiaAberta> {
+  const daReserva = reserva?.startsWith('https://api.kapso.ai/') ? reserva : null
+  if (!/^[\w.-]{1,128}$/.test(midiaId) && !daReserva) return { ok: false, erro: 'Mensagem sem arquivo.' }
+  const r = /^[\w.-]{1,128}$/.test(midiaId) ? await chamar(config, 'GET', `${META}/${encodeURIComponent(midiaId)}?phone_number_id=${numeroNaUrl(config)}`) : null
+  const d = r?.ok ? objeto(r.dados) : null
+  if (Number.isFinite(Number(d?.file_size)) && Number(d?.file_size) > tetoBytes) return { ok: false, erro: 'Arquivo grande demais.' }
+  const doId = texto(d?.download_url)
+  const link = doId?.startsWith('https://') ? doId : daReserva
+  if (!link) return { ok: false, erro: r?.erro ?? 'A Kapso não devolveu o endereço do arquivo.' }
+  try {
+    const resposta = await fetch(link, { headers: link === daReserva ? { 'X-API-Key': config.chave } : {}, signal: AbortSignal.timeout(240_000), cache: 'no-store' })
+    if (!resposta.ok || !resposta.body) return { ok: false, erro: `A Kapso não entregou o arquivo (${resposta.status}).` }
+    const declarado = Number(resposta.headers.get('content-length'))
+    const tamanho = Number.isFinite(declarado) && declarado > 0 ? declarado : null
+    if (tamanho !== null && tamanho > tetoBytes) {
+      await resposta.body.cancel().catch(() => undefined)
+      return { ok: false, erro: 'Arquivo grande demais.' }
+    }
+    const mime = (texto(d?.mime_type) ?? resposta.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase().slice(0, 120) || null
+    return { ok: true, corpo: resposta.body, mime, tamanho }
+  } catch (causa) {
+    const nome = causa instanceof Error ? causa.name : ''
+    return { ok: false, erro: nome === 'TimeoutError' ? 'A Kapso demorou demais para entregar o arquivo.' : 'Não foi possível baixar o arquivo.' }
+  }
+}
+
 /** Baixa respeitando o teto. `chave`: só para o endereço de reserva (o download_url já leva a autorização no token). */
 async function baixarDe(link: string, d: Record<string, unknown> | null, tetoBytes: number, chave: string | null): Promise<MidiaBaixada> {
   try {

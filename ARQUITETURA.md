@@ -3935,6 +3935,19 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   vêm na ficha (ids `ficha:<n>:<visita>`, lidos antes de tudo e só para quem é visitado:
   `responderPelaFicha`) ou, no aviso que esperou na fila, com os ids 1, 2 e 3, que citam o aviso e seguem
   o mesmo caminho do número digitado.
+- **Coleta do Acervo 2026 (14/12/2026)** (`lib/whatsapp/coleta.ts`, o caminho em `coleta-nucleo.ts`, regras em
+  `coleta-regras.ts`; passo a passo em `docs/acervo-2026-whatsapp.md`): com a coleta LIGADA em Configurações →
+  WhatsApp (`acervo_coleta_config`, sem deploy; nasce desligada, com modo piloto por número), foto, vídeo e documento
+  que é imagem ou vídeo vão em fluxo da Kapso para a pasta `Acervo 2026/_entrada` de um Drive compartilhado e ganham
+  uma linha na planilha de controle, pela conta de serviço `google_acervo` do cofre (`lib/google/drive-em-fluxo.ts`,
+  `lib/google/planilhas.ts`). Vale para quem não é da equipe (depois do autocadastro) e para a equipe (no lugar do
+  envio de fotos, que fica em pausa); texto, áudio, PDF, a foto do visitante e o aviso citado seguem como sempre. Não
+  há resposta por arquivo: as mídias de um número formam um lote (`acervo_coleta_lotes`, um aberto por número), que
+  fecha depois da janela (30 s) sem mídia nova, por quem trouxe a última (`ultima_seq`), e manda uma resposta só, com a
+  pergunta "são deste ano?" em botões (`acervo2026:sim` / `acervo2026:nao`). `acervo_coleta_entradas` tem o
+  `message_id` único (a entrega repetida não duplica o arquivo) e o `seq` que vai no nome do arquivo. Três tentativas;
+  falhou, a linha entra com `status = erro`. `rotinaDaColeta` (rotina diária e fim de cada webhook) fecha o lote
+  esquecido e retoma arquivo e linha pendentes. Interno: nada disso publica, e o log leva só o final do telefone.
 - **Baileys é não oficial:** o WhatsApp pode bloquear número que pareça spam. Por isso só mandamos para
   quem confirmou o número, com teto por link. Use um chip só do Palácio.
 

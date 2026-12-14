@@ -85,6 +85,13 @@ export async function salvarChaveDeIntegracao(formData: FormData): Promise<Resul
       } else {
         recadoExtra = ' A ElevenLabs aceitou a chave. Agora escolha a voz em Configurações › Voz.'
       }
+    } else if (servico === 'google_acervo') {
+      // O mesmo arquivo JSON de conta de serviço do Analytics, mas de outra conta: a que grava no Drive e na planilha do acervo.
+      const guardar = contaDeServicoParaGuardar(valor)
+      if (typeof guardar !== 'string') throw new Error(guardar.erro)
+      valor = guardar
+      const conta = lerContaDeServico(guardar)
+      if ('email' in conta) recadoExtra = ` Falta um passo: adicione ${conta.email} como “Gestor de conteúdo” no Drive compartilhado do acervo e como “Editor” na planilha de controle. Depois, ligue a coleta em Configurações › WhatsApp.`
     } else if (servico === 'google_analytics') {
       // O arquivo JSON inteiro da conta de serviço: confere e guarda só o que o Palácio usa.
       const guardar = contaDeServicoParaGuardar(valor)

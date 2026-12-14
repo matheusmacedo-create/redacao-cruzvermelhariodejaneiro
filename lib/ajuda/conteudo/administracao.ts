@@ -993,6 +993,12 @@ const WHATSAPP: GuiaDaArea = {
       texto: 'O que saiu e o que chegou, com o motivo de cada falha. Do que chega, fica só o comando que o bot entendeu, nunca o texto.',
       seAusente: 'pular',
     },
+    {
+      alvo: 'whatsapp.coleta',
+      titulo: 'Coleta de fotos do acervo',
+      texto: 'Ligada, toda foto e todo vídeo que chegam ao número vão para a pasta do Google Drive e ganham uma linha na planilha de controle. A pessoa recebe um agradecimento por remessa. Desmarque “Coleta ligada” e salve para desligar na hora.',
+      seAusente: 'pular',
+    },
   ],
   tarefas: [
     {
@@ -1006,6 +1012,20 @@ const WHATSAPP: GuiaDaArea = {
         'Toque em “Ligar o recebimento de mensagens”. Pronto: não há QR code nem celular para manter ligado.',
       ],
       dica: 'Para os avisos chegarem a quem não escreveu ao número nas últimas 24 horas, aprove os modelos de mensagem na Kapso (o dos avisos e, para o código, um da categoria Autenticação) e informe os nomes no mesmo cartão (veja a pergunta sobre a janela de 24 horas).',
+    },
+    {
+      id: 'ligar-coleta-do-acervo',
+      titulo: 'Receber as fotos de todos pelo WhatsApp (coleta do acervo)',
+      exemplo: 'No fim do ano, a comunicação pede a voluntários e alunos que encaminhem as fotos de 2026 ao número do Palácio. Cada foto cai sozinha na pasta “Acervo 2026/_entrada” do Drive, com uma linha na planilha.',
+      quem: 'Só administradores',
+      passos: [
+        'No Google, crie um Drive compartilhado com a pasta “Acervo 2026/_entrada” e uma planilha com uma aba chamada “entradas”.',
+        'Em Integrações, no cartão “Google (conta de serviço do acervo: Drive e Planilhas)”, cole o arquivo JSON da chave da conta de serviço e toque em “Salvar no cofre”.',
+        'Adicione o e-mail da conta de serviço (aparece no cartão da coleta) como “Gestor de conteúdo” no Drive compartilhado e como “Editor” na planilha.',
+        'Nesta aba, no cartão “Coleta de fotos do acervo”, cole o endereço da pasta e o da planilha e toque em “Salvar a coleta”. Depois, toque em “Testar pasta e planilha”.',
+        'Ponha o seu número no piloto, marque “Coleta ligada”, salve e mande uma foto ao número do Palácio. Deu certo? Apague o piloto e salve de novo: a coleta passa a valer para todos.',
+      ],
+      dica: 'A pasta e a planilha são internas, sem link público, e nada da coleta vai para o site. Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa; o envio pela tela “Enviar ação” continua igual.',
     },
     {
       id: 'ligar-o-assistente',

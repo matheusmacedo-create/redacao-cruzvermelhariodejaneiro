@@ -1125,6 +1125,8 @@ export type MensagemRecebida = {
   /** Motivo para não responder; null = responder. */
   /** `sem_conteudo`: sem texto, mídia nem toque (reação com emoji, localização, contato…): não é conversa, não se responde. */
   ignorar: 'de_mim' | 'grupo' | 'sem_numero' | 'sem_conteudo' | null
+  /** Mensagem encaminhada (context.forwarded) ou encaminhada muitas vezes (context.frequently_forwarded), quando a Meta diz. */
+  encaminhada?: 'sim' | 'muitas_vezes' | null
   /**
    * A hora em que a pessoa enviou (ms), pelo `timestamp` da Meta (segundos). É ela que ordena o "confirmo" do
    * assistente e as correções (lib/whatsapp/assistente/regras.ts). null sem a hora, ou com uma hora fora de
@@ -1149,6 +1151,8 @@ export type MidiaRecebida = {
   arquivo?: string
   /** O endereço da mídia na própria Kapso (kapso.media_url): o caminho de reserva para baixar. */
   endereco?: string
+  /** Foto ou vídeo que veio como documento (sem a compressão do WhatsApp): a coleta do acervo anota. */
+  comoDocumento?: boolean
 }
 
 /** Os tipos de mensagem da API oficial que têm arquivo, na categoria do Palácio (figurinha não conta). */
@@ -1203,6 +1207,7 @@ function lerMensagemDaKapso(dado: unknown, idDoNumero: string | null, agora: num
     midia = {
       categoria: real, mime: mime || 'application/octet-stream', tamanho: Number.isFinite(tamanho) && tamanho > 0 ? tamanho : null,
       nome: (texto(md?.filename) ?? texto(dadosDaKapso?.filename))?.slice(0, 200) ?? null, ...(arquivo ? { arquivo } : {}), ...(endereco ? { endereco } : {}),
+      ...(categoria === 'documento' && real !== 'documento' ? { comoDocumento: true } : {}),
     }
     legenda = texto(md?.caption)
     // A Kapso transcreve o áudio e manda junto (message.kapso.transcript.text): só do áudio, numa linha, até 2.000 caracteres.
@@ -1219,6 +1224,7 @@ function lerMensagemDaKapso(dado: unknown, idDoNumero: string | null, agora: num
     midia,
     transcricao,
     ignorar: deMim ? 'de_mim' : !numero ? 'sem_numero' : !textoDireto && !legenda && !midia ? 'sem_conteudo' : null,
+    ...(objeto(m.context)?.frequently_forwarded === true ? { encaminhada: 'muitas_vezes' as const } : objeto(m.context)?.forwarded === true ? { encaminhada: 'sim' as const } : {}),
     enviadaEm: lerEnviadaEm(m.timestamp, agora),
   }
 }

@@ -64,6 +64,13 @@ ficha precisa estar completa para isso.
   (`/acervo/arquivos/<endereço>-<hash>-960.webp`): trocar o arquivo muda o nome, e o cache de um
   ano (`immutable`) nunca serve a versão velha.
 
+## Coleta pelo WhatsApp (Acervo 2026)
+
+Desde 14/12/2026 existe uma porta de entrada em massa: fotos e vídeos mandados ao número do Palácio no WhatsApp vão
+para a pasta `Acervo 2026/_entrada` do Google Drive, com uma linha na planilha de controle. É material bruto e
+interno: não cria ficha no acervo e não publica nada. A triagem (escolher, descrever e trazer para o acervo) é a
+etapa seguinte. Tudo em [`acervo-2026-whatsapp.md`](./acervo-2026-whatsapp.md).
+
 ## Endereço permanente
 
 O endereço é `/acervo/<coleção>/<endereço>/`, gerado do título na primeira publicação (sem repetir

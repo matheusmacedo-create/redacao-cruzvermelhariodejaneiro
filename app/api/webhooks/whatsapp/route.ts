@@ -6,6 +6,7 @@ import { lerEventoDaKapso } from '@/lib/whatsapp/regras'
 import { atenderMensagem } from '@/lib/whatsapp/bot'
 import { atenderNoNumeroDaCampanha } from '@/lib/captacao/whatsapp'
 import { concluirEsquecidos } from '@/lib/whatsapp/envio'
+import { rotinaDaColeta } from '@/lib/whatsapp/coleta'
 import { processarFila } from '@/lib/whatsapp/fila'
 import { redigirVencidos } from '@/lib/whatsapp/assistente/faxina'
 
@@ -71,6 +72,8 @@ export async function POST(req: Request) {
     for (const mensagem of evento.mensagens.slice(0, 20)) await atenderMensagem(admin, workspaceId, config, mensagem, { prazoDoLote })
     // Envio de fotos que ficou aberto mais de 30 min sem resposta: fecha agora, não só na rotina do dia.
     await concluirEsquecidos(admin)
+    // A coleta do acervo: o lote que ficou sem fechar e o arquivo que não foi guardado não esperam a rotina do dia.
+    await rotinaDaColeta(admin, async () => config, { workspaceId, limite: 5 })
     // Os planos e as perguntas do assistente que venceram: o texto das ações some agora (no máximo 50 por vez).
     await redigirVencidos(admin, { limite: 50 })
     // E a fila anda um pouco (uma lista grande de oportunidades não espera a rotina do dia).

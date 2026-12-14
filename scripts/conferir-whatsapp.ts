@@ -325,7 +325,7 @@ igual(foto.mensagens[0]?.texto, 'Ação na Central', 'a legenda vem como texto')
 igual(lerEventoDaKapso({ message: { id: 'V1', type: 'video', from: '5521987654321', video: { id: 'm2', mime_type: 'video/mp4' } }, phone_number_id: '1401089659754587' }, 'whatsapp.message.received', '1401089659754587').mensagens[0]?.midia,
   { categoria: 'video', mime: 'video/mp4', tamanho: null, nome: null, arquivo: 'm2' }, 'vídeo')
 igual(lerEventoDaKapso({ message: { id: 'D1', type: 'document', from: '5521987654321', document: { id: 'm3', mime_type: 'image/png', filename: 'cartaz.png' } }, phone_number_id: '1401089659754587' }, 'whatsapp.message.received', '1401089659754587').mensagens[0]?.midia,
-  { categoria: 'foto', mime: 'image/png', tamanho: null, nome: 'cartaz.png', arquivo: 'm3' }, 'foto mandada como documento continua foto')
+  { categoria: 'foto', mime: 'image/png', tamanho: null, nome: 'cartaz.png', arquivo: 'm3', comoDocumento: true }, 'foto mandada como documento continua foto (e a coleta do acervo sabe que veio como documento)')
 igual(lerEventoDaKapso({ message: { id: 'S1', type: 'sticker', from: '5521987654321', sticker: { id: 'm4', mime_type: 'image/webp' } }, phone_number_id: '1401089659754587' }, 'whatsapp.message.received', '1401089659754587').mensagens[0]?.midia, null, 'figurinha não é envio')
 igual(ehFimDaColeta('Pronto!'), true, 'pronto fecha a coleta')
 igual(ehFimDaColeta('só isso'), true, 'só isso fecha a coleta')
