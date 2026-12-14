@@ -1,15 +1,16 @@
 import 'server-only'
 import { after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { emailDaContaDeServico, tokenDaContaDeServico } from '@/lib/google/conta-de-servico'
-import { ESCOPOS_DO_ACERVO, conferirPastaDoDrive, enviarEmFluxoAoDrive } from '@/lib/google/drive-em-fluxo'
-import { acrescentarLinha, atualizarIntervalos, lerIntervalo } from '@/lib/google/planilhas'
+import { ErroDoGoogle, emailDaContaDeServico, tokenDaContaDeServico } from '@/lib/google/conta-de-servico'
+import { driveConectado, garantirPasta, tokenDaConexaoDoDrive } from '@/lib/google/drive'
+import { ESCOPOS_DO_ACERVO, conferirPastaDoDrive, enviarEmFluxoAoDrive, moverParaAPasta } from '@/lib/google/drive-em-fluxo'
+import { acrescentarLinha, atualizarIntervalos, criarPlanilha, lerIntervalo } from '@/lib/google/planilhas'
 import { abrirMidiaKapso } from './kapso'
 import { entregar } from './fila'
 import type { ConfigDoWhatsapp } from './servidor'
 import type { MensagemRecebida } from './regras'
 import {
-  ABA_DA_PLANILHA, COLUNA, COLUNAS_DA_PLANILHA, JANELA_PADRAO_SEG, TAMANHO_MAXIMO_DA_COLETA, extensaoDaMidia, motivoCurto, nomeDoArquivoDaColeta, telefoneNoLog,
+  ABA_DA_PLANILHA, COLUNA, COLUNAS_DA_PLANILHA, JANELA_PADRAO_SEG, PASTAS_DA_COLETA, TITULO_DA_PLANILHA, TAMANHO_MAXIMO_DA_COLETA, extensaoDaMidia, motivoCurto, nomeDoArquivoDaColeta, telefoneNoLog,
   type ConfigDaColeta, type EntradaNaPlanilha,
 } from './coleta-regras'
 import { escreverNaPlanilha, fecharDepois, fecharLoteEResponder, guardarArquivo, receber, responderBotao, type Portas } from './coleta-nucleo'
@@ -55,7 +56,97 @@ export async function configDaColeta(admin: Admin, workspaceId: string): Promise
   }
 }
 
-const token = (workspaceId: string) => tokenDaContaDeServico(workspaceId, ESCOPOS_DO_ACERVO, 'google_acervo')
+/**
+ * Com que credencial a coleta fala com o Google:
+ *  - `conta`: a conta de serviço do acervo (cofre, serviço google_acervo), para quem guarda num Drive compartilhado;
+ *  - `drive`: a conexão do Google Drive que o Palácio já tem (Configurações → E-mail dos setores → Google Drive).
+ *    O escopo dela é drive.file: o Palácio só enxerga o que ele mesmo criou, então a pasta e a planilha têm de
+ *    ser as criadas por prepararDestinoDaColeta.
+ * A conta de serviço, quando existe, vale primeiro. A escolha fica 5 minutos na memória desta instância.
+ */
+export type ModoDoGoogle = 'conta' | 'drive'
+const modos = new Map<string, { modo: ModoDoGoogle | null; ate: number }>()
+
+export async function modoDoGoogle(workspaceId: string): Promise<ModoDoGoogle | null> {
+  const lembrado = modos.get(workspaceId)
+  if (lembrado && lembrado.ate > Date.now()) return lembrado.modo
+  let modo: ModoDoGoogle | null = null
+  if (await emailDaContaDeServico(workspaceId, 'google_acervo').catch(() => null)) modo = 'conta'
+  else if (await driveConectado(createAdminClient(), workspaceId)) modo = 'drive'
+  // Sem credencial, pergunta de novo logo: quem acabou de conectar não espera 5 minutos.
+  modos.set(workspaceId, { modo, ate: Date.now() + (modo ? 5 * 60_000 : 20_000) })
+  return modo
+}
+
+async function token(workspaceId: string): Promise<string> {
+  if (await modoDoGoogle(workspaceId) === 'conta') return tokenDaContaDeServico(workspaceId, ESCOPOS_DO_ACERVO, 'google_acervo')
+  try {
+    return await tokenDaConexaoDoDrive(workspaceId)
+  } catch (causa) {
+    throw new ErroDoGoogle(causa instanceof Error ? causa.message : 'O Google Drive do Palácio não respondeu.')
+  }
+}
+
+// ------------------------------------------------------------------ a pasta e a planilha criadas pelo Palácio
+
+/** Uma preparação que falhou só é tentada de novo pela rotina depois deste tempo (a tela tenta na hora). */
+const PREPARO_DE_NOVO_MIN = 10
+
+export type DestinoPreparado = { ok: true; pastaId: string; planilhaId: string; criou: { pasta: boolean; planilha: boolean } } | { ok: false; erro: string }
+
+/**
+ * Cria o que falta do destino da coleta com a conexão do Drive do Palácio: a pasta "Acervo 2026/_entrada"
+ * (dentro de "Palácio – Arquivos") e a planilha de controle, com a aba "entradas" e o cabeçalho, e guarda os
+ * dois ids na configuração. Tudo nasce privado, da conta conectada: sem link público.
+ *
+ * Só vale no modo `drive` (a conta de serviço não tem espaço próprio para criar nada). O que já está
+ * preenchido fica como está. A vez é marcada no banco (atualizado_em): duas chamadas ao mesmo tempo não
+ * criam duas planilhas. Nunca lança.
+ */
+export async function prepararDestinoDaColeta(admin: Admin, workspaceId: string, opcoes: { naHora?: boolean } = {}): Promise<DestinoPreparado> {
+  try {
+    const atual = await configDaColeta(admin, workspaceId)
+    let pastaId = atual?.pastaId ?? ''
+    let planilhaId = atual?.planilhaId ?? ''
+    if (pastaId && planilhaId) return { ok: true, pastaId, planilhaId, criou: { pasta: false, planilha: false } }
+    if (await modoDoGoogle(workspaceId) !== 'drive') return { ok: false, erro: 'Para o Palácio criar a pasta e a planilha, conecte antes o Google Drive em Configurações → E-mail dos setores → Google Drive.' }
+
+    const antiga = new Date(0).toISOString()
+    if (!atual) await admin.from('acervo_coleta_config').upsert({ workspace_id: workspaceId, ligado: false, atualizado_em: antiga }, { onConflict: 'workspace_id', ignoreDuplicates: true })
+    const limite = new Date(Date.now() - (opcoes.naHora ? 20_000 : PREPARO_DE_NOVO_MIN * 60_000)).toISOString()
+    const { data: minha } = await admin.from('acervo_coleta_config').update({ atualizado_em: new Date().toISOString() }).eq('workspace_id', workspaceId)
+      .or('pasta_id.is.null,planilha_id.is.null').lt('atualizado_em', limite).select('workspace_id')
+    if (!minha?.length) return { ok: false, erro: 'A pasta e a planilha já estão sendo preparadas. Espere um minuto e tente de novo.' }
+
+    const criou = { pasta: false, planilha: false }
+    const mae = await garantirPasta(workspaceId, PASTAS_DA_COLETA.slice(0, 1))
+    if (!mae.ok) return { ok: false, erro: mae.erro }
+    if (!pastaId) {
+      const entrada = await garantirPasta(workspaceId, PASTAS_DA_COLETA)
+      if (!entrada.ok) return { ok: false, erro: entrada.erro }
+      pastaId = entrada.id
+      criou.pasta = true
+      const { error } = await admin.from('acervo_coleta_config').update({ pasta_id: pastaId }).eq('workspace_id', workspaceId).is('pasta_id', null)
+      if (error) return { ok: false, erro: 'A pasta foi criada, mas não foi guardada na configuração.' }
+    }
+    if (!planilhaId) {
+      const t = await token(workspaceId)
+      const planilha = await criarPlanilha(t, TITULO_DA_PLANILHA, ABA_DA_PLANILHA)
+      planilhaId = planilha.id
+      criou.planilha = true
+      // Guarda antes de qualquer outro passo: uma falha daqui em diante não cria outra planilha na próxima vez.
+      const { error } = await admin.from('acervo_coleta_config').update({ planilha_id: planilhaId }).eq('workspace_id', workspaceId).is('planilha_id', null)
+      if (error) return { ok: false, erro: 'A planilha foi criada, mas não foi guardada na configuração.' }
+      try { await moverParaAPasta(t, planilhaId, mae.id) } catch (causa) { log('a planilha ficou na raiz do Drive', { motivo: motivoCurto(causa) }) }
+      await atualizarIntervalos(t, planilhaId, [{ intervalo: `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`, valores: [[...COLUNAS_DA_PLANILHA]] }])
+    }
+    log('destino da coleta preparado', { pasta: criou.pasta, planilha: criou.planilha })
+    return { ok: true, pastaId, planilhaId, criou }
+  } catch (causa) {
+    log('o destino da coleta não foi preparado', { motivo: motivoCurto(causa) })
+    return { ok: false, erro: causa instanceof ErroDoGoogle ? causa.message : 'Não foi possível criar a pasta e a planilha no Google Drive.' }
+  }
+}
 
 /** A linha de cada mensagem na planilha (a coluna A é o message_id). */
 async function linhasPorMensagem(workspaceId: string, planilhaId: string): Promise<Map<string, number>> {
@@ -240,7 +331,12 @@ export async function rotinaDaColeta(admin: Admin, whatsappDe: (workspaceId: str
     if (error) return resultado
     for (const { workspace_id } of espacos ?? []) {
       const workspaceId = workspace_id as string
-      const coleta = await configDaColeta(admin, workspaceId)
+      let coleta = await configDaColeta(admin, workspaceId)
+      // Configuração salva sem pasta ou sem planilha: o Palácio cria as duas com o Drive já conectado.
+      if (coleta && (!coleta.pastaId || !coleta.planilhaId)) {
+        const destino = await prepararDestinoDaColeta(admin, workspaceId)
+        if (destino.ok) coleta = { ...coleta, pastaId: destino.pastaId, planilhaId: destino.planilhaId }
+      }
       const whatsapp = coleta?.pastaId && coleta.planilhaId ? await whatsappDe(workspaceId) : null
       if (!coleta || !whatsapp) continue
       const portas = portasDaColeta(admin, workspaceId, whatsapp, coleta, null)
@@ -328,13 +424,16 @@ export type ColetaNaTela = {
   config: ConfigDaColeta | null
   /** O e-mail da conta de serviço guardada no cofre (é ele que entra no Drive compartilhado e na planilha). */
   conta: string | null
+  /** Com que credencial a coleta fala com o Google (conta de serviço, o Drive já conectado, ou nenhuma). */
+  modo: ModoDoGoogle | null
   numeros: { guardados: number; comErro: number; foraDaPlanilha: number; pessoas: number } | null
 }
 
 export async function estadoDaColeta(admin: Admin, workspaceId: string): Promise<ColetaNaTela> {
   const conta = await emailDaContaDeServico(workspaceId, 'google_acervo').catch(() => null)
+  const modo: ModoDoGoogle | null = conta ? 'conta' : await driveConectado(admin, workspaceId) ? 'drive' : null
   const { data, error } = await admin.from('acervo_coleta_config').select('ligado, pasta_id, planilha_id, janela_seg, piloto').eq('workspace_id', workspaceId).maybeSingle()
-  if (error) return { pronto: false, config: null, conta, numeros: null }
+  if (error) return { pronto: false, config: null, conta, modo, numeros: null }
   const l = data as LinhaDaConfig | null
   const config = l ? { ligado: Boolean(l.ligado), pastaId: l.pasta_id ?? '', planilhaId: l.planilha_id ?? '', janelaSeg: l.janela_seg ?? JANELA_PADRAO_SEG, piloto: l.piloto ?? [] } : null
   const desde = new Date(Date.now() - 7 * 86_400_000).toISOString()
@@ -344,7 +443,7 @@ export async function estadoDaColeta(admin: Admin, workspaceId: string): Promise
     admin.from('acervo_coleta_lotes').select('numero').eq('workspace_id', workspaceId).gte('aberto_em', desde).limit(2000),
   ])
   return {
-    pronto: true, config, conta,
+    pronto: true, config, conta, modo,
     numeros: { guardados: ok.count ?? 0, comErro: erro.count ?? 0, foraDaPlanilha: fora.count ?? 0, pessoas: new Set((numeros.data ?? []).map((n) => n.numero as string)).size },
   }
 }
@@ -353,7 +452,7 @@ export async function estadoDaColeta(admin: Admin, workspaceId: string): Promise
  * "Testar": a conta de serviço enxerga a pasta e escreve na planilha? Com a aba "entradas" vazia, grava
  * o cabeçalho. Devolve o que a tela mostra; lança ErroDoGoogle com o motivo em português.
  */
-export async function testarColeta(workspaceId: string, pastaId: string, planilhaId: string): Promise<{ pasta: string; emDriveCompartilhado: boolean; cabecalho: 'criado' | 'certo' | 'diferente' }> {
+export async function testarColeta(workspaceId: string, pastaId: string, planilhaId: string): Promise<{ pasta: string; emDriveCompartilhado: boolean; modo: ModoDoGoogle | null; cabecalho: 'criado' | 'certo' | 'diferente' }> {
   const t = await token(workspaceId)
   const pasta = await conferirPastaDoDrive(t, pastaId)
   const primeira = (await lerIntervalo(t, planilhaId, `${ABA_DA_PLANILHA}!A1:${COLUNA.ultima}1`))[0] ?? []
@@ -364,5 +463,5 @@ export async function testarColeta(workspaceId: string, pastaId: string, planilh
   } else if (COLUNAS_DA_PLANILHA.some((c, i) => (primeira[i] ?? '').trim() !== c)) {
     cabecalho = 'diferente'
   }
-  return { pasta: pasta.nome, emDriveCompartilhado: pasta.emDriveCompartilhado, cabecalho }
+  return { pasta: pasta.nome, emDriveCompartilhado: pasta.emDriveCompartilhado, modo: await modoDoGoogle(workspaceId), cabecalho }
 }
