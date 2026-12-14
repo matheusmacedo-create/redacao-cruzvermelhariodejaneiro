@@ -82,11 +82,21 @@ export async function lerFotosDoCartaz(cliente: Cliente, workspaceId: string): P
   return ((data ?? []) as Linha[]).flatMap((l) => { const f = fotoDaLinha(l); return f ? [f] : [] })
 }
 
-/** Todas as fotos de uma casa, para o comprovante dizer em que pé está. */
+/**
+ * As fotos de uma casa, para o comprovante dizer em que pé está: a publicada e as que esperam conferência (sempre
+ * todas, e são poucas) e a mais recente de qualquer situação, que diz se a última foi recusada. As recusadas antigas
+ * não interessam, então o histórico pode crescer sem a publicada sumir do comprovante.
+ */
 export async function lerFotosDaCasa(cliente: Cliente, estabelecimentoId: string): Promise<FotoNoBanco[]> {
-  const { data, error } = await cliente.from('captacao_fotos').select(COLUNAS).eq('estabelecimento_id', estabelecimentoId).order('created_at', { ascending: false }).limit(50)
-  if (error) throw new Error(error.message)
-  return ((data ?? []) as Linha[]).flatMap((l) => { const f = fotoDaLinha(l); return f ? [f] : [] })
+  const [vivas, ultima] = await Promise.all([
+    cliente.from('captacao_fotos').select(COLUNAS).eq('estabelecimento_id', estabelecimentoId).in('situacao', ['pendente', 'aprovada']).order('created_at', { ascending: false }).limit(50),
+    cliente.from('captacao_fotos').select(COLUNAS).eq('estabelecimento_id', estabelecimentoId).order('created_at', { ascending: false }).limit(1),
+  ])
+  const falha = vivas.error ?? ultima.error
+  if (falha) throw new Error(falha.message)
+  const porId = new Map<string, FotoNoBanco>()
+  for (const l of [...(vivas.data ?? []), ...(ultima.data ?? [])] as Linha[]) { const f = fotoDaLinha(l); if (f) porId.set(f.id, f) }
+  return [...porId.values()]
 }
 
 /**
@@ -109,18 +119,37 @@ export async function decidirFotoDoCartaz(cliente: Cliente, p: { workspaceId: st
   }
   if (foto.situacao === 'aprovada') return
   if (foto.situacao !== 'pendente' || !foto.caminho) throw new Error('Esta foto já foi recusada. Peça ao estabelecimento para enviar outra.')
-  // A publicada de antes sai primeiro: o banco só aceita uma aprovada por estabelecimento.
-  const { data: antigas, error: falhaAoTirar } = await cliente.from('captacao_fotos').delete()
-    .eq('estabelecimento_id', foto.estabelecimento_id as string).eq('workspace_id', p.workspaceId).eq('situacao', 'aprovada').neq('id', p.id).select('caminho')
-  if (falhaAoTirar) throw new Error(falhaAoTirar.message)
-  const { error: falha } = await cliente.from('captacao_fotos').update({ situacao: 'aprovada', decidida_em: agora, decidida_por: p.ator }).eq('id', p.id).eq('workspace_id', p.workspaceId).eq('situacao', 'pendente')
-  if (falha) throw new Error(falha.message)
+  // O banco só aceita uma aprovada por estabelecimento, e aqui não há transação. Então a publicada de antes é
+  // rebaixada (com o arquivo ainda guardado), a nova é aprovada e só então a antiga é apagada. Se a aprovação
+  // falhar, ou se a foto deixou de estar pendente no meio do caminho, a antiga volta a ser a publicada.
+  const casa = foto.estabelecimento_id as string
+  const { data: antigas, error: falhaAoRebaixar } = await cliente.from('captacao_fotos').update({ situacao: 'recusada' })
+    .eq('estabelecimento_id', casa).eq('workspace_id', p.workspaceId).eq('situacao', 'aprovada').neq('id', p.id).select('id,caminho')
+  if (falhaAoRebaixar) throw new Error(falhaAoRebaixar.message)
+  const { data: aprovada, error: falha } = await cliente.from('captacao_fotos').update({ situacao: 'aprovada', decidida_em: agora, decidida_por: p.ator })
+    .eq('id', p.id).eq('workspace_id', p.workspaceId).eq('situacao', 'pendente').select('id').maybeSingle()
+  if (falha || !aprovada) {
+    const ids = (antigas ?? []).map((a) => a.id as string)
+    if (ids.length) {
+      const { error: falhaAoVoltar } = await cliente.from('captacao_fotos').update({ situacao: 'aprovada' }).in('id', ids).eq('workspace_id', p.workspaceId)
+      if (falhaAoVoltar) console.error('[captacao] a foto publicada de antes não voltou:', falhaAoVoltar.message)
+    }
+    throw new Error(falha ? falha.message : 'Esta foto já foi decidida por outra pessoa. Atualize a página.')
+  }
+  const idsDasAntigas = (antigas ?? []).map((a) => a.id as string)
+  if (idsDasAntigas.length) {
+    const { error: falhaAoApagar } = await cliente.from('captacao_fotos').delete().in('id', idsDasAntigas).eq('workspace_id', p.workspaceId)
+    // A nova já está publicada; a antiga fica como recusada e some da tela. Só o arquivo sobra, e é apagado abaixo.
+    if (falhaAoApagar) console.error('[captacao] a foto anterior não foi apagada:', falhaAoApagar.message)
+  }
   await apagarArquivosDeFoto((antigas ?? []).map((a) => a.caminho as string | null))
 }
 
 /** Os arquivos das fotos de uma casa, para apagar do Blob quando o cadastro é excluído (as linhas saem em cascata). */
 export async function caminhosDasFotosDaCasa(cliente: Cliente, estabelecimentoId: string): Promise<string[]> {
-  const { data } = await cliente.from('captacao_fotos').select('caminho').eq('estabelecimento_id', estabelecimentoId).not('caminho', 'is', null)
+  const { data, error } = await cliente.from('captacao_fotos').select('caminho').eq('estabelecimento_id', estabelecimentoId).not('caminho', 'is', null)
+  // Sem a lista, os arquivos ficariam órfãos no Blob: quem chama desiste da exclusão e a pessoa tenta de novo.
+  if (error) throw new Error(`Não foi possível ler as fotos do estabelecimento: ${error.message}`)
   return (data ?? []).map((l) => l.caminho as string)
 }
 
@@ -128,7 +157,14 @@ export async function caminhosDasFotosDaCasa(cliente: Cliente, estabelecimentoId
 export async function servirFotoDoCartaz(caminho: string | null | undefined, request: Request, cache: string): Promise<Response> {
   const naoAchada = () => new NextResponse('Não encontrado', { status: 404, headers: { 'Cache-Control': 'no-store' } })
   if (!caminho) return naoAchada()
-  const result = await get(caminho, { access: 'private', ifNoneMatch: request.headers.get('if-none-match') ?? undefined }).catch(() => null)
+  let result: Awaited<ReturnType<typeof get>>
+  try {
+    result = await get(caminho, { access: 'private', ifNoneMatch: request.headers.get('if-none-match') ?? undefined })
+  } catch (causa) {
+    // Falha do armazenamento não é foto que não existe: quem pede tenta de novo, e nada fica no cache.
+    console.error('[captacao] foto não lida do Blob:', causa instanceof Error ? causa.message : causa)
+    return new NextResponse('Indisponível', { status: 503, headers: { 'Cache-Control': 'no-store' } })
+  }
   if (!result) return naoAchada()
   if (result.statusCode === 304) return new NextResponse(null, { status: 304, headers: { ETag: result.blob.etag, 'Cache-Control': cache } })
   return new NextResponse(result.stream, {

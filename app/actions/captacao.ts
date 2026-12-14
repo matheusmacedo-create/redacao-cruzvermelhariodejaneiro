@@ -350,7 +350,8 @@ export async function excluirEstabelecimento(campanha: string, id: string): Prom
   try {
     const { workspaceId, admin, slug } = await contexto(campanha)
     // As linhas das fotos saem em cascata; os arquivos no Blob, não. A lista é lida antes e apagada depois.
-    const { data: casa } = await admin.from('captacao_estabelecimentos').select('id').eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).maybeSingle()
+    const { data: casa, error: falhaAoLer } = await admin.from('captacao_estabelecimentos').select('id').eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).maybeSingle()
+    if (falhaAoLer) erroDoBanco(falhaAoLer, 'Não foi possível excluir o estabelecimento.')
     const fotos = casa ? await caminhosDasFotosDaCasa(admin, id) : []
     const { data, error } = await admin.from('captacao_estabelecimentos').delete().eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
     if (error) erroDoBanco(error, 'Não foi possível excluir o estabelecimento.')

@@ -17,6 +17,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!pode(context.role, 'captacao.gerenciar')) return new NextResponse('Sem permissão', { status: 403 })
   const id = (await params).id.toLowerCase()
   if (!ehIdDeFoto(id)) return new NextResponse('Não encontrado', { status: 404 })
-  const { data } = await createAdminClient().from('captacao_fotos').select('caminho').eq('id', id).eq('workspace_id', context.workspace.id as string).maybeSingle()
+  const { data, error } = await createAdminClient().from('captacao_fotos').select('caminho').eq('id', id).eq('workspace_id', context.workspace.id as string).maybeSingle()
+  if (error) {
+    console.error('[captacao] foto da tela:', error.message)
+    return new NextResponse('Indisponível', { status: 503 })
+  }
   return servirFotoDoCartaz((data?.caminho as string | null) ?? null, request, 'private, max-age=300')
 }
