@@ -109,6 +109,18 @@ export async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: str
   if (!opcoes.fichaDeOutroId) await devolverAsSemFicha(admin, workspaceId, ids)
 }
 
+/** A entrada, lida de novo: duas tentativas. 'sem-resposta': o banco não respondeu em nenhuma. */
+async function entradaRelida(admin: Admin, workspaceId: string, entradaId: string): Promise<{ id: string; triagem: string | null } | null | 'sem-resposta'> {
+  for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    try {
+      return await entradaDaColeta(admin, workspaceId, entradaId)
+    } catch {
+      // Tenta mais uma vez.
+    }
+  }
+  return 'sem-resposta'
+}
+
 /**
  * A marca de quem ACABOU de criar a ficha, com o id da entrada (a triagem, ou a catalogação à mão do
  * arquivo da entrada). Entre a leitura da entrada e esta marca, outra pessoa pode ter decidido o mesmo
@@ -120,18 +132,22 @@ export async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: str
  *  - excluiu a ficha que tinha acabado de nascer: sem ficha, a entrada volta para a fila.
  *
  * Nunca lança. Se o banco falhar ao desfazer a ficha, vale a ficha: ela fica, e a entrada é marcada.
+ * Se a marca falhar, a entrada é relida antes de responder (ela pode ter sido descartada nesse instante);
+ * sem resposta nas duas leituras, fica a ficha e o id vai para o log.
  */
 export async function marcarAFichaNova(admin: Admin, workspaceId: string, entradaId: string, ator: string): Promise<'ok' | 'descartada'> {
   try {
     const { data, error } = await admin.from('acervo_coleta_entradas').update({ triagem: 'acervo', triado_em: new Date().toISOString(), triado_por: ator })
       .eq('workspace_id', workspaceId).eq('id', entradaId).is('triagem', null).select('id')
-    if (error) {
-      log('a entrada com ficha não foi marcada', error.code)
-      return 'ok'
-    }
-    if (!data?.length) {
-      // Não estava mais na fila: alguém decidiu a entrada depois de ela ter sido lida.
-      const agora = await entradaDaColeta(admin, workspaceId, entradaId).catch(() => null)
+    if (error) log('a entrada com ficha não foi marcada', error.code)
+    if (error || !data?.length) {
+      // Não foi marcada: o banco não respondeu, ou ela não estava mais na fila (alguém a decidiu depois de ela ter sido lida).
+      const agora = await entradaRelida(admin, workspaceId, entradaId)
+      if (agora === 'sem-resposta') {
+        // Sem saber da entrada, fica a ficha. Se ela foi descartada neste instante, ficou descartada com ficha (docs/acervo.md).
+        log(`a entrada ${entradaId} não foi relida depois de a ficha nascer`)
+        return 'ok'
+      }
       if (agora?.triagem === 'descartada') {
         const { error: naoDesfez } = await admin.from('acervo_itens').delete().eq('id', entradaId).eq('workspace_id', workspaceId)
         if (!naoDesfez) {

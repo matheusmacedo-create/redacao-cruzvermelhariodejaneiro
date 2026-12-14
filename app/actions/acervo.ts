@@ -221,8 +221,9 @@ export async function excluirItemDoAcervo(id: string): Promise<Resultado> {
     if (item.arquivos_no_site) throw new Error('A retirada do site ainda não terminou: use "Atualizar as páginas do acervo" e depois exclua.')
     // O item veio da coleta do WhatsApp quando a ficha tem o id de uma entrada (é assim que a triagem cria a
     // ficha, e a catalogação à mão do arquivo dela também). A ficha de outro id sobre o arquivo de uma entrada (a
-    // antiga, feita quando a triagem ainda não estava no banco) é reconhecida pela chave: a triagem marca a entrada
-    // por ela, então excluí-la também devolve a entrada. Lido ANTES de apagar: se o banco não responder aqui, nada mudou.
+    // antiga, feita quando a triagem ainda não estava no banco) é reconhecida pela chave, enquanto o arquivo está na
+    // caixa de entrada: a triagem marca a entrada por ela, então excluí-la também devolve a entrada.
+    // Lido ANTES de apagar: se o banco não responder aqui, nada mudou.
     const entrada = await entradaDaColeta(admin, workspaceId, id) ?? (item.chave_r2 ? await entradaDaColetaPelaChave(admin, workspaceId, item.chave_r2) : null)
     const { error } = await admin.from('acervo_itens').delete().eq('id', id).eq('workspace_id', workspaceId)
     if (error?.code === 'P0001' && error.message) throw new Error(error.message)
