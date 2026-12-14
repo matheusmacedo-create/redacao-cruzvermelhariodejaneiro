@@ -4,11 +4,13 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { enviarParaBiblioteca, type EtapaDoEnvio } from '@/lib/upload-cliente'
 import { tamanhoLegivel, textoDaEconomia } from '@/lib/midia/regras'
-import { AlertTriangle, CheckCircle2, Download, FileText, Folder, ImageIcon, Lock, Music, PenLine, Search, ShieldCheck, Sparkles, Trash2, UploadCloud, Video } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Download, FileText, Folder, ImageIcon, Landmark, Lock, Music, PenLine, Search, ShieldCheck, Sparkles, Trash2, UploadCloud, Video } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
-import { autorizarUsoDeImagem, otimizarFotosAntigas } from '@/app/actions/arquivos'
+import { autorizarUsoDeImagem, mandarDaBibliotecaAoAcervo, otimizarFotosAntigas } from '@/app/actions/arquivos'
+import { ParaOAcervo } from '@/components/app/envios/para-o-acervo'
+import { impedimentoDaBiblioteca, loteDaBiblioteca } from '@/lib/envios/acervo'
 
 type Item = { id: string; name: string; kind: string; contentType: string | null; size: number; status: string; tags: string[]; createdAt: string; storagePath: string | null; author: { name: string; initials: string; color?: string }; canDelete: boolean }
 const icons: Record<string, typeof FileText> = { foto: ImageIcon, video: Video, audio: Music, documento: FileText }
@@ -22,11 +24,13 @@ const visibleTags = (tags: string[]) => tags.filter((t) => !t.startsWith(FOLDER_
 /** O que o input de arquivo oferece: o que a Biblioteca aceita (lib/storage.ts), mais a foto HEIC, que o preparo converte. */
 const ACEITOS = 'image/*,video/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv'
 
-export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, fotosAntigas, podeOtimizar }: {
+export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, fotosAntigas, podeOtimizar, acervo }: {
   initialFiles: Item[]; usedBytes: number; limitBytes: number; workspaceId: string
   /** Fotos enviadas antes da otimização na entrada (só calculado para quem pode otimizar). */
   fotosAntigas: { quantidade: number; bytes: number }
   podeOtimizar: boolean
+  /** Só para quem gerencia o acervo: os arquivos que já têm ficha lá (lib/envios/acervo.ts). */
+  acervo: { noAcervo: string[] } | null
 }) {
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
@@ -55,6 +59,12 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
   const [confirmando, setConfirmando] = useState<Item | null>(null)
   /** Fotos e vídeos marcados para pedir autorização às pessoas por link (/biblioteca/autorizacoes). */
   const [selecionadas, setSelecionadas] = useState<string[]>([])
+  // Dos selecionados, o que pode ir para o acervo agora: foto ou vídeo com o uso autorizado, ainda sem ficha lá.
+  const jaNoAcervo = useMemo(() => new Set(acervo?.noAcervo ?? []), [acervo])
+  const paraOAcervo = useMemo(() => !acervo ? [] : initialFiles
+    .filter((f) => selecionadas.includes(f.id) && !jaNoAcervo.has(f.id) && !impedimentoDaBiblioteca({ tipo: f.kind, autorizacao: f.status, tamanho: f.size }))
+    .map((f) => ({ id: f.id, nome: f.name, categoria: (f.kind === 'video' ? 'video' : 'foto') as 'foto' | 'video' })), [acervo, initialFiles, selecionadas, jaNoAcervo])
+  const [loteDoAcervo] = useState(loteDaBiblioteca)
   const alternarSelecao = (id: string) => setSelecionadas((a) => a.includes(id) ? a.filter((x) => x !== id) : [...a, id])
 
   async function autorizar(item: Item) {
@@ -287,6 +297,19 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
           </div>
         </div>
       )}
+      {acervo && selecionadas.length > 0 && (
+        <ParaOAcervo
+          daBiblioteca
+          mandarUm={mandarDaBibliotecaAoAcervo}
+          marcados={paraOAcervo}
+          acervo={{ inicial: loteDoAcervo, conferirImagem: false }}
+          textos={{
+            explicacao: 'As fotos marcadas com o uso autorizado ganham ficha no acervo da filial. Marque as fotos da mesma ação e escreva a ficha uma vez: ela vale para todas. Tudo entra privado: ir para o site é outro passo, na tela Acervo.',
+            semMarcados: 'Das marcadas, nenhuma pode ir agora: ou já está no acervo, ou falta autorizar o uso da imagem.',
+            descricao: 'O que foi a ação, para quem e com quem. Para ir ao site, precisa de pelo menos 40 letras.',
+          }}
+        />
+      )}
       <div data-ajuda="biblioteca.arquivos" className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((f) => {
           const Icon = icons[f.kind] || FileText
@@ -308,6 +331,7 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
                   <p className="text-xs text-muted-foreground">{f.author.name} · {format(f.size)} · {new Intl.DateTimeFormat('pt-BR').format(new Date(f.createdAt))}</p>
                 </div>
                 <div className="flex flex-wrap gap-1">
+                  {jaNoAcervo.has(f.id) && <span className="inline-flex items-center gap-1 rounded bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"><Landmark className="size-3" />No acervo</span>}
                   {f.status === 'authorized' && <span className="inline-flex items-center gap-1 rounded bg-success/10 px-2 py-0.5 text-xs font-medium text-success"><ShieldCheck className="size-3" />Uso autorizado</span>}
                   {f.status === 'pending' && <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-700"><AlertTriangle className="size-3" />Falta autorizar</span>}
                   {f.status === 'internal' && <span className="inline-flex items-center gap-1 rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"><Lock className="size-3" />Uso interno</span>}

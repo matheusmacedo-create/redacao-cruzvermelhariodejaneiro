@@ -30,5 +30,17 @@ export default async function BibliotecaPage() {
     if (!error && antigas) fotosAntigas = { quantidade: antigas.length, bytes: antigas.reduce((t, f) => t + Number(f.size_bytes ?? 0), 0) }
   }
 
-  return <div><PageHeader title="Biblioteca de mídia" description="Arquivos privados compartilhados com a equipe do Palácio Virtual Cruz Vermelha Brasileira Rio de Janeiro." /><LibraryView initialFiles={files} usedBytes={used} limitBytes={WORKSPACE_STORAGE_LIMIT} workspaceId={context.workspace.id} fotosAntigas={fotosAntigas} podeOtimizar={podeOtimizar} /></div>
+  // Quem gerencia o acervo manda as fotos autorizadas para lá, com a ficha em lote. A ficha tem o id do arquivo.
+  let acervo: { noAcervo: string[] } | null = null
+  if (pode(context.role, 'acervo.gerenciar')) {
+    const ids = files.filter((f) => f.kind === 'foto' || f.kind === 'video').map((f) => f.id as string)
+    const noAcervo: string[] = []
+    for (let i = 0; i < ids.length; i += 200) {
+      const { data: fichas } = await supabase.from('acervo_itens').select('id').eq('workspace_id', context.workspace.id).in('id', ids.slice(i, i + 200))
+      noAcervo.push(...(fichas ?? []).map((f) => f.id as string))
+    }
+    acervo = { noAcervo }
+  }
+
+  return <div><PageHeader title="Biblioteca de mídia" description="Arquivos privados compartilhados com a equipe do Palácio Virtual Cruz Vermelha Brasileira Rio de Janeiro." /><LibraryView initialFiles={files} usedBytes={used} limitBytes={WORKSPACE_STORAGE_LIMIT} workspaceId={context.workspace.id} fotosAntigas={fotosAntigas} podeOtimizar={podeOtimizar} acervo={acervo} /></div>
 }

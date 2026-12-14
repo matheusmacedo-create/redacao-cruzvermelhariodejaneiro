@@ -464,6 +464,12 @@ const BIBLIOTECA: GuiaDaArea = {
       titulo: 'Autorizações de imagem',
       texto: 'Marque “Selecionar” nas fotos de uma ação e peça a autorização a quem aparece nelas: a pessoa recebe um link, vê as fotos e assina no próprio celular. Aqui ficam todas as assinaturas.',
     },
+    {
+      alvo: 'biblioteca.acervo',
+      titulo: 'Guardar no acervo',
+      texto: 'Para quem gerencia o acervo: com fotos marcadas, este painel manda as que têm o uso autorizado para o acervo da filial, com uma ficha só para todas. Elas entram privadas; publicar no site é na tela Acervo.',
+      seAusente: 'pular',
+    },
   ],
   telas: [
     {
@@ -529,6 +535,20 @@ const BIBLIOTECA: GuiaDaArea = {
         'Acompanhe as assinaturas na página do link. Quando todos que aparecem tiverem assinado, toque em “Marcar fotos como autorizadas”.',
       ],
       dica: 'Cada pessoa assina no próprio celular, uma assinatura por pessoa. Por criança ou adolescente, assina o pai, a mãe ou o responsável.',
+    },
+    {
+      id: 'biblioteca-para-o-acervo',
+      titulo: 'Mandar fotos da Biblioteca para o acervo',
+      exemplo: 'A Carla filtra a pasta “Ação na Central”, marca as 12 fotos autorizadas e escreve a ficha uma vez; as 12 entram no acervo como “Ação na Central — foto 1” até “foto 12”.',
+      quem: 'Quem gerencia o acervo',
+      passos: [
+        'Na Biblioteca, filtre a pasta da ação e marque “Selecionar” nas fotos (ou toque em “Selecionar as fotos da lista”).',
+        'No painel “Guardar no acervo”, toque em “Mandar para o acervo”. O número ao lado é de quantas marcadas podem ir.',
+        'Escreva o título, a descrição, a data, o local, quem fotografou e o crédito. Vale para todas as marcadas.',
+        'Toque em “Mandar para o acervo” e espere a barra chegar ao fim, sem fechar a tela.',
+        'Abra o Acervo: cada foto está lá, privada. Para publicar uma no site, escreva o texto alternativo dela na ficha e toque em “Publicar no site”.',
+      ],
+      dica: 'Só vai a foto com o selo “Uso autorizado”. A foto continua na Biblioteca, e mandar de novo não duplica: o cartão ganha o selo “No acervo”.',
     },
     {
       id: 'conferir-autorizacao',
@@ -712,7 +732,7 @@ const BIBLIOTECA: GuiaDaArea = {
     {
       id: 'biblioteca-ou-acervo',
       pergunta: 'Qual a diferença entre a Biblioteca e o Acervo?',
-      resposta: 'A Biblioteca é o material de trabalho da equipe, de onde saem as mídias das publicações. O Acervo é a memória da filial: cada item ganha ficha, e o que for publicado vai para cruzvermelhariodejaneiro.org/acervo.',
+      resposta: 'A Biblioteca é o material de trabalho da equipe, de onde saem as mídias das publicações. O Acervo é a memória da filial: cada item ganha ficha, e o que for publicado vai para cruzvermelhariodejaneiro.org/acervo. Quem gerencia o acervo leva as fotos autorizadas da Biblioteca para lá pelo painel “Guardar no acervo”.',
       termos: ['acervo', 'memória', 'onde guardar'],
     },
   ],
