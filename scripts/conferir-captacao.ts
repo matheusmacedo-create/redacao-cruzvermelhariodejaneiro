@@ -21,6 +21,7 @@ import {
   rotuloDaOrigem,
 } from '../lib/captacao/estabelecimentos'
 import { TEXTO_DO_CONSENTIMENTO } from '../lib/newsletter/inscricao'
+import { ACEITE_DA_FOTO, FOTOS_NA_PAGINA, caminhoDaFotoDoCartaz, ehIdDeFoto, estadoDaFoto, fotosDaPagina, paginaDaFotoRecebida, paginaDeFotoNaoEnviada, secaoDaFoto, type FotoNoBanco } from '../lib/captacao/fotos'
 
 let falhas = 0
 function confere(nome: string, ok: boolean, detalhe = '') {
@@ -229,6 +230,38 @@ confere('comprovante ativado: mostra as leituras e desde quando', comprovante.in
 const naoConfirmado = paginaDoComprovante({ ...base, acessos: 0, confirmadoEm: null, ativadoEm: null }, '<svg viewBox="0 0 1 1"></svg>', '/qr')
 confere('comprovante sem confirmação: avisa e não mostra leituras', naoConfirmado.includes('Falta confirmar o cadastro') && !naoConfirmado.includes('leitura do QR até agora'))
 confere('comprovante confirmado e sem leitura: pede para afixar e ler o QR', paginaDoComprovante({ ...base, acessos: 0, confirmadoEm: '2026-12-04T15:05:00Z', ativadoEm: null }, '<svg viewBox="0 0 1 1"></svg>', '/qr').includes('Falta ativar'))
+
+// A foto do cartaz no lugar.
+const ID_A = '11111111-1111-4111-8111-111111111111', ID_B = '22222222-2222-4222-8222-222222222222', ID_C = '33333333-3333-4333-8333-333333333333'
+const foto = (m: Partial<FotoNoBanco>): FotoNoBanco => ({ id: ID_A, estabelecimentoId: '1', situacao: 'aprovada', temArquivo: true, largura: 1600, altura: 1200, criadaEm: '2026-12-10T12:00:00Z', decididaEm: '2026-12-10T15:00:00Z', ...m })
+const secao = (confirmado: boolean, ativado: boolean, fotos: FotoNoBanco[]) => secaoDaFoto({ confirmado, ativado, estado: estadoDaFoto(fotos), urlDeEnvio: '/api/publico/campanha/participante/ABCDEF/foto' })
+const semFoto = secao(true, false, [])
+confere('foto: o comprovante confirmado pede a foto, com o aceite letra por letra e a política', semFoto.includes('Mostre onde o cartaz ficou') && semFoto.includes(ACEITE_DA_FOTO) && semFoto.includes('/privacidade/') && semFoto.includes('enctype="multipart/form-data"') && semFoto.includes('name="consentimento" type="checkbox" required'))
+confere('foto: o aceite diz onde a foto aparece, com o quê, e que dá para retirar', /nome, o bairro e a cidade/.test(ACEITE_DA_FOTO) && /página da Campanha do Desengasgo/.test(ACEITE_DA_FOTO) && /retirada da foto a qualquer momento/.test(ACEITE_DA_FOTO) && ACEITE_DA_FOTO.length <= 1200)
+confere('foto: avisa que a equipe confere e pede foto sem pessoas', semFoto.includes('Depois de conferida pela equipe') && semFoto.includes('Evite pessoas na foto'))
+confere('foto: sem a confirmação do cadastro não há formulário', !secao(false, false, []).includes('<form') && secao(false, false, []).includes('Depois de confirmar o cadastro'))
+confere('foto: em conferência, diz que recebeu e não mostra imagem', secao(true, true, [foto({ situacao: 'pendente', decididaEm: null })]).includes('Recebemos a foto') && !secao(true, true, [foto({ situacao: 'pendente', decididaEm: null })]).includes('<img'))
+confere('foto: publicada, mostra a imagem pela rota pública e oferece trocar', secao(true, true, [foto({})]).includes(`src="/api/publico/campanha/foto/${ID_A}"`) && secao(true, true, [foto({})]).includes('Nova foto do cartaz'))
+confere('foto: publicada antes da primeira leitura, diz quando vai à página', secao(true, false, [foto({})]).includes('depois da primeira leitura do QR'))
+confere('foto: a última recusada pede outra; com outra em conferência, não', secao(true, true, [foto({ situacao: 'recusada', temArquivo: false })]).includes('não foi publicada') && !secao(true, true, [foto({ situacao: 'recusada', temArquivo: false, criadaEm: '2026-12-09T12:00:00Z' }), foto({ id: ID_B, situacao: 'pendente', decididaEm: null })]).includes('não foi publicada'))
+const comFoto = paginaDoComprovante({ ...base, acessos: 0, confirmadoEm: '2026-12-04T15:05:00Z', ativadoEm: null }, '<svg viewBox="0 0 1 1"></svg>', '/qr', [], [], semFoto)
+confere('foto: o comprovante que falta ativar aponta para o envio da foto', comFoto.includes('<a href="#foto">envie uma foto do cartaz no lugar</a>') && comFoto.includes('id="foto"'))
+const galeria = fotosDaPagina(lista, [
+  foto({ id: ID_A, estabelecimentoId: '1', decididaEm: '2026-12-10T15:00:00Z' }),
+  foto({ id: ID_B, estabelecimentoId: '2', decididaEm: '2026-12-11T15:00:00Z' }),
+  foto({ id: ID_C, estabelecimentoId: '4' }),
+  foto({ id: ID_C, estabelecimentoId: '6' }),
+  foto({ id: ID_C, estabelecimentoId: '5', situacao: 'pendente', decididaEm: null }),
+  foto({ id: ID_C, estabelecimentoId: '3', situacao: 'recusada', temArquivo: false }),
+])
+confere('página: só foto aprovada de cadastro ativo e ativado, da aprovação mais nova à mais antiga', galeria.map((f) => f.nome).join() === 'Não autorizou,Com ponto')
+confere('página: a foto vale mesmo sem o mapa, e não leva endereço, responsável nem leituras', galeria[0].nome === 'Não autorizou' && Object.keys(galeria[0]).sort().join() === 'altura,largura,lugar,nome,url' && !/Ouvidor|José|ze@bardoze/.test(JSON.stringify(galeria)))
+confere('página: o endereço da foto é a rota pública do Palácio', galeria[1].url === `https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/foto/${ID_A}`)
+confere('página: no máximo o teto de fotos', fotosDaPagina(lista, Array.from({ length: FOTOS_NA_PAGINA + 5 }, () => foto({}))).length === FOTOS_NA_PAGINA)
+confere('página: a seção das fotos existe e só entra imagem do Palácio', cheia.includes('class="cd-fotos" hidden') && cheia.includes('https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/foto/'))
+confere('foto: o caminho no Blob tem o prefixo que o banco exige', caminhoDaFotoDoCartaz('ws', 'casa', ID_A) === `captacao/fotos/ws/casa/${ID_A}.jpg`)
+confere('foto: id fora do formato é recusado', ehIdDeFoto(ID_A) && !ehIdDeFoto('../x') && !ehIdDeFoto('AAAAAAAA-1111-4111-8111-111111111111'))
+confere('foto: as páginas de resposta sem JavaScript voltam ao comprovante e escapam o motivo', paginaDaFotoRecebida('ABCDEF').includes(urlDoComprovante('ABCDEF')) && paginaDeFotoNaoEnviada('ABCDEF', '<b>x</b>').includes('&lt;b&gt;x&lt;/b&gt;') && paginaDeFotoNaoEnviada(null, 'x').includes('/desengasgo/'))
 const email = emailDaAdesao({ nome: 'Bar <do> Zé', responsavel: 'José da Silva', codigo: 'ABCDEF', urlDeConfirmacao: 'https://palacio.cruzvermelhariodejaneiro.org/api/publico/campanha/confirmar/0123456789abcdef0123456789abcdef' })
 confere('e-mail: primeiro nome, link de confirmar, comprovante e HTML escapado', email.texto.startsWith('Olá, José.') && email.texto.includes('/confirmar/0123456789abcdef0123456789abcdef') && email.texto.includes(urlDoComprovante('ABCDEF')) && email.html.includes('Bar &lt;do&gt; Zé') && email.html.includes('Confirmar o cadastro'))
 confere('e-mail: quem não fez o cadastro sabe que pode ignorar', email.texto.includes('Se não foi você'))

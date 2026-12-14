@@ -18,6 +18,7 @@ import { Estabelecimentos } from './estabelecimentos'
 import { ContatoDepoisDoCartaz, type ContatoNaTela } from './contato'
 import { LeiturasDoQr, type LeiturasNaTela } from './leituras'
 import type { EstabelecimentoNoBanco, WhatsappDaCampanha } from '@/lib/captacao/estabelecimentos'
+import type { FotoNoBanco } from '@/lib/captacao/fotos'
 import type { Aba } from '@/lib/captacao/abas'
 
 
@@ -46,7 +47,7 @@ const valorNoCampo = (v: string | null) => (v ? Number(v).toLocaleString('pt-BR'
  * o que a página /desengasgo/ do site mostra; depois da primeira publicação,
  * cada lançamento refaz a página sozinho.
  */
-export function PainelDaCaptacao({ campanha, config, estabelecimentos, whatsapp, contato, leituras, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
+export function PainelDaCaptacao({ campanha, config, estabelecimentos, fotos, whatsapp, contato, leituras, apoiadores, resultados, etapas, aplicacoes, propostas, resumo, publicadaEm, atualizadaEm, endereco, hoje, abaInicial }: {
   campanha: SlugDaCampanha
   config: Configuracao
   apoiadores: ApoiadorNoBanco[]
@@ -55,6 +56,7 @@ export function PainelDaCaptacao({ campanha, config, estabelecimentos, whatsapp,
   aplicacoes: AplicacaoNoBanco[]
   propostas: PropostaNaTela[]
   estabelecimentos: EstabelecimentoNoBanco[]
+  fotos: FotoNoBanco[]
   whatsapp: WhatsappDaCampanha
   contato: ContatoNaTela
   leituras: LeiturasNaTela
@@ -143,8 +145,8 @@ export function PainelDaCaptacao({ campanha, config, estabelecimentos, whatsapp,
         ))}
       </div>
 
-      <div {...painel('resumo')}><ResumoDaCampanha resumo={resumo} config={config} etapas={etapas} irPara={(a) => trocar(a, true)} novas={novas} /></div>
-      <div {...painel('estabelecimentos')}><Estabelecimentos {...comum} estabelecimentos={estabelecimentos} whatsapp={whatsapp} /></div>
+      <div {...painel('resumo')}><ResumoDaCampanha resumo={resumo} config={config} etapas={etapas} irPara={(a) => trocar(a, true)} novas={novas} fotosPendentes={fotos.filter((f) => f.situacao === 'pendente').length} /></div>
+      <div {...painel('estabelecimentos')}><Estabelecimentos {...comum} estabelecimentos={estabelecimentos} fotos={fotos} whatsapp={whatsapp} /></div>
       <div {...painel('leituras')}><LeiturasDoQr {...comum} leituras={leituras} /></div>
       <div {...painel('contato')}><ContatoDepoisDoCartaz {...comum} contato={contato} /></div>
       <div {...painel('apoiadores')}><Apoiadores {...comum} apoiadores={apoiadores} cotas={config.cotas} /></div>
@@ -185,12 +187,13 @@ function Numero({ valor, rotulo, meta, feito }: { valor: string; rotulo: string;
   )
 }
 
-function ResumoDaCampanha({ resumo: r, config: c, etapas, irPara, novas }: { resumo: Resumo; config: Configuracao; etapas: EtapaNoBanco[]; irPara: (a: Aba) => void; novas: number }) {
+function ResumoDaCampanha({ resumo: r, config: c, etapas, irPara, novas, fotosPendentes }: { resumo: Resumo; config: Configuracao; etapas: EtapaNoBanco[]; irPara: (a: Aba) => void; novas: number; fotosPendentes: number }) {
   const metaValor = c.meta_valor ? Math.round(Number(c.meta_valor) * 100) : null
   const proxima = etapas.find((e) => e.situacao !== 'concluida')
   // O que falta para a página ficar completa, na ordem em que faz sentido resolver.
   const pendencias: { texto: string; aba: Aba }[] = [
     ...(novas ? [{ texto: `${novas} ${novas === 1 ? 'pedido de proposta espera' : 'pedidos de proposta esperam'} resposta.`, aba: 'pedidos' as Aba }] : []),
+    ...(fotosPendentes ? [{ texto: `${fotosPendentes} ${fotosPendentes === 1 ? 'foto de cartaz espera' : 'fotos de cartaz esperam'} a conferência para ir à página.`, aba: 'estabelecimentos' as Aba }] : []),
     ...(!c.cotas.length ? [{ texto: 'Defina as cotas de apoio (nome, valor e o que a empresa recebe). Sem elas, a página mostra só as formas gerais de apoio.', aba: 'metas' as Aba }] : []),
     ...(!etapas.length ? [{ texto: 'Cadastre o cronograma: os próximos meses até o fechamento.', aba: 'cronograma' as Aba }] : []),
     ...(!c.meta_cartazes && !c.meta_valor ? [{ texto: 'Defina as metas da campanha, para a página mostrar o quanto já foi atingido.', aba: 'metas' as Aba }] : []),

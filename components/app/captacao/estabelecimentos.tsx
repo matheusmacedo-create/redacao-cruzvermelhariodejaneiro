@@ -2,19 +2,20 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { BadgeCheck, ExternalLink, Loader2, MapPin, MapPinOff, MessageCircle, Save, Trash2 } from 'lucide-react'
+import { BadgeCheck, Camera, Check, ExternalLink, Loader2, MapPin, MapPinOff, MessageCircle, Save, Trash2, X } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { campoClass } from '@/components/app/imprensa/comum'
 import { Campo, FALHA_DE_REDE, OCUPADO_SEM_PERDER_FOCO, diaEHora, recadoDe, type Recado } from '@/components/app/transparencia/comum'
 import { formatarCnpj } from '@/lib/transparencia/regras'
-import { atualizarEstabelecimento, confirmarEstabelecimento, excluirEstabelecimento, ligarWhatsappDaCampanha } from '@/app/actions/captacao'
+import { atualizarEstabelecimento, confirmarEstabelecimento, decidirFoto, excluirEstabelecimento, ligarWhatsappDaCampanha } from '@/app/actions/captacao'
 import {
   enderecoEmLinha, etapaDoFunil, funilDosEstabelecimentos, pontoValido, rotuloDaOrigem, urlDoComprovante,
   type EstabelecimentoNoBanco, type EtapaDoFunil, type LinhaDoFunil, type SituacaoDoEstabelecimento, type WhatsappDaCampanha,
 } from '@/lib/captacao/estabelecimentos'
 import { inteiro, type SlugDaCampanha } from '@/lib/captacao/regras'
+import type { FotoNoBanco } from '@/lib/captacao/fotos'
 
 const ROTULO: Record<SituacaoDoEstabelecimento, string> = { ativo: 'Ativo', oculto: 'Oculto (fora do mapa e sem comprovante)' }
 const telefoneLegivel = (t: string) => t.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3')
@@ -51,8 +52,11 @@ function Funil({ total, porOrigem }: { total: LinhaDoFunil; porOrigem: LinhaDoFu
  * equipe não lança nada aqui: confere, corrige o ponto de quem o mapa não
  * achou e oculta cadastro falso.
  */
-export function Estabelecimentos({ estabelecimentos, whatsapp, campanha, aoRecado }: { estabelecimentos: EstabelecimentoNoBanco[]; whatsapp: WhatsappDaCampanha; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
+export function Estabelecimentos({ estabelecimentos, fotos, whatsapp, campanha, aoRecado }: { estabelecimentos: EstabelecimentoNoBanco[]; fotos: FotoNoBanco[]; whatsapp: WhatsappDaCampanha; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
   const [busca, setBusca] = useState('')
+  const porId = new Map(estabelecimentos.map((e) => [e.id, e]))
+  const pendentes = fotos.filter((f) => f.situacao === 'pendente' && f.temArquivo && porId.has(f.estabelecimentoId))
+  const publicada = new Map(fotos.filter((f) => f.situacao === 'aprovada' && f.temArquivo).map((f) => [f.estabelecimentoId, f]))
   const ativos = estabelecimentos.filter((e) => e.situacao === 'ativo')
   const semPonto = ativos.filter((e) => e.no_mapa && !pontoValido(e.lat, e.lng)).length
   const funil = funilDosEstabelecimentos(estabelecimentos)
@@ -70,6 +74,7 @@ export function Estabelecimentos({ estabelecimentos, whatsapp, campanha, aoRecad
         <li><Card className="p-4"><p className="text-2xl font-semibold tabular-nums">{inteiro(ativos.filter((e) => e.ativadoEm && e.no_mapa && pontoValido(e.lat, e.lng)).length)}</p><p className="text-sm text-muted-foreground">no mapa do site</p></Card></li>
         <li><Card className="p-4"><p className="text-2xl font-semibold tabular-nums">{inteiro(ativos.reduce((s, e) => s + e.acessos, 0))}</p><p className="text-sm text-muted-foreground">leituras do QR</p></Card></li>
       </ul>
+      {pendentes.length > 0 && <FotosEmConferencia fotos={pendentes} casas={porId} campanha={campanha} aoRecado={aoRecado} />}
       {ativos.length > 0 && <Funil total={funil.total} porOrigem={funil.porOrigem} />}
       <NumeroDaCampanha whatsapp={whatsapp} campanha={campanha} aoRecado={aoRecado} />
       {semPonto > 0 && (
@@ -84,7 +89,7 @@ export function Estabelecimentos({ estabelecimentos, whatsapp, campanha, aoRecad
       {!estabelecimentos.length && <Card className="p-8 text-center text-sm text-muted-foreground">Nenhum estabelecimento ainda. Quando alguém preencher o cadastro na página da campanha, ele aparece aqui sozinho.</Card>}
       {estabelecimentos.length > 0 && !visiveis.length && <p className="text-sm text-muted-foreground">Nada encontrado para “{busca}”.</p>}
       <ul className="flex flex-col gap-3">
-        {visiveis.slice(0, 200).map((e) => <li key={e.id}><Cartao e={e} campanha={campanha} aoRecado={aoRecado} /></li>)}
+        {visiveis.slice(0, 200).map((e) => <li key={e.id}><Cartao e={e} foto={publicada.get(e.id) ?? null} campanha={campanha} aoRecado={aoRecado} /></li>)}
       </ul>
       {visiveis.length > 200 && <p className="text-sm text-muted-foreground">Mostrando 200 de {inteiro(visiveis.length)}. Use a busca para achar os demais.</p>}
     </div>
@@ -132,7 +137,57 @@ function NumeroDaCampanha({ whatsapp, campanha, aoRecado }: { whatsapp: Whatsapp
   )
 }
 
-function Cartao({ e, campanha, aoRecado }: { e: EstabelecimentoNoBanco; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
+/**
+ * As fotos do cartaz que os estabelecimentos enviaram pelo comprovante e que esperam a conferência. Nada vai à página
+ * da campanha sem passar por aqui: o código de participação está no QR do cartaz, então qualquer pessoa consegue enviar.
+ */
+function FotosEmConferencia({ fotos, casas, campanha, aoRecado }: { fotos: FotoNoBanco[]; casas: Map<string, EstabelecimentoNoBanco>; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
+  const router = useRouter()
+  const [ocupada, setOcupada] = useState<string | null>(null)
+  const [, iniciar] = useTransition()
+  const decidir = (id: string, decisao: 'aprovar' | 'recusar') => {
+    setOcupada(id)
+    iniciar(async () => {
+      try {
+        aoRecado(recadoDe(await decidirFoto(campanha, id, decisao), decisao === 'aprovar' ? 'Foto publicada na página da campanha.' : 'Foto recusada. O comprovante avisa o estabelecimento para enviar outra.'))
+        router.refresh()
+      } catch {
+        aoRecado({ tipo: 'erro', texto: FALHA_DE_REDE })
+      } finally {
+        setOcupada(null)
+      }
+    })
+  }
+  return (
+    <Card className="flex flex-col gap-3 border-primary/40 p-4" data-ajuda="captacao-fotos">
+      <div>
+        <p className="flex items-center gap-2 font-medium"><Camera className="size-4 shrink-0" aria-hidden />{fotos.length === 1 ? '1 foto de cartaz espera a conferência' : `${fotos.length} fotos de cartaz esperam a conferência`}</p>
+        <p className="mt-1 text-pretty text-sm text-muted-foreground">Aprove só a foto que mostra o cartaz da campanha no lugar e não tem pessoas que se possa reconhecer. A foto aprovada aparece na página da campanha com o nome, o bairro e a cidade do estabelecimento, depois que o cartaz dele estiver ativo.</p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {fotos.map((f) => {
+          const e = casas.get(f.estabelecimentoId)!
+          return (
+            <li key={f.id} className="flex flex-col gap-2 rounded-lg border p-3">
+              <a href={`/captacao/foto/${f.id}`} target="_blank" rel="noopener noreferrer" className="block">
+                <img src={`/captacao/foto/${f.id}`} alt={`Foto enviada por ${e.nome}; toque para ampliar`} loading="lazy" className="aspect-[4/3] w-full rounded-md bg-muted object-contain" />
+              </a>
+              <p className="text-sm"><span className="font-medium">{e.nome}</span><span className="text-muted-foreground"> · enviada em {diaEHora(f.criadaEm)}{e.ativadoEm ? '' : ' · cartaz ainda sem a primeira leitura'}</span></p>
+              <div className="flex flex-wrap gap-2">
+                <Button className="min-h-11" disabled={ocupada !== null} onClick={() => decidir(f.id, 'aprovar')}>
+                  {ocupada === f.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />}Aprovar
+                </Button>
+                <Button variant="outline" className="min-h-11" disabled={ocupada !== null} onClick={() => decidir(f.id, 'recusar')}><X className="size-4" aria-hidden />Recusar</Button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
+  )
+}
+
+function Cartao({ e, foto, campanha, aoRecado }: { e: EstabelecimentoNoBanco; foto: FotoNoBanco | null; campanha: SlugDaCampanha; aoRecado: (r: Recado) => void }) {
   const router = useRouter()
   const pontoInicial = pontoValido(e.lat, e.lng) ? `${e.lat}, ${e.lng}` : ''
   const [situacao, setSituacao] = useState(e.situacao)
@@ -175,6 +230,15 @@ function Cartao({ e, campanha, aoRecado }: { e: EstabelecimentoNoBanco; campanha
           {e.situacao === 'ativo' && <a className="inline-flex min-h-11 items-center gap-1 underline underline-offset-2" href={urlDoComprovante(e.codigo)} target="_blank" rel="noopener noreferrer">Comprovante e QR<ExternalLink className="size-3.5" aria-hidden /></a>}
         </div>
       </div>
+      {foto && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border p-3 text-sm">
+          <a href={`/captacao/foto/${foto.id}`} target="_blank" rel="noopener noreferrer" className="shrink-0">
+            <img src={`/captacao/foto/${foto.id}`} alt={`Foto do cartaz em ${e.nome}; toque para ampliar`} loading="lazy" className="h-20 w-28 rounded-md bg-muted object-cover" />
+          </a>
+          <p className="min-w-0 flex-1"><span className="font-medium">Foto do cartaz publicada</span><span className="text-muted-foreground">{e.ativadoEm ? ' na página da campanha' : ': aparece na página depois da primeira leitura do QR'}{foto.decididaEm ? ` · aprovada em ${diaEHora(foto.decididaEm)}` : ''}</span></p>
+          <Button variant="outline" className="min-h-11" disabled={ocupado} onClick={() => rodar(() => decidirFoto(campanha, foto.id, 'recusar'), 'Foto retirada da página.')}><X className="size-4" aria-hidden />Retirar a foto</Button>
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-[minmax(0,14rem)_minmax(0,14rem)_1fr] sm:items-end">
         <Campo rotulo="Situação" complemento={`de ${e.nome}`}>{(c) => (
           <select {...c} value={situacao} onChange={(ev) => setSituacao(ev.target.value as SituacaoDoEstabelecimento)} className={campoClass}>
