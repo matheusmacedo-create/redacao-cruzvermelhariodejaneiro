@@ -6,6 +6,7 @@ import { falhasSemModelo } from '@/lib/whatsapp/regras'
 import { processarFila } from '@/lib/whatsapp/fila'
 import { concluirEsquecidos } from '@/lib/whatsapp/envio'
 import { copiarEnviosPendentes } from '@/lib/whatsapp/drive'
+import { rotinaDaColeta } from '@/lib/whatsapp/coleta'
 import { lembrarFichas } from '@/lib/rh/convites'
 import { rotinaDoAssistente } from '@/lib/whatsapp/assistente/rotina'
 
@@ -24,6 +25,7 @@ export const maxDuration = 300
  * tem a parte dele: apaga o que venceu e avisa a administração do que pede
  * atenção nas últimas 24 h (lib/whatsapp/assistente/rotina.ts). E a cópia dos
  * envios no Google Drive que não terminou é retomada (lib/whatsapp/drive.ts).
+ * A coleta do Acervo 2026 também retoma o que ficou pelo caminho (lib/whatsapp/coleta.ts).
  *
  * Protegida por CRON_SECRET, como /api/notificacoes/resumo.
  */
@@ -64,11 +66,13 @@ export async function GET(request: Request) {
   const enviosFechados = await concluirEsquecidos(admin)
   // A cópia no Google Drive que caiu no meio (ou esperou o Drive voltar): retomada aqui, sem duplicar arquivo.
   const enviosNoDrive = await copiarEnviosPendentes(admin)
+  // A coleta do Acervo 2026: lotes sem fechar, arquivos que não foram guardados e linhas fora da planilha.
+  const coleta = await rotinaDaColeta(admin, configDoWhatsapp, { limite: 100 })
   // Ficha da Equipe pedida pelo WhatsApp e ainda não preenchida: lembra (com link novo), no máximo 2 vezes.
   const fichasLembradas = await lembrarFichas(admin)
   const fila = await processarFila(admin, null, { orcamentoMs: 240_000, limite: 200 })
   // O assistente: limpeza (memória, planos e uso vencidos) e os alertas das últimas 24 h.
   const assistente = await rotinaDoAssistente(admin)
   await registrarRotina(admin, conferidos)
-  return Response.json({ ok: true, conexoes, recebimento, semModelo, alertas, fila, enviosFechados, enviosNoDrive, fichasLembradas, assistente })
+  return Response.json({ ok: true, conexoes, recebimento, semModelo, alertas, fila, enviosFechados, enviosNoDrive, coleta, fichasLembradas, assistente })
 }

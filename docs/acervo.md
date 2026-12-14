@@ -22,6 +22,9 @@ ficha precisa estar completa para isso.
    `registrarNoAcervo` confere que o arquivo chegou e cria a ficha, com tamanho, tipo e SHA-256
    (até 200 MB). O que entrou no bucket por fora (painel da Cloudflare, Cyberduck, rclone) é
    catalogado na navegação por pastas, com "Catalogar" (`catalogarArquivoDoBucket`).
+   As fotos e os vídeos de um envio da equipe (link `/enviar` ou WhatsApp) entram pela tela do
+   envio, com "Mandar para o acervo": vários de uma vez, com a ficha já preenchida
+   (docs/envio-de-acoes.md §10).
 2. **Ficha.** Título, coleção, descrição, data (ano, mês ou dia, com a precisão guardada), autoria,
    local, direitos (todos reservados, quatro licenças Creative Commons 4.0 ou domínio público),
    crédito, texto alternativo, até 20 palavras-chave e, para vídeo, o link do YouTube ou do Vimeo.
@@ -60,6 +63,13 @@ ficha precisa estar completa para isso.
 - Os nomes públicos levam o endereço do item e 12 letras do SHA-256
   (`/acervo/arquivos/<endereço>-<hash>-960.webp`): trocar o arquivo muda o nome, e o cache de um
   ano (`immutable`) nunca serve a versão velha.
+
+## Coleta pelo WhatsApp (Acervo 2026)
+
+Desde 14/12/2026 existe uma porta de entrada em massa: fotos e vídeos mandados ao número do Palácio no WhatsApp vão
+para a pasta `Acervo 2026/_entrada` do Google Drive, com uma linha na planilha de controle. É material bruto e
+interno: não cria ficha no acervo e não publica nada. A triagem (escolher, descrever e trazer para o acervo) é a
+etapa seguinte. Tudo em [`acervo-2026-whatsapp.md`](./acervo-2026-whatsapp.md).
 
 ## Endereço permanente
 

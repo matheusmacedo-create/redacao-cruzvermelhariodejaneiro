@@ -19,26 +19,29 @@ export class ErroDoGoogle extends Error {
   }
 }
 
+/** Os serviços do cofre que guardam a chave de uma conta de serviço: a do Analytics e a do acervo (Drive e Planilhas). */
+export type ServicoComConta = 'google_analytics' | 'google_acervo'
+
 const b64url = (dado: string | Buffer) => Buffer.from(dado).toString('base64url')
 const cache = new Map<string, { token: string; expira: number }>()
 const pedindo = new Map<string, Promise<string>>()
 
 /** Token de acesso da conta de serviço para um escopo (renovado quando falta 1 minuto). */
-export async function tokenDaContaDeServico(workspaceId: string, escopo: string): Promise<string> {
-  const chaveDoCache = `${workspaceId}:${escopo}`
+export async function tokenDaContaDeServico(workspaceId: string, escopo: string, servico: ServicoComConta = 'google_analytics'): Promise<string> {
+  const chaveDoCache = `${workspaceId}:${servico}:${escopo}`
   const guardado = cache.get(chaveDoCache)
   if (guardado && guardado.expira > Date.now() + 60_000) return guardado.token
   // Duas consultas ao mesmo tempo esperam o mesmo pedido de token, em vez de pedir dois.
   const emCurso = pedindo.get(chaveDoCache)
   if (emCurso) return emCurso
-  const pedido = pedirToken(workspaceId, escopo, chaveDoCache).finally(() => pedindo.delete(chaveDoCache))
+  const pedido = pedirToken(workspaceId, escopo, chaveDoCache, servico).finally(() => pedindo.delete(chaveDoCache))
   pedindo.set(chaveDoCache, pedido)
   return pedido
 }
 
-async function pedirToken(workspaceId: string, escopo: string, chaveDoCache: string): Promise<string> {
-  const bruto = await obterChave(workspaceId, 'google_analytics')
-  if (!bruto) throw new ErroDoGoogle('O Google Analytics ainda não foi ligado: um administrador cola a chave da conta de serviço em Configurações → Integrações.')
+async function pedirToken(workspaceId: string, escopo: string, chaveDoCache: string, servico: ServicoComConta): Promise<string> {
+  const bruto = await obterChave(workspaceId, servico)
+  if (!bruto) throw new ErroDoGoogle(`${servico === 'google_acervo' ? 'A conta de serviço do acervo' : 'O Google Analytics'} ainda não foi ligado: um administrador cola a chave da conta de serviço em Configurações → Integrações.`)
   const conta = lerContaDeServico(bruto)
   if ('erro' in conta) throw new ErroDoGoogle(conta.erro)
 
@@ -69,8 +72,8 @@ async function pedirToken(workspaceId: string, escopo: string, chaveDoCache: str
 }
 
 /** O e-mail da conta de serviço (para a tela dizer quem precisa de acesso no Analytics). Null se não há chave. */
-export async function emailDaContaDeServico(workspaceId: string): Promise<string | null> {
-  const bruto = await obterChave(workspaceId, 'google_analytics')
+export async function emailDaContaDeServico(workspaceId: string, servico: ServicoComConta = 'google_analytics'): Promise<string | null> {
+  const bruto = await obterChave(workspaceId, servico)
   if (!bruto) return null
   const conta = lerContaDeServico(bruto)
   return 'erro' in conta ? null : conta.email

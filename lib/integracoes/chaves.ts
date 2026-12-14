@@ -93,6 +93,12 @@ export const SERVICOS = {
   // facial. É pago por consulta e exige contrato com o CNPJ da filial. Fica preparado: ligar esta entrada
   // quando lib/participantes/verificacao/serpro.ts existir (docs/verificacao-de-voluntarios.md).
   // serpro: { nome: 'Serpro (Consulta CPF)', variavel: 'SERPRO_CONSULTA_CPF', painel: 'https://loja.serpro.gov.br/consultacpf', campos: [{ id: 'consumerKey', rotulo: 'Consumer key', secreto: false }, { id: 'consumerSecret', rotulo: 'Consumer secret', secreto: true }] },
+  // A conta de serviço que grava a coleta do Acervo 2026 (lib/whatsapp/coleta.ts): o Drive compartilhado e a planilha
+  // de controle. Outra conta, separada da do Analytics: aquela só lê; esta escreve arquivos.
+  google_acervo: {
+    nome: 'Google (conta de serviço do acervo: Drive e Planilhas)', variavel: 'GOOGLE_ACERVO_CONTA', painel: 'https://console.cloud.google.com/iam-admin/serviceaccounts',
+    dica: 'Abra o arquivo JSON da chave da conta de serviço, copie tudo e cole no campo. Depois, adicione o e-mail da conta como “Gestor de conteúdo” no Drive compartilhado do acervo e como “Editor” na planilha de controle. O passo a passo está em docs/acervo-2026-whatsapp.md.',
+  },
   // O WhatsApp do Palácio, pela Kapso (API oficial da Meta; lib/whatsapp/kapso.ts). A chave é a do
   // projeto (painel → Integrations → API keys); o id é o "Phone number ID" do número na tela WhatsApp do painel. Os modelos,
   // aprovados pela Meta, levam a mensagem a quem não escreveu nas últimas 24 h, um por finalidade (lib/whatsapp/regras.ts,

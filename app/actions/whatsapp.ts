@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { requirePermissao, requireWorkspace } from '@/lib/session'
 import { pode } from '@/lib/permissoes'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { ErroDoGoogle } from '@/lib/google/conta-de-servico'
 import { ehControleDoNext, mensagemDoErro } from '@/lib/erro-de-acao'
 import { auditarConta, avisarTrocaDeWhatsapp } from '@/lib/contas/servidor'
 import { urlBase } from '@/lib/newsletter/contexto'
@@ -16,6 +17,8 @@ import { entregar, processarFila } from '@/lib/whatsapp/fila'
 import { confirmarNumeroDaEquipe } from '@/lib/whatsapp/confirmacao'
 import { quemNoMenu } from '@/lib/whatsapp/bot'
 import { lerConfigDoCartao } from '@/lib/whatsapp/assistente/cartao'
+import { lerConfigDaColeta } from '@/lib/whatsapp/coleta-regras'
+import { configDaColeta, testarColeta } from '@/lib/whatsapp/coleta'
 import {
   codigoConfere, configDoWhatsapp, gerarCodigo, hashDoCodigo, ligarWebhook, mandar, perfilConectado,
 } from '@/lib/whatsapp/servidor'
@@ -346,5 +349,54 @@ export async function retomarAssistenteDoWhatsapp(): Promise<Resultado> {
     return { recado: 'Pausa encerrada: o assistente volta na próxima mensagem.' }
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível retomar o assistente.') }
+  }
+}
+
+/**
+ * O cartão "Coleta de fotos do acervo" (lib/whatsapp/coleta.ts): liga e desliga a coleta do Acervo 2026 pelo WhatsApp,
+ * a pasta do Drive, a planilha de controle, a espera do lote e os números do piloto, tudo em acervo_coleta_config.
+ * Vale a partir da próxima mensagem, sem deploy. Só quem configura as integrações.
+ */
+export async function salvarColetaDoAcervo(entrada: unknown): Promise<Resultado> {
+  try {
+    const context = await requirePermissao('integracoes.configurar')
+    const lido = lerConfigDaColeta(entrada)
+    if (!lido.ok) throw new Error(lido.erro)
+    const c = lido.valor
+    const admin = createAdminClient()
+    const { error } = await admin.from('acervo_coleta_config').upsert({
+      workspace_id: context.workspace.id, ligado: c.ligado, pasta_id: c.pastaId || null, planilha_id: c.planilhaId || null, janela_seg: c.janelaSeg, piloto: c.piloto,
+      atualizado_por: context.user.id, atualizado_em: new Date().toISOString(),
+    }, { onConflict: 'workspace_id' })
+    if (error) throw new Error(['42P01', 'PGRST205'].includes(error.code ?? '') ? 'A coleta ainda não está pronta no banco (falta aplicar a migração dela).' : 'Não foi possível salvar a coleta.')
+    await admin.from('activity_log').insert({
+      workspace_id: context.workspace.id, actor_id: context.user.id, action: 'acervo_coleta_configurada', entity_type: 'integracao',
+      metadata: { servico: 'acervo_coleta', ligado: c.ligado, piloto: c.piloto.length, janela_seg: c.janelaSeg },
+    })
+    revalidatePath('/configuracoes/whatsapp')
+    return {
+      recado: !c.ligado ? 'Coleta desligada: fotos e vídeos voltam ao caminho de antes.'
+        : c.piloto.length ? `Coleta ligada só para ${c.piloto.length === 1 ? 'o número' : `os ${c.piloto.length} números`} do piloto. Vale a partir da próxima mensagem.`
+          : 'Coleta ligada para todos os números. Vale a partir da próxima mensagem.',
+    }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível salvar a coleta.') }
+  }
+}
+
+/** "Testar": a conta de serviço enxerga a pasta e escreve na planilha salvas? Grava o cabeçalho se a aba estiver vazia. */
+export async function testarColetaDoAcervo(): Promise<Resultado> {
+  try {
+    const context = await requirePermissao('integracoes.configurar')
+    const c = await configDaColeta(createAdminClient(), context.workspace.id)
+    if (!c?.pastaId || !c.planilhaId) throw new Error('Salve antes a pasta do Drive e a planilha de controle.')
+    const r = await testarColeta(context.workspace.id, c.pastaId, c.planilhaId)
+    const cabecalho = r.cabecalho === 'criado' ? ' Gravei o cabeçalho na aba "entradas".'
+      : r.cabecalho === 'diferente' ? ' Atenção: a primeira linha da aba "entradas" não é o cabeçalho esperado; as linhas novas entram no fim, na ordem de sempre.' : ''
+    return {
+      recado: `Tudo certo: a pasta "${r.pasta}" e a planilha respondem.${r.emDriveCompartilhado ? '' : ' Atenção: a pasta não está num Drive compartilhado, e a conta de serviço não tem espaço próprio: os envios vão falhar.'}${cabecalho}`,
+    }
+  } catch (causa) {
+    return { erro: causa instanceof ErroDoGoogle ? causa.message : mensagemDoErro(causa, 'Não foi possível testar a coleta.') }
   }
 }

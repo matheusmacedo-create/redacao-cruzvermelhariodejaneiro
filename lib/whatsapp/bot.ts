@@ -30,6 +30,8 @@ import { saldoNoEstoque } from './estoque'
 import { conversaDeProtecao } from './protecao'
 import { envioAberto, receberMidia } from './envio'
 import { destinoDoDocumento, receberDocumento } from './drive'
+import { configDaColeta, receberNaColeta, responderBotaoDaColeta } from './coleta'
+import { coletaAtende, ehMidiaDaColeta, lerBotaoDaColeta } from './coleta-regras'
 import { lerPastaDaResposta } from './drive-regras'
 import { respostaAoVoluntario, voluntarioDoNumero } from './voluntarios'
 import { comandoDoVoluntario } from './voluntarios-regras'
@@ -203,6 +205,23 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
       for (const s of saidas) await entregar(admin, workspaceId, { numero, texto: s.texto, tipo: 'bot', userId: pessoa?.id ?? null, interativo: s.interativo }, { config, semFila: true })
       return
     }
+    // A coleta do Acervo 2026 (lib/whatsapp/coleta.ts). O toque em "Sim, são de 2026" / "Não, são antigas" vale para
+    // qualquer número. E a foto ou o vídeo de quem NÃO é da equipe (voluntário, aluno), com a coleta ligada para o
+    // número, vai para a pasta do Drive e a planilha, sem resposta por arquivo: o lote responde uma vez. Vem depois
+    // do autocadastro (a foto do rosto de quem está se cadastrando é dele). Texto, áudio e documento seguem como sempre.
+    // O arquivo é guardado mesmo se o registro da mensagem já existir (a entrega repetida para na trava da coleta).
+    const botaoDaColeta = lerBotaoDaColeta(m)
+    if (botaoDaColeta) {
+      const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: pessoa?.id ?? null, mensagemId: m.id, comando: 'coleta_botao', enviadaEm: m.enviadaEm })
+      if (nova) await responderBotaoDaColeta(admin, workspaceId, config, numero, botaoDaColeta, pessoa?.id ?? null)
+      return
+    }
+    const coleta = ehMidiaDaColeta(m) ? await configDaColeta(admin, workspaceId) : null
+    if (!pessoa && coletaAtende(coleta, numero)) {
+      await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: 'coleta', enviadaEm: m.enviadaEm })
+      await receberNaColeta(admin, workspaceId, config, coleta, m, null)
+      return
+    }
     // Cadastrado pelo WhatsApp mas sem login no Palácio (coordenador de setor ou cadastro aprovado): "oi", "menu" e "funções"
     // recebem o que o bot faz por ele(a) — antes, só a apresentação do primeiro dia e depois silêncio.
     if (!pessoa && !m.midia && !m.toque && ['menu', 'funcoes'].includes(lerPedido(m.texto, { pausado: false }).comando)) {
@@ -302,6 +321,9 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
     // Foto ou vídeo de quem é da equipe (sem citar um aviso): vira envio para a comunicação. O documento, com o Google
     // Drive conectado, vai para o Drive (a pasta na legenda, na pergunta do bot ou pelo assistente).
     const midia = Boolean(pessoa && m.midia && !aviso && !fotoDaVisita)
+    // Com a coleta do acervo ligada para o número, a foto e o vídeo de quem é da equipe também vão para ela (o envio
+    // para a comunicação fica em pausa); a foto do visitante, o aviso citado e os documentos seguem como sempre.
+    const paraAColeta = midia && coletaAtende(coleta, numero) ? coleta : null
     const paraODrive = midia && pessoa && m.midia?.categoria === 'documento'
       ? await destinoDoDocumento(admin, workspaceId, pessoa, m, { assistente: ia.disponivel && ia.escrita && ia.podeAgir && ia.recente })
       : null
@@ -338,11 +360,17 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
       comando: rota !== 'bot' ? rota
         : fichaTocada ? 'ficha_da_visita'
         : fotoDaVisita ? 'visita_foto'
+        : paraAColeta ? 'coleta'
         : paraODrive ? (paraODrive === 'assistente' ? 'ia' : `drive_${paraODrive}`)
           : midia ? `midia_${m.midia?.categoria}` : aviso ? 'responder_aviso' : vencida ? 'pergunta_vencida' : paraPendencia ? `pendencia_${pendencia?.tipo}`
             : decisaoSemLista ? 'desconhecido' : comando,
       enviadaEm: m.enviadaEm,
     })
+    // A coleta guarda o arquivo mesmo se o registro já existir (a trava dela é o message_id) e responde uma vez por lote.
+    if (paraAColeta) {
+      await receberNaColeta(admin, workspaceId, config, paraAColeta, m, pessoa?.id ?? null)
+      return
+    }
     if (!nova) return
 
     const noTeto = await noTetoDeRespostas(admin, workspaceId, numero)
