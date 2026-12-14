@@ -9,6 +9,12 @@ import { pode } from '@/lib/permissoes'
 import { nomeFinal, otimizarImagem } from '@/lib/midia/otimizar-imagem'
 import { EXTENSAO_DO_TIPO, TETO_PARA_OTIMIZAR, TIPOS_OTIMIZAVEIS, trocarExtensao } from '@/lib/midia/regras'
 import { ETIQUETA_DE_IA } from '@/lib/ia/etiqueta'
+import { createHash } from 'node:crypto'
+import { createAdminClient } from '@/lib/supabase/admin'
+import { bucketDoAcervo } from '@/lib/acervo/dados'
+import { cortar, lerItem } from '@/lib/acervo/regras'
+import { enviarObjeto, infoDoObjeto } from '@/lib/armazenamento/r2'
+import { TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, type LoteParaOAcervo } from '@/lib/envios/acervo'
 
 /**
  * Autorização de uso de imagem de um arquivo que já está na Biblioteca.
@@ -240,5 +246,64 @@ export async function otimizarFotosAntigas(pular: string[] = []): Promise<Result
     return { processados, restantes, antes, depois, falhas }
   } catch (causa) {
     return { ...nada, erro: mensagemDoErro(causa, 'Não foi possível otimizar as fotos antigas.') }
+  }
+}
+
+/**
+ * Manda UMA foto (ou vídeo) da Biblioteca para o acervo, com a ficha do lote (lib/envios/acervo.ts). A tela chama
+ * uma vez por arquivo marcado, com a posição dele entre os marcados ("… — foto 3").
+ *
+ * Só quem gerencia o acervo, e só o que tem o uso de imagem autorizado. O arquivo é copiado do Blob para a caixa de
+ * entrada do acervo (o original continua na Biblioteca, onde as matérias o usam) e a ficha nasce PRIVADA, com o id
+ * do arquivo da Biblioteca: mandar de novo não duplica. Ir para o site é outro passo, na tela Acervo.
+ */
+export async function mandarDaBibliotecaAoAcervo(arquivoId: string, lote: LoteParaOAcervo, posicao: number, total: number): Promise<{ erro?: string; itemId?: string; jaEstava?: boolean }> {
+  try {
+    const context = await requirePermissao('acervo.gerenciar')
+    const ws = context.workspace.id
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(arquivoId)) throw new Error('Arquivo não encontrado.')
+    const admin = createAdminClient()
+    const { data: arquivo } = await admin.from('files').select('id,name,file_type,content_type,size_bytes,status,authorization_status,storage_path')
+      .eq('id', arquivoId).eq('workspace_id', ws).neq('status', 'deleted').maybeSingle()
+    if (!arquivo?.storage_path) throw new Error('Arquivo não encontrado na Biblioteca.')
+    const nomeNaTela = String(arquivo.name ?? 'arquivo')
+    const impedimento = impedimentoDaBiblioteca({ tipo: String(arquivo.file_type), autorizacao: arquivo.authorization_status as string | null, tamanho: Number(arquivo.size_bytes ?? 0) })
+    if (impedimento) throw new Error(`${nomeNaTela}: ${impedimento}`)
+    const caminho = String(arquivo.storage_path)
+    if (!caminho.startsWith(`workspaces/${ws}/library/`)) throw new Error(`${nomeNaTela}: o arquivo está fora da Biblioteca deste espaço.`)
+
+    const { data: existente } = await admin.from('acervo_itens').select('id').eq('id', arquivo.id).maybeSingle()
+    if (existente) return { itemId: arquivo.id as string, jaEstava: true }
+
+    const quantos = Math.max(1, Math.min(500, Math.round(Number(total) || 1)))
+    const colecao = colecaoDaCategoria(String(arquivo.file_type))!
+    const { dados, erros } = lerItem(fichaDoArquivo(lote, { colecao, categoria: String(arquivo.file_type), posicao: Math.max(1, Math.min(quantos, Math.round(Number(posicao) || 1))), total: quantos }))
+    if (!dados) throw new Error(erros.join(' '))
+
+    const r2 = bucketDoAcervo()
+    if (!r2) throw new Error('O armazenamento do acervo não está configurado.')
+    const baixado = await get(caminho, { access: 'private' })
+    if (!baixado || baixado.statusCode !== 200) throw new Error(`${nomeNaTela}: o arquivo não está no armazenamento da Biblioteca.`)
+    // O tamanho de verdade, antes de pôr o arquivo na memória (o do banco já foi conferido acima).
+    if (Number(baixado.blob.size ?? 0) > TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO) throw new Error(`${nomeNaTela}: o arquivo é grande demais para ir por aqui: envie pela tela Acervo.`)
+    const conteudo = Buffer.from(await new Response(baixado.stream).arrayBuffer())
+    if (!conteudo.length) throw new Error(`${nomeNaTela}: o arquivo veio vazio.`)
+    const tipo = cortar(baixado.blob.contentType || String(arquivo.content_type ?? '') || 'application/octet-stream', 120)
+    const { chave, nome } = chaveDaBibliotecaNoAcervo(arquivo.id as string, nomeNaTela, new Date().toISOString().slice(0, 7))
+    await enviarObjeto(r2.config, r2.bucket, chave, conteudo, { tipo, soSeNaoExistir: true })
+    const copia = await infoDoObjeto(r2.config, r2.bucket, chave)
+    if (!copia || copia.tamanho !== conteudo.length) throw new Error(`${nome}: a cópia para o acervo não conferiu. Tente de novo.`)
+
+    const { error } = await admin.from('acervo_itens').insert({
+      id: arquivo.id, workspace_id: ws, ...dados, chave_r2: chave, nome_original: cortar(nome, 255), tipo_mime: tipo, tamanho: conteudo.length,
+      sha256: createHash('sha256').update(conteudo).digest('hex'), criado_por: context.user.id, atualizado_por: context.user.id,
+    })
+    // Outra pessoa mandou o mesmo arquivo no mesmo instante: a ficha é a dela.
+    if (error?.code === '23505') return { itemId: arquivo.id as string, jaEstava: true }
+    if (error) throw new Error(`${nome}: não foi possível criar a ficha no acervo.`)
+    // Sem revalidatePath: a tela atualiza uma vez, no fim da rodada.
+    return { itemId: arquivo.id as string }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível mandar o arquivo para o acervo.') }
   }
 }

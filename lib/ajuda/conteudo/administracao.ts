@@ -1019,13 +1019,12 @@ const WHATSAPP: GuiaDaArea = {
       exemplo: 'No fim do ano, a comunicação pede a voluntários e alunos que encaminhem as fotos de 2026 ao número do Palácio. Cada foto cai sozinha na pasta “Acervo 2026/_entrada” do Drive, com uma linha na planilha.',
       quem: 'Só administradores',
       passos: [
-        'No Google, crie um Drive compartilhado com a pasta “Acervo 2026/_entrada” e uma planilha com uma aba chamada “entradas”.',
-        'Em Integrações, no cartão “Google (conta de serviço do acervo: Drive e Planilhas)”, cole o arquivo JSON da chave da conta de serviço e toque em “Salvar no cofre”.',
-        'Adicione o e-mail da conta de serviço (aparece no cartão da coleta) como “Gestor de conteúdo” no Drive compartilhado e como “Editor” na planilha.',
-        'Nesta aba, no cartão “Coleta de fotos do acervo”, cole o endereço da pasta e o da planilha e toque em “Salvar a coleta”. Depois, toque em “Testar pasta e planilha”.',
+        'Confira se o Google Drive do Palácio está conectado (E-mail dos setores → Google Drive). Com ele conectado, não precisa de mais nada no Google.',
+        'Nesta aba, no cartão “Coleta de fotos do acervo”, toque em “Criar a pasta e a planilha”: o Palácio cria a pasta “Acervo 2026/_entrada” e a planilha de controle, as duas privadas, e preenche os campos.',
+        'Toque em “Testar pasta e planilha” para conferir.',
         'Ponha o seu número no piloto, marque “Coleta ligada”, salve e mande uma foto ao número do Palácio. Deu certo? Apague o piloto e salve de novo: a coleta passa a valer para todos.',
       ],
-      dica: 'A pasta e a planilha são internas, sem link público, e nada da coleta vai para o site. Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa; o envio pela tela “Enviar ação” continua igual.',
+      dica: 'A pasta e a planilha são internas, sem link público, e nada da coleta vai para o site. Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa; o envio pela tela “Enviar ação” continua igual. Quem prefere um Drive compartilhado usa uma conta de serviço do Google: o passo a passo está em docs/acervo-2026-whatsapp.md.',
     },
     {
       id: 'ligar-o-assistente',

@@ -85,6 +85,15 @@ async function tokenDoDrive(workspaceId: string): Promise<string> {
   }
 }
 
+/**
+ * O token da conexão do Drive, para quem fala com o Google fora deste módulo (a coleta do Acervo 2026 manda os
+ * arquivos em fluxo e escreve na planilha que o próprio Palácio criou: o escopo drive.file cobre os dois). Lança
+ * Error com o motivo em português (sem conexão, autorização vencida).
+ */
+export async function tokenDaConexaoDoDrive(workspaceId: string): Promise<string> {
+  return tokenDoDrive(workspaceId)
+}
+
 /** Esquece o token e a pasta raiz guardados nesta instância (a reconexão e a desconexão chamam). */
 export const esquecerTokenDoDrive = (workspaceId: string) => {
   cache.delete(workspaceId)

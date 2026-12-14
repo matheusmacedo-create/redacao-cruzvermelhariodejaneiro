@@ -39,6 +39,10 @@ export function lerPiloto(texto: string): string[] {
   return [...new Set(numeros.map((n) => (n.length <= 11 ? `55${n}` : n)))].slice(0, 50)
 }
 
+/** As pastas que o Palácio cria para a coleta, dentro de "Palácio – Arquivos" (lib/google/drive.ts). */
+export const PASTAS_DA_COLETA = ['Acervo 2026', '_entrada'] as const
+export const TITULO_DA_PLANILHA = 'Acervo 2026 – controle da coleta'
+
 export const JANELA_MINIMA_SEG = 5
 export const JANELA_MAXIMA_SEG = 120
 

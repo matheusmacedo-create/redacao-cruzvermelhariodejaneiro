@@ -21,12 +21,24 @@ async function pedir(token: string, url: string, init: { method?: string; body?:
   const dados = await r.json().catch(() => ({})) as Record<string, unknown> & { error?: { message?: string } }
   if (r.ok) return dados
   if (r.status === 404) throw new ErroDoGoogle('A planilha de controle não foi encontrada: confira o id e se a conta de serviço é Editor da planilha.', 404)
+  if (r.status === 403 && /has not been used|is disabled|SERVICE_DISABLED/i.test(JSON.stringify(dados.error ?? ''))) throw new ErroDoGoogle('A API do Google Planilhas não está ativada no projeto do Google Cloud usado pelo Palácio.', 403)
   if (r.status === 403) throw new ErroDoGoogle('O Google recusou o acesso à planilha: a conta de serviço precisa ser Editor, e a API do Google Planilhas tem de estar ativada.', 403)
   if (r.status === 400 && /Unable to parse range/i.test(dados.error?.message ?? '')) throw new ErroDoGoogle('A planilha de controle não tem a aba "entradas".', 400)
   throw new ErroDoGoogle(`O Google Planilhas recusou o pedido (${r.status}).`, r.status)
 }
 
 const intervalo = (planilhaId: string, a1: string) => `${BASE}/${encodeURIComponent(planilhaId)}/values/${encodeURIComponent(a1)}`
+
+/** Cria uma planilha nova, com uma aba só (e o cabeçalho na primeira linha, congelada), e devolve o id e o link. Nasce privada, no Drive de quem é o token. */
+export async function criarPlanilha(token: string, titulo: string, aba: string, cabecalho: readonly string[] = []): Promise<{ id: string; link: string }> {
+  const d = await pedir(token, BASE, { method: 'POST', body: { properties: { title: titulo, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' }, sheets: [{
+    properties: { title: aba, gridProperties: { frozenRowCount: cabecalho.length ? 1 : 0 } },
+    ...(cabecalho.length ? { data: [{ startRow: 0, startColumn: 0, rowData: [{ values: cabecalho.map((c) => ({ userEnteredValue: { stringValue: c } })) }] }] } : {}),
+  }] } })
+  const id = typeof d.spreadsheetId === 'string' ? d.spreadsheetId : ''
+  if (!id) throw new ErroDoGoogle('O Google Planilhas não devolveu a planilha criada.')
+  return { id, link: typeof d.spreadsheetUrl === 'string' ? d.spreadsheetUrl : `https://docs.google.com/spreadsheets/d/${id}/edit` }
+}
 
 /** Os valores de um intervalo ("entradas!A:A"), linha a linha. */
 export async function lerIntervalo(token: string, planilhaId: string, a1: string): Promise<string[][]> {

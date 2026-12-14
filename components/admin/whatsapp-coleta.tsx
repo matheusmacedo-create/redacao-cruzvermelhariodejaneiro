@@ -2,10 +2,10 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Images, Loader2, PlugZap, Save } from 'lucide-react'
+import { FolderPlus, Images, Loader2, PlugZap, Save } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { salvarColetaDoAcervo, testarColetaDoAcervo } from '@/app/actions/whatsapp'
+import { prepararColetaDoAcervo, salvarColetaDoAcervo, testarColetaDoAcervo } from '@/app/actions/whatsapp'
 import { JANELA_MAXIMA_SEG, JANELA_MINIMA_SEG, JANELA_PADRAO_SEG } from '@/lib/whatsapp/coleta-regras'
 import { formatarNumero } from '@/lib/whatsapp/regras'
 import type { ColetaNaTela } from '@/lib/whatsapp/coleta'
@@ -41,6 +41,14 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
   }
 
   const noAr = Boolean(inicial?.ligado)
+  const faltaDestino = !inicial?.pastaId || !inicial.planilhaId
+  // A tela recarregada depois de o Palácio criar a pasta e a planilha: os campos mostram o que foi guardado.
+  const [vistos, setVistos] = useState({ pasta: inicial?.pastaId ?? '', planilha: inicial?.planilhaId ?? '' })
+  if ((inicial?.pastaId ?? '') !== vistos.pasta || (inicial?.planilhaId ?? '') !== vistos.planilha) {
+    setVistos({ pasta: inicial?.pastaId ?? '', planilha: inicial?.planilhaId ?? '' })
+    setPasta(inicial?.pastaId ?? '')
+    setPlanilha(inicial?.planilhaId ?? '')
+  }
   const n = c.numeros
 
   return (
@@ -63,13 +71,24 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
       ) : (
         <>
           <ul className="space-y-1 text-sm text-muted-foreground">
-            <li>Conta de serviço do Google: {c.conta
-              ? <><span className="break-all text-foreground">{c.conta}</span>. É este endereço que entra como Gestor de conteúdo no Drive compartilhado e como Editor na planilha.</>
-              : <span className="text-destructive">falta. Cole a chave em Configurações → Integrações, no cartão “Google (conta de serviço do acervo: Drive e Planilhas)”.</span>}</li>
+            <li>Google: {c.modo === 'conta'
+              ? <>conta de serviço <span className="break-all text-foreground">{c.conta}</span>. É este endereço que entra como Gestor de conteúdo no Drive compartilhado e como Editor na planilha.</>
+              : c.modo === 'drive'
+                ? <><span className="text-foreground">o Google Drive já conectado ao Palácio</span>. A pasta e a planilha são as que o próprio Palácio cria, dentro de “Palácio – Arquivos”.</>
+                : <span className="text-destructive">falta. Conecte o Google Drive em Configurações → E-mail dos setores → Google Drive.</span>}</li>
             {n && <li>Últimos 7 dias: <span className="text-foreground">{n.guardados} {n.guardados === 1 ? 'arquivo guardado' : 'arquivos guardados'}</span> de {n.pessoas} {n.pessoas === 1 ? 'pessoa' : 'pessoas'}
               {n.comErro > 0 && <> · <span className="text-destructive">{n.comErro} com erro</span></>}
               {n.foraDaPlanilha > 0 && <> · {n.foraDaPlanilha} esperando a planilha</>}.</li>}
           </ul>
+
+          {c.modo === 'drive' && faltaDestino && (
+            <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+              <p className="text-sm">O Palácio pode criar sozinho a pasta “Acervo 2026/_entrada” e a planilha de controle, as duas privadas.</p>
+              <Button className="min-h-11 sm:self-start" disabled={ocupado} onClick={() => acao(() => prepararColetaDoAcervo())}>
+                {ocupado ? <Loader2 className="size-4 animate-spin" /> : <FolderPlus className="size-4" />}Criar a pasta e a planilha
+              </Button>
+            </div>
+          )}
 
           <label className="flex min-h-11 items-center gap-3 rounded-lg border border-border p-3 text-base">
             <input type="checkbox" className="size-6 shrink-0" checked={ligado} onChange={(e) => setLigado(e.target.checked)} />
@@ -79,7 +98,7 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
           <label className="flex flex-col gap-1 text-sm">
             <span className="font-medium">Pasta do Drive (a “_entrada”)</span>
             <input className={campo} value={pasta} onChange={(e) => setPasta(e.target.value)} placeholder="Cole o endereço da pasta" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-            <span className="text-xs text-muted-foreground">Abra a pasta “Acervo 2026/_entrada” no Drive compartilhado e copie o endereço do navegador.</span>
+            <span className="text-xs text-muted-foreground">{c.modo === 'drive' ? 'Preenchida pelo botão “Criar a pasta e a planilha”. Com o Drive do Palácio, só serve a pasta que ele mesmo criou.' : 'Abra a pasta “Acervo 2026/_entrada” no Drive compartilhado e copie o endereço do navegador.'}</span>
           </label>
 
           <label className="flex flex-col gap-1 text-sm">
@@ -108,6 +127,12 @@ export function CartaoDaColeta({ c }: { c: ColetaNaTela }) {
               <PlugZap className="size-4" />Testar pasta e planilha
             </Button>
           </div>
+          {c.modo === 'drive' && !faltaDestino && (
+            <button type="button" className="min-h-11 self-start text-left text-sm text-muted-foreground underline underline-offset-4" disabled={ocupado}
+              onClick={() => { if (confirm('Criar pasta e planilha novas? Use só se o Google Drive foi reconectado com outra conta. As antigas continuam no Drive, mas a coleta passa a usar as novas.')) acao(() => prepararColetaDoAcervo({ novas: true })) }}>
+              Criar pasta e planilha novas (só se o Drive mudou de conta)
+            </button>
+          )}
           <p className="text-xs text-muted-foreground">
             A pasta e a planilha são internas: acesso restrito, sem link público. Nada daqui vai para o site; publicar é outra etapa, com triagem.
             Com a coleta ligada, as fotos da equipe também vão para a pasta, e o envio de fotos para a comunicação pelo WhatsApp fica em pausa.

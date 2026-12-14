@@ -64,6 +64,16 @@ ficha precisa estar completa para isso.
   (`/acervo/arquivos/<endereço>-<hash>-960.webp`): trocar o arquivo muda o nome, e o cache de um
   ano (`immutable`) nunca serve a versão velha.
 
+## Da Biblioteca para o acervo
+
+Desde 14/12/2026, quem gerencia o acervo leva as fotos da Biblioteca para cá sem baixar e subir de novo: na
+Biblioteca, marca as fotos da mesma ação e, no painel "Guardar no acervo", escreve a ficha uma vez (título, descrição,
+data, local, autoria e crédito). Cada foto ganha a ficha com o número dela ("… — foto 3"), privada, na caixa de
+entrada (`entrada/biblioteca/AAAA-MM/`). Só vai a foto com o uso de imagem autorizado; o original continua na
+Biblioteca; e a ficha nasce com o id do arquivo (`files.id = acervo_itens.id`), então mandar de novo não duplica.
+Publicar no site continua sendo um clique por item, na tela Acervo, depois do texto alternativo
+(`app/actions/arquivos.ts`, `mandarDaBibliotecaAoAcervo`; regras em `lib/envios/acervo.ts`).
+
 ## Coleta pelo WhatsApp (Acervo 2026)
 
 Desde 14/12/2026 existe uma porta de entrada em massa: fotos e vídeos mandados ao número do Palácio no WhatsApp vão

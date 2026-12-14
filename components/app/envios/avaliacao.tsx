@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Archive, ArchiveRestore, Check, Download, FileText, Loader2, Newspaper, NotebookPen, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { arquivarEnvio, marcarEmAvaliacao, transcreverEnvio, virarPauta } from '@/app/actions/envios'
+import { arquivarEnvio, mandarArquivoAoAcervo, marcarEmAvaliacao, transcreverEnvio, virarPauta } from '@/app/actions/envios'
 import { tamanhoLegivel } from '@/lib/envios/regras'
 import { cn } from '@/lib/utils'
 import { ParaOAcervo, type AcervoDoEnvio } from './para-o-acervo'
@@ -177,7 +177,7 @@ export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou, acervo }: {
         </div>
       )}
 
-      {acervo && midias.length > 0 && <ParaOAcervo envioId={envioId} marcados={paraOAcervo} acervo={acervo} />}
+      {acervo && midias.length > 0 && <ParaOAcervo mandarUm={(arquivoId, lote) => mandarArquivoAoAcervo(envioId, arquivoId, lote)} marcados={paraOAcervo} acervo={acervo} />}
     </div>
   )
 }

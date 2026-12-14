@@ -18,7 +18,7 @@ import { confirmarNumeroDaEquipe } from '@/lib/whatsapp/confirmacao'
 import { quemNoMenu } from '@/lib/whatsapp/bot'
 import { lerConfigDoCartao } from '@/lib/whatsapp/assistente/cartao'
 import { lerConfigDaColeta } from '@/lib/whatsapp/coleta-regras'
-import { configDaColeta, testarColeta } from '@/lib/whatsapp/coleta'
+import { configDaColeta, prepararDestinoDaColeta, testarColeta } from '@/lib/whatsapp/coleta'
 import {
   codigoConfere, configDoWhatsapp, gerarCodigo, hashDoCodigo, ligarWebhook, mandar, perfilConectado,
 } from '@/lib/whatsapp/servidor'
@@ -360,10 +360,14 @@ export async function retomarAssistenteDoWhatsapp(): Promise<Resultado> {
 export async function salvarColetaDoAcervo(entrada: unknown): Promise<Resultado> {
   try {
     const context = await requirePermissao('integracoes.configurar')
-    const lido = lerConfigDaColeta(entrada)
+    const admin = createAdminClient()
+    // Campo vazio não apaga a pasta nem a planilha já guardadas: o Palácio pode tê-las criado com a tela aberta
+    // (a rotina faz isso sozinha), e apagar faria nascer outra planilha. Para trocar, cola-se o endereço novo.
+    const guardada = await configDaColeta(admin, context.workspace.id)
+    const e = (entrada && typeof entrada === 'object' ? entrada : {}) as Record<string, unknown>
+    const lido = lerConfigDaColeta({ ...e, pasta: String(e.pasta ?? '').trim() || guardada?.pastaId || '', planilha: String(e.planilha ?? '').trim() || guardada?.planilhaId || '' })
     if (!lido.ok) throw new Error(lido.erro)
     const c = lido.valor
-    const admin = createAdminClient()
     const { error } = await admin.from('acervo_coleta_config').upsert({
       workspace_id: context.workspace.id, ligado: c.ligado, pasta_id: c.pastaId || null, planilha_id: c.planilhaId || null, janela_seg: c.janelaSeg, piloto: c.piloto,
       atualizado_por: context.user.id, atualizado_em: new Date().toISOString(),
@@ -384,6 +388,24 @@ export async function salvarColetaDoAcervo(entrada: unknown): Promise<Resultado>
   }
 }
 
+/** "Criar a pasta e a planilha": o Palácio cria as duas no Google Drive já conectado e guarda na configuração. */
+export async function prepararColetaDoAcervo(opcoes: { novas?: boolean } = {}): Promise<Resultado> {
+  try {
+    const context = await requirePermissao('integracoes.configurar')
+    const admin = createAdminClient()
+    const r = await prepararDestinoDaColeta(admin, context.workspace.id, { naHora: true, novas: opcoes?.novas === true })
+    if (!r.ok) throw new Error(r.erro)
+    await admin.from('activity_log').insert({
+      workspace_id: context.workspace.id, actor_id: context.user.id, action: 'acervo_coleta_destino_criado', entity_type: 'integracao',
+      metadata: { servico: 'acervo_coleta', pasta: r.criou.pasta, planilha: r.criou.planilha },
+    })
+    revalidatePath('/configuracoes/whatsapp')
+    return { recado: r.criou.pasta || r.criou.planilha ? 'Pronto: criei a pasta “Acervo 2026/_entrada” e a planilha de controle no Google Drive do Palácio, as duas privadas. Agora é só ligar a coleta e salvar.' : 'A pasta e a planilha já estavam prontas.' }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível criar a pasta e a planilha.') }
+  }
+}
+
 /** "Testar": a conta de serviço enxerga a pasta e escreve na planilha salvas? Grava o cabeçalho se a aba estiver vazia. */
 export async function testarColetaDoAcervo(): Promise<Resultado> {
   try {
@@ -394,7 +416,7 @@ export async function testarColetaDoAcervo(): Promise<Resultado> {
     const cabecalho = r.cabecalho === 'criado' ? ' Gravei o cabeçalho na aba "entradas".'
       : r.cabecalho === 'diferente' ? ' Atenção: a primeira linha da aba "entradas" não é o cabeçalho esperado; as linhas novas entram no fim, na ordem de sempre.' : ''
     return {
-      recado: `Tudo certo: a pasta "${r.pasta}" e a planilha respondem.${r.emDriveCompartilhado ? '' : ' Atenção: a pasta não está num Drive compartilhado, e a conta de serviço não tem espaço próprio: os envios vão falhar.'}${cabecalho}`,
+      recado: `Tudo certo: a pasta "${r.pasta}" e a planilha respondem.${r.emDriveCompartilhado || r.modo !== 'conta' ? '' : ' Atenção: a pasta não está num Drive compartilhado, e a conta de serviço não tem espaço próprio: os envios vão falhar.'}${cabecalho}`,
     }
   } catch (causa) {
     return { erro: causa instanceof ErroDoGoogle ? causa.message : mensagemDoErro(causa, 'Não foi possível testar a coleta.') }

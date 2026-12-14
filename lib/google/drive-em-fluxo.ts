@@ -94,3 +94,11 @@ export async function conferirPastaDoDrive(token: string, pastaId: string): Prom
   if (d.trashed) throw new ErroDoGoogle('A pasta do acervo está na lixeira do Drive.')
   return { nome: d.name ?? 'pasta', emDriveCompartilhado: Boolean(d.driveId) }
 }
+
+/** Leva um arquivo da raiz do Meu Drive para dentro de uma pasta (a planilha recém-criada nasce na raiz). */
+export async function moverParaAPasta(token: string, arquivoId: string, pastaId: string): Promise<void> {
+  const r = await fetch(apiDoGoogle(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(arquivoId)}?addParents=${encodeURIComponent(pastaId)}&removeParents=root&supportsAllDrives=true&fields=id`), {
+    method: 'PATCH', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: '{}', cache: 'no-store', signal: AbortSignal.timeout(15_000),
+  })
+  if (!r.ok) throw new ErroDoGoogle(await motivo(r), r.status)
+}

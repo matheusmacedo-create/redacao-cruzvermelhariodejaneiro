@@ -87,7 +87,28 @@ de cada entrega do webhook:
 - 100 MB por arquivo (o teto da própria Meta).
 - Janela do lote: de 5 a 120 s (padrão 30).
 
-## Preparar o Google (uma vez)
+## Preparar o Google: o caminho curto (Drive já conectado)
+
+Se o Palácio já tem o Google Drive conectado (Configurações → E-mail dos setores → Google Drive), **não
+é preciso conta de serviço nem mexer no Google Cloud**. A coleta usa essa mesma conexão:
+
+- No cartão "Coleta de fotos do acervo", o botão **Criar a pasta e a planilha** cria
+  `Palácio – Arquivos/Acervo 2026/_entrada` e a planilha "Acervo 2026 – controle da coleta" (aba
+  `entradas`, com o cabeçalho), e guarda os dois ids na configuração. A rotina faz o mesmo sozinha quando
+  encontra a configuração salva sem pasta ou sem planilha (`prepararDestinoDaColeta`).
+- A pasta e a planilha nascem privadas, na conta do Google conectada. Para a equipe de triagem ver,
+  compartilhe a pasta "Acervo 2026" **com pessoas específicas**, nunca com "qualquer pessoa com o link".
+- A conexão tem o escopo `drive.file`: o Palácio só enxerga o que ele mesmo criou. Por isso, neste modo,
+  não adianta colar o endereço de uma pasta ou planilha feita à mão.
+- A planilha depende da API do Google Planilhas ativada no projeto do Google Cloud do cliente OAuth do
+  Palácio. Se não estiver, o erro aparece no botão e no log (`[coleta] o destino da coleta não foi preparado`),
+  a planilha não é criada e a coleta não atende ninguém (fotos e vídeos seguem o caminho de antes) até a
+  API ser ativada.
+
+Com uma conta de serviço guardada no cofre (`google_acervo`), ela vale primeiro, e o caminho é o da seção
+seguinte (Drive compartilhado).
+
+## Preparar o Google com conta de serviço (Drive compartilhado)
 
 1. **Projeto e APIs.** No Google Cloud, num projeto da Cruz Vermelha Brasileira
    Rio de Janeiro, ative a **Google Drive API** e a **Google Sheets API**.

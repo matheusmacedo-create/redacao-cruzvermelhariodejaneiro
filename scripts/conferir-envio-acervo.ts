@@ -3,7 +3,10 @@
  * Sai com código 1 se algo estiver errado.
  */
 import { faltaParaPublicar, lerItem } from '../lib/acervo/regras'
-import { chaveDaCopiaNoAcervo, colecaoDaCategoria, fichaDoArquivo, loteInicial, resumoDoLote, tituloDoItemDoEnvio } from '../lib/envios/acervo'
+import {
+  TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, loteDaBiblioteca, loteInicial, resumoDoLote,
+  tituloDoItemDoEnvio,
+} from '../lib/envios/acervo'
 
 let falhas = 0
 function igual<T>(obtido: T, esperado: T, rotulo: string) {
@@ -51,6 +54,19 @@ igual(/^entrada\/redacao\/\d{4}-\d{2}\/[0-9a-f]{8}-[^/]{1,130}$/.test(chaveDaCop
 igual(resumoDoLote(3, 1), '3 fotos e 1 vídeo foram para o acervo.', 'resumo com fotos e vídeo')
 igual(resumoDoLote(1, 0), '1 foto foi para o acervo.', 'resumo de uma foto')
 igual(resumoDoLote(0, 0), 'Nada novo foi para o acervo.', 'resumo vazio')
+
+// Da Biblioteca para o acervo.
+igual(loteDaBiblioteca().credito, 'Cruz Vermelha Brasileira Rio de Janeiro', 'Biblioteca: o crédito nasce com o nome da filial por extenso')
+igual(lerItem(fichaDoArquivo(loteDaBiblioteca(), { colecao: 'fotos', categoria: 'foto', posicao: 1, total: 3 })).dados ?? null, null, 'Biblioteca: sem título, a ficha não passa')
+igual(lerItem(fichaDoArquivo({ ...loteDaBiblioteca(), titulo: 'Formatura de socorristas' }, { colecao: 'fotos', categoria: 'foto', posicao: 2, total: 3 })).dados?.titulo, 'Formatura de socorristas — foto 2',
+  'Biblioteca: com o título, a ficha passa e leva o número da foto')
+igual(chaveDaBibliotecaNoAcervo('12345678-aaaa-bbbb-cccc-000000000000', 'Formatura / turma 3.JPG', '2026-12'), { chave: 'entrada/biblioteca/2026-12/12345678-aaaa-bbbb-cccc-000000000000-Formatura - turma 3.jpg', nome: 'Formatura - turma 3.jpg' },
+  'Biblioteca: a cópia fica na entrada do acervo, com o nome seguro')
+igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000 }), null, 'Biblioteca: foto autorizada vai')
+igual([impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'pending', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'internal', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: null, tamanho: 1 })].every(Boolean), true,
+  'Biblioteca: sem o uso autorizado (pendente, interno ou vazio), não vai')
+igual(Boolean(impedimentoDaBiblioteca({ tipo: 'documento', autorizacao: 'authorized', tamanho: 1 })), true, 'Biblioteca: documento não vai')
+igual(Boolean(impedimentoDaBiblioteca({ tipo: 'video', autorizacao: 'authorized', tamanho: TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO + 1 })), true, 'Biblioteca: arquivo acima do teto não vai por aqui')
 
 if (falhas) { console.error(`\n${falhas} falha(s).`); process.exit(1) }
 console.log('Envio para o acervo: tudo certo.')

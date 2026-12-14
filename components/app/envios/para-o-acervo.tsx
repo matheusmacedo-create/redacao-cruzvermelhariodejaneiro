@@ -5,7 +5,6 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Landmark, Loader2, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { mandarArquivoAoAcervo } from '@/app/actions/envios'
 import { ARQUIVOS_POR_LOTE, resumoDoLote, type LoteParaOAcervo } from '@/lib/envios/acervo'
 
 export type AcervoDoEnvio = { inicial: LoteParaOAcervo; conferirImagem: boolean }
@@ -23,16 +22,26 @@ function Campo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: string; ch
   )
 }
 
+const TEXTOS_DO_ENVIO = {
+  explicacao: 'As fotos e os vídeos marcados ganham ficha no acervo da filial, já com o título, a data, o local e o crédito deste envio. Tudo entra privado: ir para o site é outro passo, na tela Acervo.',
+  semMarcados: 'Marque as fotos e os vídeos que ainda não estão no acervo.',
+  descricao: 'O que foi a ação, para quem e com quem. Para ir ao site, precisa de pelo menos 40 letras. Tire o que for interno.',
+}
+
 /**
  * Mandar para o acervo as fotos e os vídeos marcados do envio (lib/envios/acervo.ts): a ficha vem
  * preenchida com o que a pessoa contou, quem cataloga confere uma vez, e ela vale para todos.
  * Um arquivo de cada vez, com o andamento na tela; o que falhar fica na lista e os outros seguem.
  */
-export function ParaOAcervo({ envioId, marcados, acervo }: {
-  envioId: string
+export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENVIO, daBiblioteca = false }: {
+  /** A action que manda um arquivo (a do envio ou a da Biblioteca), com a posição dele entre os marcados. */
+  mandarUm: (arquivoId: string, lote: LoteParaOAcervo, posicao: number, total: number) => Promise<{ erro?: string; jaEstava?: boolean }>
   /** Os marcados que ainda não estão no acervo. */
   marcados: { id: string; nome: string; categoria: 'foto' | 'video' }[]
   acervo: AcervoDoEnvio
+  textos?: { explicacao: string; semMarcados: string; descricao: string }
+  /** O painel está na Biblioteca (muda só a marca da ajuda). */
+  daBiblioteca?: boolean
 }) {
   const router = useRouter()
   const [aberto, setAberto] = useState(false)
@@ -50,16 +59,19 @@ export function ParaOAcervo({ envioId, marcados, acervo }: {
     const fila = marcados.slice(0, ARQUIVOS_POR_LOTE)
     const erros: string[] = []
     let fotos = 0
+    let passaram = 0
     let videos = 0
     setAndamento({ feitos: 0, total: fila.length })
     for (const [n, a] of fila.entries()) {
       // Queda de rede no meio: o arquivo entra na lista do que falhou e a rodada segue.
-      const r = await mandarArquivoAoAcervo(envioId, a.id, lote).catch(() => ({ erro: `${a.nome}: sem conexão. Tente de novo.` } as { erro?: string; jaEstava?: boolean }))
+      const r = await mandarUm(a.id, lote, n + 1, fila.length).catch(() => ({ erro: `${a.nome}: sem conexão. Tente de novo.` } as { erro?: string; jaEstava?: boolean }))
       if (r.erro) {
         erros.push(r.erro)
-        // A ficha do lote está errada (título curto, data inválida): os outros falhariam igual.
-        if (n === 0 && !/cópia|ficha no acervo|conexão/.test(r.erro)) break
+        // A ficha do lote está errada (título curto, data inválida): os outros falhariam igual. Vale enquanto
+        // nenhum arquivo passou, e não só no primeiro: o primeiro pode já estar no acervo.
+        if (passaram === 0 && !/cópia|ficha no acervo|conexão/.test(r.erro)) break
       } else if (!r.jaEstava) {
+        passaram++
         if (a.categoria === 'video') videos++
         else fotos++
       }
@@ -75,12 +87,11 @@ export function ParaOAcervo({ envioId, marcados, acervo }: {
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4" data-ajuda="envios.acervo">
+    <section className="flex flex-col gap-3 rounded-xl border border-border bg-muted/40 p-4" data-ajuda={daBiblioteca ? 'biblioteca.acervo' : 'envios.acervo'}>
       <div className="flex flex-col gap-1">
         <h2 className="text-sm font-semibold">Guardar no acervo</h2>
         <p className="text-xs text-muted-foreground">
-          As fotos e os vídeos marcados ganham ficha no acervo da filial, já com o título, a data, o local e o crédito deste envio.
-          Tudo entra privado: ir para o site é outro passo, na tela Acervo.
+          {textos.explicacao}
         </p>
       </div>
 
@@ -101,7 +112,7 @@ export function ParaOAcervo({ envioId, marcados, acervo }: {
           <Button variant="outline" className="h-11 w-full sm:w-fit" disabled={!total} onClick={() => { setAberto(true); setResultado('') }}>
             <Landmark className="size-4" />Mandar para o acervo{total ? ` (${total})` : ''}
           </Button>
-          {!total && <p className="text-xs text-muted-foreground">Marque as fotos e os vídeos que ainda não estão no acervo.</p>}
+          {!total && <p className="text-xs text-muted-foreground">{textos.semMarcados}</p>}
         </div>
       ) : (
         <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); void mandar() }}>
@@ -114,7 +125,7 @@ export function ParaOAcervo({ envioId, marcados, acervo }: {
           <Campo rotulo="Título" ajuda={total !== 1 ? 'Cada arquivo recebe o título com o número dele: “… — foto 3”.' : undefined}>
             {(id) => <input id={id} className={campo} value={lote.titulo} onChange={mudar('titulo')} required minLength={3} maxLength={140} disabled={rodando} />}
           </Campo>
-          <Campo rotulo="Descrição" ajuda="O que foi a ação, para quem e com quem. Para ir ao site, precisa de pelo menos 40 letras. Tire o que for interno.">
+          <Campo rotulo="Descrição" ajuda={textos.descricao}>
             {(id) => <textarea id={id} className={campo} rows={4} value={lote.descricao} onChange={mudar('descricao')} maxLength={5000} disabled={rodando} />}
           </Campo>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
