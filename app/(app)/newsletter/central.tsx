@@ -529,7 +529,8 @@ function NumeroDaNewsletter({ whatsapp, podeLigar, executar, processando }: {
   processando: boolean
 }) {
   const ligado = whatsapp?.recebimento === 'ligado'
-  const nomeDaFilial = !whatsapp?.nome || /cruz vermelha/i.test(whatsapp.nome)
+  // Sem o nome (a Kapso não respondeu), não dá para afirmar que é o da filial: o cartão pede a conferência.
+  const nomeDaFilial = !!whatsapp?.nome && /cruz vermelha/i.test(whatsapp.nome)
   const situacao = !whatsapp ? 'Sem número' : ligado ? 'Recebendo' : whatsapp.recebimento === 'desconhecido' ? 'Sem resposta da Kapso' : 'Desligado'
   return (
     <Card data-ajuda="newsletter.whatsapp" className="p-5">
@@ -546,11 +547,15 @@ function NumeroDaNewsletter({ whatsapp, podeLigar, executar, processando }: {
       ) : (
         <div className="mt-2 max-w-2xl space-y-2 text-sm leading-relaxed">
           <p>{whatsapp.numero ? <>Número: <span className="font-semibold">{whatsapp.numero}</span></> : 'O número está salvo, mas a Kapso não respondeu qual é agora.'}</p>
-          {whatsapp.nome && <p>Nome que aparece para quem recebe: <span className="font-semibold">{whatsapp.nome}</span></p>}
+          <p>Nome que aparece para quem recebe: {whatsapp.nome ? <span className="font-semibold">{whatsapp.nome}</span> : <span className="text-muted-foreground">a Kapso não informou agora</span>}</p>
           {!nomeDaFilial && (
             <p className="flex items-start gap-2 rounded-md bg-warning/14 p-3 text-warning-foreground">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span>Esse não é o nome da Cruz Vermelha Brasileira Rio de Janeiro. Quem autorizou receber pelo WhatsApp autorizou a filial: antes de usar o número, peça na Kapso a troca do nome que aparece.</span>
+              <span>
+                {whatsapp.nome
+                  ? 'Esse não é o nome da Cruz Vermelha Brasileira Rio de Janeiro. Quem autorizou receber pelo WhatsApp autorizou a filial: antes de usar o número, peça na Kapso a troca do nome que aparece.'
+                  : 'Confira no painel da Kapso se o nome que aparece é o da Cruz Vermelha Brasileira Rio de Janeiro antes de usar o número. Quem autorizou receber pelo WhatsApp autorizou a filial.'}
+              </span>
             </p>
           )}
           <p className="text-muted-foreground">

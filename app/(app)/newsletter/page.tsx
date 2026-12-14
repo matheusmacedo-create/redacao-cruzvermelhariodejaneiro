@@ -147,16 +147,21 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   })
 
   // O número de WhatsApp só da newsletter: qual é, o nome que aparece para quem recebe e se o recebimento está ligado.
-  // Só consulta a Kapso quando há número salvo em Integrações; falha de rede não derruba a tela (sai como "desconhecido").
+  // Só consulta a Kapso quando há número salvo em Integrações. Cada consulta cai sozinha: sem o perfil, o cartão mostra
+  // o recebimento (e o contrário, "desconhecido"), e falha de rede não derruba a tela.
   let whatsapp: WhatsappDaNewsletter = null
-  try {
-    const doNumero = await configDaNewsletter(espaco)
-    if (doNumero) {
-      const [perfil, recebimento] = await Promise.all([perfilConectado(doNumero), situacaoDoWebhookDaNewsletter(doNumero, espaco)])
-      whatsapp = { numero: perfil.numero ? formatarNumero(perfil.numero) : null, nome: perfil.nome, recebimento }
+  const doNumero = await configDaNewsletter(espaco)
+  if (doNumero) {
+    const [perfil, recebimento] = await Promise.allSettled([perfilConectado(doNumero), situacaoDoWebhookDaNewsletter(doNumero, espaco)])
+    for (const r of [perfil, recebimento]) {
+      if (r.status === 'rejected') console.warn('[newsletter] número da newsletter:', r.reason instanceof Error ? r.reason.message : r.reason)
     }
-  } catch (causa) {
-    console.warn('[newsletter] número da newsletter:', causa instanceof Error ? causa.message : causa)
+    const doPerfil = perfil.status === 'fulfilled' ? perfil.value : { numero: null, nome: null }
+    whatsapp = {
+      numero: doPerfil.numero ? formatarNumero(doPerfil.numero) : null,
+      nome: doPerfil.nome,
+      recebimento: recebimento.status === 'fulfilled' ? recebimento.value : 'desconhecido',
+    }
   }
 
   return (

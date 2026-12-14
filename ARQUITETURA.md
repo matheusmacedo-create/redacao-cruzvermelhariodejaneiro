@@ -836,13 +836,15 @@ do cartão `kapso` do cofre (`configDaNewsletter`; igual a `numeroId` ou a `nume
 recebimento é ligado no cartão “WhatsApp da newsletter” da aba Configuração (`ligarWhatsappDaNewsletter`, de quem tem
 `newsletter.enviar`) e chega pela rota do webhook com `n=newsletter`, com senha própria (derivada do id do número):
 dali segue só para `atenderNoNumeroDaNewsletter` (`lib/newsletter/whatsapp.ts`), sem passar pelo bot da equipe. Por
-enquanto ele só responde a quem escreve, dentro da janela de 24 h: SAIR (`pedeParaSair`, frase curta e inteira) põe
-`whatsapp = null` em toda linha do espaço com aquele número, nas duas formas (`numerosDoInscrito`: a Meta às vezes
-entrega o celular sem o 9), e o aceite gravado fica como histórico; qualquer outra mensagem recebe a apresentação. O
-registro fica em `whatsapp_mensagens` com o comando `newsletter_sair` ou `newsletter`. O cartão mostra o nome que
-aparece para quem recebe e avisa quando ele não é o da filial: o aceite foi dado à Cruz Vermelha Brasileira Rio de
-Janeiro. Os envios da esteira pelo WhatsApp pedem modelo aprovado na Meta e ainda não existem. Conferência:
-`npx tsx scripts/conferir-newsletter-numero.ts`.
+enquanto ele só responde a quem escreve, dentro da janela de 24 h: SAIR (`pedeParaSair`: tirada a cortesia, uma frase
+de saída seguida só de palavras do assunto; "Parar de chover agora?" não conta) põe `whatsapp = null` em toda linha do
+espaço com aquele número, nas duas formas (`numerosDoInscrito`: a Meta às vezes entrega o celular sem o 9), e o aceite
+gravado fica como histórico. A gravação vem antes do registro e se repete a cada entrega da mesma mensagem; a resposta
+sai uma vez só, e não sai quando a contagem do teto falha. Qualquer outra mensagem recebe a apresentação. O registro
+fica em `whatsapp_mensagens` com o comando `newsletter_sair` ou `newsletter`. O cartão mostra o nome que aparece para
+quem recebe e avisa quando ele não é o da filial ou quando a Kapso não o informou: o aceite foi dado à Cruz Vermelha
+Brasileira Rio de Janeiro. Os envios da esteira pelo WhatsApp pedem modelo aprovado na Meta e ainda não existem.
+Conferência: `npx tsx scripts/conferir-newsletter-numero.ts`.
 
 **Chat.** As páginas usam a versão (`?v=`) que a home usa, lida da home na hora
 (`chat-do-site.ts`); sem ela, saem sem o chat. **Redirecionamentos** 301 de notícias:

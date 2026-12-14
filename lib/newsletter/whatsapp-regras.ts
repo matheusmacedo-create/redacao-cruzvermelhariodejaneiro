@@ -15,23 +15,35 @@ export type WhatsappDaNewsletter = {
   recebimento: 'ligado' | 'desligado' | 'outro_endereco' | 'desconhecido'
 } | null
 
-/** As frases inteiras que valem como pedido de saída (depois de normalizar: sem acento, pontuação nem maiúscula). */
-const FRASES_DE_SAIDA = new Set([
-  'sair', 'parar', 'pare', 'cancelar', 'descadastrar', 'remover', 'stop', 'chega',
-  'quero sair', 'sair da lista', 'me tire da lista', 'me tira da lista', 'me tire', 'me tira',
-  'nao quero', 'nao quero mais', 'nao quero receber', 'nao quero mais receber', 'parar de receber',
+/** As frases que valem como pedido de saída (depois de normalizar: sem acento, pontuação nem maiúscula). */
+const FRASES_DE_SAIDA = [
+  'sair', 'parar', 'pare', 'parem', 'cancelar', 'descadastrar', 'remover', 'stop', 'chega',
+  'quero sair', 'me tire', 'me tira', 'me remova', 'me remove',
+  'nao quero', 'nao quero mais', 'nao quero receber', 'nao quero mais receber',
+]
+
+/** Palavras de cortesia, que não mudam o pedido ("SAIR, por favor", "Não quero mais, obrigada"). */
+const CORTESIA = new Set(['por', 'favor', 'pf', 'pfv', 'pfvr', 'obrigado', 'obrigada', 'obg', 'grato', 'grata', 'valeu', 'ok', 'agora', 'ja'])
+
+/** O que pode vir depois da frase de saída sem mudar o assunto ("sair da lista", "parar de receber mensagens"). */
+const DO_ASSUNTO = new Set([
+  'da', 'de', 'do', 'das', 'dos', 'a', 'o', 'as', 'os', 'me', 'mais', 'nada', 'tudo', 'isso', 'disso', 'aqui', 'por',
+  'esta', 'essa', 'desta', 'dessa', 'deste', 'desse', 'lista', 'newsletter', 'news', 'whatsapp', 'zap', 'numero',
+  'mensagem', 'mensagens', 'receber', 'mandar', 'enviar',
 ])
 
 /**
- * A mensagem pede para sair? Só a frase curta e inteira, ou uma palavra de saída no começo de uma mensagem de até 4
- * palavras ("SAIR por favor", "parar, obrigado"). "Como faço para sair de casa na enchente?" não é pedido de saída.
+ * A mensagem pede para sair? Tirada a cortesia, ela tem de ser uma frase de saída, sozinha ou seguida só de palavras
+ * do próprio assunto: "SAIR!", "Sair da lista, por favor", "Não quero mais, obrigada", "parem de me mandar mensagem".
+ * Qualquer outra palavra muda o assunto: "Parar de chover agora?" e "Como faço para sair de casa na enchente?" não
+ * tiram ninguém da lista.
  */
 export function pedeParaSair(texto: string): boolean {
-  const t = normalizar(texto)
-  if (!t) return false
-  if (FRASES_DE_SAIDA.has(t)) return true
-  const palavras = t.split(' ')
-  return palavras.length <= 4 && ['sair', 'parar', 'pare', 'cancelar', 'descadastrar', 'stop'].includes(palavras[0])
+  const palavras = normalizar(String(texto ?? '')).split(' ').filter((p) => p && !CORTESIA.has(p))
+  if (!palavras.length) return false
+  const t = palavras.join(' ')
+  return FRASES_DE_SAIDA.some((frase) => t === frase
+    || (t.startsWith(`${frase} `) && t.slice(frase.length + 1).split(' ').every((p) => DO_ASSUNTO.has(p))))
 }
 
 /**

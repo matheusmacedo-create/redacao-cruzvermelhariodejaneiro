@@ -569,9 +569,11 @@ export async function ligarWhatsappDaNewsletter(): Promise<Resultado> {
     if (!config) throw new Error('Salve primeiro o Phone number ID do número da newsletter em Configurações → Integrações, no cartão do WhatsApp. Tem de ser outro número, não o do Palácio nem o da campanha.')
     const r = await ligarWebhookDaNewsletter(config, workspaceId)
     if (r.erro) throw new Error(r.erro)
-    await createAdminClient().from('activity_log').insert({
+    // O recebimento já está ligado na Kapso: a falha do registro não desfaz isso, mas fica no log do servidor.
+    const { error: semRegistro } = await createAdminClient().from('activity_log').insert({
       workspace_id: workspaceId, actor_id: userId, action: 'whatsapp_webhook_ligado', entity_type: 'integracao', metadata: { servico: 'kapso', numero: 'newsletter' },
     })
+    if (semRegistro) console.error('[newsletter] registro do WhatsApp ligado não gravado:', semRegistro.message)
     revalidatePath('/newsletter')
     return { recado: 'Recebimento ligado. Quem escrever para o número da newsletter recebe a apresentação, e quem responder SAIR deixa de receber por lá.' }
   } catch (causa) {
