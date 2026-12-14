@@ -28,14 +28,26 @@ entram: ficam na Biblioteca, que é o material de trabalho. O que o sistema faz 
   arquivo (abaixo, "Triagem da coleta").
 
 A confirmação vale para os arquivos marcados naquele momento: se a pessoa marca ou desmarca um
-arquivo com o painel aberto, a caixa desmarca sozinha. Cada lote é confirmado de novo. O painel
-guarda para qual lote a caixa foi marcada (`chaveDoLote`: os arquivos, na ordem, e a ficha
-sugerida) e compara no render: no mesmo instante em que o lote muda, a caixa aparece desmarcada e
-o botão, desligado; e o envio confere de novo antes de chamar o servidor.
+arquivo com o painel aberto, a caixa desmarca sozinha, e continua desmarcada mesmo que a pessoa
+desfaça a mudança. Cada lote é confirmado de novo. O painel guarda para qual lote a caixa foi
+marcada (`chaveDoLote`: os arquivos, na ordem, e a ficha sugerida), compara no render e esquece a
+confirmação quando o lote muda: no mesmo instante, a caixa aparece desmarcada e o botão,
+desligado; e o envio confere de novo antes de chamar o servidor.
 
 A ficha da tela é a sugestão de agora com o que a pessoa escreveu por cima (`loteNoPainel`): o
-campo em que ela não mexeu acompanha a sugestão nova, e o campo em que ela mexeu fica como ela
-deixou, mesmo vazio e mesmo que o texto seja igual ao de alguma sugestão.
+campo em que ela não mexeu acompanha a sugestão nova, e o campo que ela escreveu fica como ela
+deixou, mesmo vazio e mesmo que a sugestão mude depois e fique igual a ele. O campo devolvido ao
+texto da sugestão da hora (ela digitou um espaço e apagou, trocou a data e voltou) deixa de contar
+como escrito e volta a acompanhar a sugestão (`escreverNoLote`): um toque que não mudou nada não
+leva a legenda ou a data de uns arquivos para a ficha de outros. Na triagem, a ajuda embaixo da
+descrição e da data diz quando o texto é o que a pessoa escreveu, e não a sugestão.
+
+No fim da rodada, a página é pedida de novo ao servidor. Enquanto ela não chega, a lista da tela
+ainda é a de antes: o botão "Mandar para o acervo" fica desligado ("Atualizando a lista…") e, na
+triagem, o que acabou de ir sai da seleção na hora (`aoTerminarARodada`). Se a rodada termina sem
+nada novo no acervo e com alguma falha, a ficha continua aberta, a lista do que falhou aparece no
+alto do bloco e uma linha junto do botão avisa que o motivo está lá em cima. Sem falha (tudo já
+estava no acervo), o painel fecha com "Nada novo foi para o acervo".
 
 **O que é barreira de verdade.** A caixa de confirmação é a barreira: é a pessoa que cataloga que
 responde por só mandar registro real. A trava por etiqueta da Biblioteca evita o engano mais
@@ -177,7 +189,8 @@ Um arquivo de cada vez (`mandarDaColetaAoAcervo` → `mandarEntradaAoAcervo`, li
 4. cria a ficha privada, na coleção Fotos ou Vídeos, com o tamanho, o tipo e o SHA-256. A ficha
    nasce com o id da entrada (`acervo_coleta_entradas.id = acervo_itens.id`): mandar de novo, ou
    duas pessoas mandarem ao mesmo tempo, não duplica;
-5. marca a entrada com `triagem = 'acervo'`, quem decidiu e quando.
+5. marca a entrada com `triagem = 'acervo'`, quem decidiu e quando (`marcarAFichaNova`: só a
+   entrada que ainda está na fila; abaixo, "Duas pessoas no mesmo arquivo").
 
 A ficha vem com o que a coleta sabe, para quem cataloga conferir: a descrição é a legenda (as
 legendas diferentes dos marcados, uma embaixo da outra); a data é o dia em que os arquivos chegaram,
@@ -198,27 +211,77 @@ a entrada: a de mesmo id (outra pessoa mandou no mesmo instante, ou catalogou à
 tinha sobrado) ou, por defesa, a de outro id que aponta para a mesma cópia na caixa de entrada.
 Sem achar nenhuma, a entrada não é marcada e o arquivo entra na lista de falhas.
 
-**A cópia que sobrou.** Se a ficha falha depois da cópia, o arquivo fica em `entrada/coleta/` sem
-ficha, e a entrada continua na fila. Quem der ficha a essa cópia à mão, em "Pastas do acervo",
-cria a mesma ficha que a triagem criaria: `catalogarArquivoDoBucket` descobre a entrada pela chave
-(`idDaEntradaNaChave`), confere que ela é do espaço (`entradaDaColeta`), cria a ficha com o id da
-entrada e marca a entrada como `'acervo'`. Daí em diante a ligação é o id, esteja o arquivo na
-caixa de entrada ou numa coleção: a chave primária recusa a segunda ficha do mesmo arquivo, e
-excluir a ficha devolve a entrada à fila. Se a entrada foi descartada, "Catalogar" recusa: quem
-muda essa decisão é a triagem (desfazer o descarte e mandar por lá, com a confirmação).
+**O arquivo que ficou sem ficha.** Se a ficha falha depois da cópia, o arquivo fica em
+`entrada/coleta/` sem ficha, e a entrada continua na fila. E se a ficha de um item já guardado
+numa coleção é excluída, o arquivo continua na pasta da coleção (lá nada se apaga antes de 30
+dias) e a entrada volta para a fila. Quem der ficha a um desses arquivos à mão, em "Pastas do
+acervo", cria a mesma ficha que a triagem criaria: `catalogarArquivoDoBucket` descobre a entrada
+pela chave (`entradaDaColetaPelaChave`: o id inteiro, na caixa de entrada; o começo do id e o
+contador do nome, na pasta da coleção), confere que ela é do espaço, cria a ficha com o id da
+entrada e marca a entrada como `'acervo'`. A ligação é sempre o id, esteja o arquivo na caixa de
+entrada ou numa coleção: a chave primária recusa a segunda ficha do mesmo arquivo, e excluir a
+ficha devolve a entrada à fila. Se a entrada foi descartada, "Catalogar" recusa: quem muda essa
+decisão é a triagem (desfazer o descarte e mandar por lá, com a confirmação).
+
+**Duas pessoas no mesmo arquivo.** Entre a leitura da entrada e a marca, outra pessoa pode decidir
+o mesmo arquivo. Quem acabou de criar a ficha (a triagem, ou "Catalogar") marca com
+`marcarAFichaNova`, que não passa por cima da decisão dela:
+
+- se ela **descartou**, o descarte vale: ele já foi confirmado na tela dela. A marca só é gravada
+  na entrada que ainda está na fila; se a entrada foi descartada, a ficha recém-criada é desfeita
+  e quem mandou recebe "foi descartado" (na triagem, o arquivo entra na lista de falhas);
+- se ela **excluiu a ficha** que tinha acabado de nascer, a entrada volta para a fila: depois de
+  toda marca o servidor confere que a ficha ainda existe (`devolverAsSemFicha`).
+
+A entrada que já tinha ficha (a marca faltou da outra vez, ou outra pessoa criou a ficha no mesmo
+instante) é marcada por `marcarNoAcervo`, também só enquanto está na fila: a marca não passa por
+cima de um descarte. Depois de marcar pelo id da entrada, o servidor confere de novo que a ficha
+existe (`devolverAsSemFicha`); a conferência não se aplica quando a ficha achada tem outro id (a
+antiga, feita sobre a cópia). A única marca que passa por cima de um descarte é a de
+`marcarAFichaNova` quando o banco se recusa a desfazer a ficha: aí vale a ficha, e a entrada sai
+das descartadas.
+
+Ficam de fora, por serem raros e sem perda (o original continua no Drive, e nada disto publica
+coisa alguma):
+
+- a ficha recriada no instante em que outra pessoa exclui a anterior pode ficar sem o arquivo na
+  caixa de entrada, porque a exclusão apaga a cópia depois de devolver a entrada. O conserto é
+  excluir essa ficha na tela Acervo e mandar de novo pela triagem, que refaz a cópia;
+- três pessoas no mesmo arquivo no mesmo instante (uma excluindo a ficha, uma mandando de novo e
+  uma descartando, as duas últimas com a tela desatualizada) ainda podem terminar com a entrada em
+  "Descartados" e uma ficha sem arquivo. Excluir essa ficha na tela Acervo resolve: a entrada
+  continua descartada;
+- o banco sem responder no instante exato em que outra pessoa descarta o arquivo que está sendo
+  mandado: se a marca falha, `marcarAFichaNova` relê a entrada (duas tentativas) e segue o caminho
+  normal; sem resposta nas duas, a entrada pode ficar em "Descartados" com a ficha criada, quem
+  mandou lê que deu certo, e o log `[triagem] a entrada <id> não foi relida depois de a ficha
+  nascer` traz o id. O conserto é pela tela: excluir a ficha na tela Acervo (a entrada continua
+  descartada) ou desfazer o descarte (a fila marca a entrada ao abrir).
+
+O servidor fala com o banco por REST, sem transação entre uma chamada e a seguinte. Fechar de vez
+esses casos pede uma função no banco, que confira e grave de uma vez só: fica para uma migração
+futura.
 
 O aviso da rodada (o resumo "3 fotos foram para o acervo", o link "Abrir o acervo", com cara de
 botão e 44 px de altura, e a lista do que falhou: `AvisoDaRodadaNaTela`) fica no painel. Quando a fila esvazia, o painel sai da tela e o
 mesmo aviso aparece no cartão da fila vazia: a tela guarda uma cópia, que o painel atualiza a cada
-mudança (`aoMudarOAviso`: ao abrir o painel, no começo e no fim de cada rodada). A cópia é apagada
+mudança (`aoMudarOAviso`: ao abrir o painel, no começo e no fim de cada rodada). Entre o fim da
+rodada e a chegada da página o painel não abre, para um toque não apagar o aviso. A cópia é apagada
 quando um descarte termina e quando a fila volta a ter arquivos, para o aviso de uma rodada antiga
 não reaparecer. Quando a rodada manda tudo o que havia numa página que não é a primeira, a tela
 recua para a página anterior e o aviso continua no próprio painel.
 
 Excluir, na tela Acervo, a ficha de um item que veio da coleta devolve a entrada à fila. A entrada
-é a que tem o id da ficha, criada pela triagem ou à mão sobre a cópia. A ação lê a entrada antes de
-apagar a ficha (`entradaDaColeta`): se o banco não responde, nada é excluído; se o item não veio
-da coleta, não há devolução nem aviso. A devolução é tentada três vezes. Se o banco recusar as
+é a que tem o id da ficha, criada pela triagem ou à mão sobre o arquivo dela (`entradaDaColeta`).
+Para a ficha de outro id (a antiga, feita sobre a cópia quando a triagem ainda não estava no banco),
+a entrada é a do arquivo, achada pela chave (`entradaDaColetaPelaChave`): a triagem marca a entrada
+por causa dessa ficha, então excluí-la também a devolve. Isso vale enquanto o arquivo dessa ficha
+está na caixa de entrada: depois de guardada na coleção, a chave dela não leva mais a pista da
+entrada, e a exclusão não devolve nada (o conserto é o da devolução que falhou, abaixo). Ficha
+assim só existe se alguém catalogou a cópia antes de a triagem estar no banco; o código de hoje
+não cria nenhuma. A ação lê a entrada antes de apagar a ficha: se o banco não responde, nada é
+excluído; se o item não veio da coleta, não há devolução nem aviso. A entrada que estava
+descartada continua descartada. A devolução é tentada três vezes. Se o banco recusar as
 três, a ficha já foi excluída e a entrada fica com `triagem = 'acervo'` sem ficha, fora das duas
 abas: a tela Acervo avisa a pessoa, e o log `[triagem] a entrada <id> não voltou para a fila` traz
 o id. O conserto é pôr `triagem`, `triado_em` e `triado_por` da entrada em nulo, com a autorização
@@ -280,6 +343,11 @@ como antes. O código reconhece a falta pelos códigos `42703`/`PGRST204` (colun
 - A tela mostra 30 arquivos por vez, e as marcações recomeçam ao mudar de página ou de aba.
 - A triagem não mexe na planilha de controle da coleta nem move o arquivo de pasta no Drive: a
   decisão fica só no banco do Palácio.
+- Durante uma rodada de envio, a grade e o botão de descartar continuam ligados: a rodada vai até
+  o fim com os arquivos e a ficha confirmados na hora do toque. O arquivo desmarcado no meio ainda
+  vai, e o marcado no meio não vai.
+- Pessoas decidindo o mesmo arquivo no mesmo instante: os dois casos que sobram estão acima, em
+  "Duas pessoas no mesmo arquivo".
 
 ## Endereço permanente
 

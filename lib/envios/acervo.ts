@@ -99,10 +99,25 @@ export type CampoDoLote = (typeof CAMPOS_DO_LOTE)[number]
 export type EscritoNoLote = Partial<Record<CampoDoLote, string>>
 
 /**
+ * O que fica escrito depois de a pessoa mexer num campo do painel. O texto diferente da sugestão de
+ * agora fica guardado, mesmo vazio. O texto IGUAL à sugestão de agora (ela digitou um espaço e apagou,
+ * trocou a data e voltou) tira o campo do que foi escrito: ele volta a acompanhar a sugestão. Sem isso,
+ * um toque que não mudou nada prenderia no campo a legenda, a data ou a palavra-chave dos arquivos
+ * daquela hora, e elas iriam para a ficha de outros arquivos.
+ */
+export function escreverNoLote(escrito: EscritoNoLote, campo: CampoDoLote, texto: string, sugestao: LoteParaOAcervo): EscritoNoLote {
+  const novo: EscritoNoLote = { ...escrito }
+  if (texto === sugestao[campo]) delete novo[campo]
+  else novo[campo] = texto
+  return novo
+}
+
+/**
  * A ficha que o painel mostra e manda: a sugestão de agora, com o que a pessoa escreveu por cima.
  * O campo em que ela não mexeu acompanha a sugestão (na triagem da coleta ela muda com os arquivos
- * marcados). O campo em que ela mexeu fica como ela deixou: mesmo vazio, e mesmo que o texto seja
- * igual ao de alguma sugestão. Por isso o que conta é o campo ter sido mexido, e não o valor dele.
+ * marcados). O campo que ela escreveu (escreverNoLote) fica como ela deixou: mesmo vazio, e mesmo que
+ * mais tarde a sugestão mude e fique igual a ele. Por isso o que conta é o campo estar entre os
+ * escritos, e não o valor dele.
  *
  * Sai sempre sem a confirmação de registro real: ela é dada para um lote (chaveDoLote), e não mora
  * na ficha.
@@ -119,7 +134,8 @@ export function loteNoPainel(sugestao: LoteParaOAcervo, escrito: EscritoNoLote):
 /**
  * A identidade do lote que está no painel: os arquivos, na ordem, e a ficha sugerida para eles.
  * A caixa de registro real é marcada PARA esta chave. Entrou ou saiu um arquivo, ou a sugestão
- * mudou, a chave é outra: a confirmação dada para o lote de antes não vale para este.
+ * mudou, a chave é outra: a confirmação dada para o lote de antes não vale para este. E não volta a
+ * valer se a pessoa desfizer a mudança: o painel esquece a confirmação assim que a chave muda.
  *
  * Compara o conteúdo, e não os objetos: o router.refresh() entrega objetos novos com os mesmos
  * dados, e isso não pode desmarcar a caixa. O que a pessoa escreve na ficha não entra na chave.

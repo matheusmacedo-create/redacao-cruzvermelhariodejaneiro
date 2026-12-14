@@ -181,6 +181,21 @@ export function idDaEntradaNaChave(chave: string | null | undefined): string | n
   return /^entrada\/coleta\/[^/]+\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})-[^/]+$/.exec(String(chave ?? ''))?.[1]?.toLowerCase() ?? null
 }
 
+/**
+ * A pista da entrada da coleta na chave de um arquivo que já foi guardado numa coleção
+ * (<coleção>/<ano>/<8 do id>-coleta_AAAA-MM-DD_HHMMSS_<seq>.<ext>, como lib/acervo/publicacao.ts,
+ * guardarNaColecao, escreve): o começo do id, o contador do banco e o nome sem o id. Ali a chave não
+ * leva mais o id inteiro. Serve para o arquivo que ficou na pasta da coleção depois de excluída a
+ * ficha e é catalogado à mão em "Pastas do acervo": a entrada é a que tem esse contador, se o id dela
+ * começar assim. null para qualquer outra chave, inclusive a da caixa de entrada (idDaEntradaNaChave).
+ */
+export function pistaDaEntradaNaColecao(chave: string | null | undefined): { comeco: string; seq: number; nome: string } | null {
+  const achado = /^(?!entrada\/|site\/)[^/]+\/\d{4}\/([0-9a-f]{8})-(coleta_(?:\d{4}-\d{2}-\d{2}_\d{6}_)?(\d{6,15})\.[a-z0-9]{1,10})$/.exec(String(chave ?? ''))
+  if (!achado) return null
+  const seq = Number(achado[3])
+  return Number.isSafeInteger(seq) && seq > 0 ? { comeco: achado[1], seq, nome: achado[2] } : null
+}
+
 // ------------------------------------------------------------------ a ficha
 
 /** O que a entrada sugere para a ficha. */

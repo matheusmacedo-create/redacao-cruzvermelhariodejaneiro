@@ -6,7 +6,7 @@ import { lerItem } from '../lib/acervo/regras'
 import {
   AVISO_DA_TRIAGEM, ENTRADAS_POR_PAGINA, LARGURA_DA_AMPLIADA, LARGURA_DA_MINIATURA, PALAVRA_CHAVE_DE_2026, TAMANHO_DA_COLETA_PARA_O_ACERVO, TAMANHO_PARA_MINIATURA, TRIAGEM_SEM_BANCO,
   categoriaDaEntrada, chaveDaColetaNoAcervo, colecaoDaEntrada, entradaNaTela, faixaDeBytes, faltaAMigracaoDaTriagem, fichaInicialDaEntrada, finalDoTelefone, idDaEntradaNaChave, impedimentoDaTriagem,
-  loteDaColeta, nomeDaEntrada, paginaValida, quandoLegivel, quemEnviou, resumoDaFila, seloDoAno, temMiniatura, temVideo, tipoDaEntrada, tipoDoVideo,
+  loteDaColeta, nomeDaEntrada, paginaValida, pistaDaEntradaNaColecao, quandoLegivel, quemEnviou, resumoDaFila, seloDoAno, temMiniatura, temVideo, tipoDaEntrada, tipoDoVideo,
   type EntradaDaColeta,
 } from '../lib/acervo/triagem-regras'
 import { confirmouRegistroReal, ehIlustracaoOuIA, fichaDoArquivo } from '../lib/envios/acervo'
@@ -125,6 +125,37 @@ const CHAVES_QUE_NAO_SAO_DA_COLETA: [string | null | undefined, string][] = [
   [undefined, 'sem chave'],
 ]
 for (const [chave, rotulo] of CHAVES_QUE_NAO_SAO_DA_COLETA) igual(idDaEntradaNaChave(chave) === null, true, `não é cópia de entrada da coleta: ${rotulo}`)
+
+// O arquivo que ficou na pasta da coleção depois de excluída a ficha: a chave traz só o começo do id, e o contador está no nome.
+const COMECO = ID.slice(0, 8)
+igual(pistaDaEntradaNaColecao(`fotos/2026/${COMECO}-${nomeDaEntrada(foto)}`), { comeco: COMECO, seq: 123, nome: 'coleta_2026-12-14_223045_000123.jpg' }, 'a chave na pasta da coleção dá o começo do id, o contador e o nome sem o id')
+igual(pistaDaEntradaNaColecao(`videos/2025/${COMECO}-coleta_2025-01-02_030405_1234567.mp4`), { comeco: COMECO, seq: 1234567, nome: 'coleta_2025-01-02_030405_1234567.mp4' }, 'contador com mais de seis algarismos, em outra coleção e em outro ano')
+igual(pistaDaEntradaNaColecao(`fotos/2026/${COMECO}-${nomeDaEntrada({ ...foto, recebido_em: '' })}`), { comeco: COMECO, seq: 123, nome: 'coleta_000123.jpg' }, 'o nome sem data também dá a pista')
+const CHAVES_SEM_PISTA: [string | null | undefined, string][] = [
+  [chaveDaColetaNoAcervo(foto).chave, 'a cópia na caixa de entrada (essa traz o id inteiro)'],
+  [`entrada/2026/${COMECO}-coleta_000123.jpg`, 'dentro de entrada/'],
+  [`site/2026/${COMECO}-coleta_000123.jpg`, 'dentro de site/'],
+  [`fotos/2026/${ID}-coleta_000123.jpg`, 'id inteiro numa pasta de coleção'],
+  [`fotos/2026/${COMECO}-foto-da-acao.jpg`, 'arquivo que não veio da coleta'],
+  [`fotos/2026/${COMECO}-recoleta_000123.jpg`, 'nome que só termina como o da coleta'],
+  [`fotos/2026/${COMECO.toUpperCase()}-coleta_000123.jpg`, 'começo do id em maiúsculas'],
+  [`fotos/2026/${COMECO.slice(0, 7)}-coleta_000123.jpg`, 'começo do id com 7 caracteres'],
+  [`fotos/2026/${COMECO}0-coleta_000123.jpg`, 'começo do id com 9 caracteres'],
+  [`fotos/2026/x${COMECO}-coleta_000123.jpg`, 'texto antes do começo do id'],
+  [`fotos/2026/${COMECO}-coleta_000000.jpg`, 'contador zero'],
+  [`fotos/2026/${COMECO}-coleta_123.jpg`, 'contador com menos de seis algarismos'],
+  [`fotos/2026/${COMECO}-coleta_2026-12-14_000123.jpg`, 'data sem a hora'],
+  [`fotos/2026/${COMECO}-coleta_000123`, 'sem extensão'],
+  [`fotos/2026/${COMECO}-coleta_000123.jpg `, 'espaço no fim'],
+  [`fotos/2026/sub/${COMECO}-coleta_000123.jpg`, 'em subpasta do ano'],
+  [`fotos/${COMECO}-coleta_000123.jpg`, 'sem a pasta do ano'],
+  [`fotos/26/${COMECO}-coleta_000123.jpg`, 'pasta do ano com dois algarismos'],
+  [`${COMECO}-coleta_000123.jpg`, 'na raiz do bucket'],
+  ['', 'chave vazia'],
+  [null, 'chave nula'],
+  [undefined, 'sem chave'],
+]
+for (const [chave, rotulo] of CHAVES_SEM_PISTA) igual(pistaDaEntradaNaColecao(chave) === null, true, `sem pista de entrada da coleta: ${rotulo}`)
 
 // ------------------------------------------------------------------ a ficha inicial
 
