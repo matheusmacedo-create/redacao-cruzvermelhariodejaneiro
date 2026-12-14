@@ -9,8 +9,7 @@ import { apagarObjeto, infoDoObjeto, listarPasta, sha256DoObjeto, urlAssinada, t
 import { bucketDoAcervo } from '@/lib/acervo/dados'
 import { guardarNaColecao, lerItemDoAcervo, publicarNoSite, refazerPaginasDoItem, regerarAcervo, tirarDoSite } from '@/lib/acervo/publicacao'
 import { caracteres, cortar, ehColecao, lerItem, nomeSeguro, TAMANHO_MAXIMO, TAMANHO_PARA_SHA256, type Colecao } from '@/lib/acervo/regras'
-import { devolverAFilaDaColeta, entradaDaColeta, marcarNoAcervo } from '@/lib/acervo/triagem'
-import { idDaEntradaNaChave } from '@/lib/acervo/triagem-regras'
+import { devolverAFilaDaColeta, entradaDaColeta, entradaDaColetaPelaChave, marcarAFichaNova } from '@/lib/acervo/triagem'
 
 /**
  * O acervo da filial (docs/acervo.md). Os arquivos vão do navegador direto ao bucket do acervo no
@@ -105,6 +104,8 @@ export async function registrarNoAcervo(envio: { chave: string; nome: string; ti
   }
 }
 
+const DESCARTADO_NA_TRIAGEM = 'Este arquivo foi descartado na triagem da coleta. Para ele entrar no acervo, desfaça o descarte e mande pela triagem.'
+
 /** Um arquivo que já estava no bucket (enviado pelo painel da Cloudflare, por exemplo) ganha ficha. */
 export async function catalogarArquivoDoBucket(chave: string, colecao: string): Promise<Resultado & { id?: string }> {
   try {
@@ -113,16 +114,18 @@ export async function catalogarArquivoDoBucket(chave: string, colecao: string): 
     const c = chaveValida(chave)
     if (c.startsWith('site/') || /(^|\/)(LEIA-ME\.txt|_sobre-esta-pasta\.txt)$/.test(c) || c.endsWith('/')) throw new Error('Este arquivo não é item de catálogo.')
     const nomeNoBucket = c.split('/').pop() ?? 'arquivo'
-    // A cópia de uma entrada da coleta do WhatsApp que ficou na caixa de entrada sem ficha (a ficha falhou depois
-    // da cópia): a ficha feita aqui nasce com o id da entrada, igual à que a triagem cria. É o id, e não a pasta,
-    // que liga a ficha à entrada: continua valendo depois de "Guardar na coleção", a chave primária recusa a
-    // segunda ficha do mesmo arquivo e, excluída a ficha, a entrada volta para a fila.
-    const entrada = await entradaDaColeta(admin, workspaceId, idDaEntradaNaChave(c))
+    // O arquivo de uma entrada da coleta do WhatsApp que está no bucket sem ficha: a cópia que ficou na caixa de
+    // entrada (a ficha falhou depois da cópia) ou o arquivo que ficou na pasta da coleção (a ficha foi excluída).
+    // A ficha feita aqui nasce com o id da entrada, igual à que a triagem cria. É o id, e não a pasta, que liga a
+    // ficha à entrada: a chave primária recusa a segunda ficha do mesmo arquivo e, excluída a ficha, a entrada
+    // volta para a fila.
+    const entrada = await entradaDaColetaPelaChave(admin, workspaceId, c)
     // O descarte disse que não é registro da filial: quem muda essa decisão é a triagem, onde há a confirmação.
-    if (entrada?.triagem === 'descartada') throw new Error('Este arquivo foi descartado na triagem da coleta. Para ele entrar no acervo, desfaça o descarte e mande pela triagem.')
+    if (entrada?.triagem === 'descartada') throw new Error(DESCARTADO_NA_TRIAGEM)
     // O nome sem o id da frente, como na ficha que a triagem cria.
-    const id = await criarFicha(admin, workspaceId, ator, c, entrada ? nomeNoBucket.slice(entrada.id.length + 1) : nomeNoBucket, '', colecao, entrada?.id)
-    if (entrada) await marcarNoAcervo(admin, workspaceId, [entrada.id], ator)
+    const id = await criarFicha(admin, workspaceId, ator, c, entrada ? entrada.nome : nomeNoBucket, '', colecao, entrada?.id)
+    // A entrada sai da fila. Se alguém a descartou enquanto a ficha era criada, vale o descarte: a ficha foi desfeita.
+    if (entrada && await marcarAFichaNova(admin, workspaceId, entrada.id, ator) === 'descartada') throw new Error(DESCARTADO_NA_TRIAGEM)
     revalidatePath('/acervo')
     return { id }
   } catch (causa) {
@@ -217,13 +220,15 @@ export async function excluirItemDoAcervo(id: string): Promise<Resultado> {
     // Retirada que o FTP não terminou: a página ainda pode estar no ar, e sem a ficha nada a tiraria de lá.
     if (item.arquivos_no_site) throw new Error('A retirada do site ainda não terminou: use "Atualizar as páginas do acervo" e depois exclua.')
     // O item veio da coleta do WhatsApp quando a ficha tem o id de uma entrada (é assim que a triagem cria a
-    // ficha, e a catalogação à mão da cópia também). Lido ANTES de apagar: se o banco não responder aqui, nada mudou.
-    const veioDaColeta = Boolean(await entradaDaColeta(admin, workspaceId, id))
+    // ficha, e a catalogação à mão do arquivo dela também). A ficha de outro id sobre o arquivo de uma entrada (a
+    // antiga, feita quando a triagem ainda não estava no banco) é reconhecida pela chave: a triagem marca a entrada
+    // por ela, então excluí-la também devolve a entrada. Lido ANTES de apagar: se o banco não responder aqui, nada mudou.
+    const entrada = await entradaDaColeta(admin, workspaceId, id) ?? (item.chave_r2 ? await entradaDaColetaPelaChave(admin, workspaceId, item.chave_r2) : null)
     const { error } = await admin.from('acervo_itens').delete().eq('id', id).eq('workspace_id', workspaceId)
     if (error?.code === 'P0001' && error.message) throw new Error(error.message)
     if (error) throw new Error('Não foi possível excluir o item.')
     // Sem a ficha, a entrada da coleta volta para a fila da triagem. Nunca lança; `false`: não voltou.
-    const voltouParaAFila = !veioDaColeta || await devolverAFilaDaColeta(admin, workspaceId, id)
+    const voltouParaAFila = !entrada || await devolverAFilaDaColeta(admin, workspaceId, entrada.id)
     let aviso: string | undefined
     if (item.chave_r2?.startsWith('entrada/')) {
       const { config, bucket } = r2()

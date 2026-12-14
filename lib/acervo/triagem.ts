@@ -13,8 +13,8 @@ import { bucketDoAcervo } from './dados'
 import { cortar, lerItem } from './regras'
 import {
   DECISOES_POR_VEZ, ENTRADAS_POR_PAGINA, LARGURA_DA_AMPLIADA, LARGURA_DA_MINIATURA, TAMANHO_DA_COLETA_PARA_O_ACERVO, TAMANHO_PARA_MINIATURA, TRIAGEM_SEM_BANCO,
-  categoriaDaEntrada, chaveDaColetaNoAcervo, colecaoDaEntrada, faixaDeBytes, faltaAMigracaoDaTriagem, impedimentoDaTriagem, nomeDaEntrada, paginaValida, temMiniatura, temVideo,
-  tipoDaEntrada, tipoDoVideo,
+  categoriaDaEntrada, chaveDaColetaNoAcervo, colecaoDaEntrada, faixaDeBytes, faltaAMigracaoDaTriagem, idDaEntradaNaChave, impedimentoDaTriagem, nomeDaEntrada, paginaValida,
+  pistaDaEntradaNaColecao, temMiniatura, temVideo, tipoDaEntrada, tipoDoVideo,
   type EntradaDaColeta,
 } from './triagem-regras'
 
@@ -71,16 +71,92 @@ async function comFichaNoAcervo(admin: Admin, workspaceId: string, ids: string[]
 }
 
 /**
- * A entrada que tem ficha no acervo é marcada 'acervo' e sai da fila: logo depois de a ficha nascer
- * (pela triagem, ou à mão sobre a cópia da entrada, em app/actions/acervo.ts) e quando a marca tinha
- * falhado da outra vez (o servidor caiu entre uma coisa e outra). Melhor esforço: a ficha é a verdade,
- * e a fila marca de novo ao abrir.
+ * Depois de marcar, a ficha ainda existe? Entre a leitura da ficha e a marca, outra pessoa pode tê-la
+ * excluído: a devolução dela não achou o que devolver, porque a marca ainda não existia, e a entrada
+ * ficaria 'acervo' sem ficha, fora da fila e das descartadas. A que ficou assim volta para a fila.
+ * A ficha é procurada pelo id (a chave primária), neste espaço. Nunca lança.
  */
-export async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: string[], ator: string | null): Promise<void> {
+async function devolverAsSemFicha(admin: Admin, workspaceId: string, ids: string[]): Promise<void> {
+  try {
+    const { data, error } = await admin.from('acervo_itens').select('id').eq('workspace_id', workspaceId).in('id', ids)
+    // Sem resposta, fica a marca: é o estado de quem acabou de ver a ficha.
+    if (error) return log('a marca não foi conferida', error.code)
+    const comFicha = new Set((data ?? []).map((l) => l.id as string))
+    for (const id of ids) if (!comFicha.has(id)) await devolverAFilaDaColeta(admin, workspaceId, id)
+  } catch (causa) {
+    log('a marca não foi conferida', causa)
+  }
+}
+
+/**
+ * A entrada NA FILA que já tem ficha no acervo é marcada 'acervo' e sai da fila: a marca tinha falhado
+ * da outra vez (o servidor caiu entre a ficha e a marca), ou outra pessoa criou a ficha no mesmo
+ * instante. Melhor esforço: a fila marca de novo ao abrir.
+ *
+ * A marca só é gravada na entrada que ainda está na fila. Quem viu a ficha pode estar atrasado: se
+ * outra pessoa descartou o arquivo nesse meio-tempo, o descarte que ela já viu confirmado vale, e a
+ * ficha que nasceu junto é desfeita por quem a criou (marcarAFichaNova). Uma marca que passasse por
+ * cima do descarte deixaria a entrada 'acervo' sem ficha.
+ *
+ * `fichaDeOutroId`: a ficha achada não tem o id da entrada (a ficha antiga feita sobre a cópia, quando
+ * a triagem ainda não estava no banco); aí a conferência pelo id não se aplica.
+ */
+export async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: string[], ator: string | null, opcoes: { fichaDeOutroId?: boolean } = {}): Promise<void> {
   if (!ids.length) return
   const { error } = await admin.from('acervo_coleta_entradas').update({ triagem: 'acervo', triado_em: new Date().toISOString(), ...(ator ? { triado_por: ator } : {}) })
-    .eq('workspace_id', workspaceId).in('id', ids)
-  if (error) log('a entrada com ficha não foi marcada', error.code)
+    .eq('workspace_id', workspaceId).is('triagem', null).in('id', ids)
+  if (error) return log('a entrada com ficha não foi marcada', error.code)
+  if (!opcoes.fichaDeOutroId) await devolverAsSemFicha(admin, workspaceId, ids)
+}
+
+/**
+ * A marca de quem ACABOU de criar a ficha, com o id da entrada (a triagem, ou a catalogação à mão do
+ * arquivo da entrada). Entre a leitura da entrada e esta marca, outra pessoa pode ter decidido o mesmo
+ * arquivo, e a marca não passa por cima da decisão dela:
+ *
+ *  - descartou: o descarte já foi confirmado na tela dela, e vale. A marca só é gravada na entrada que
+ *    ainda está na fila; se ela foi descartada, a ficha recém-criada é desfeita e a resposta é
+ *    'descartada' (quem mandou ouve que o arquivo foi descartado).
+ *  - excluiu a ficha que tinha acabado de nascer: sem ficha, a entrada volta para a fila.
+ *
+ * Nunca lança. Se o banco falhar ao desfazer a ficha, vale a ficha: ela fica, e a entrada é marcada.
+ */
+export async function marcarAFichaNova(admin: Admin, workspaceId: string, entradaId: string, ator: string): Promise<'ok' | 'descartada'> {
+  try {
+    const { data, error } = await admin.from('acervo_coleta_entradas').update({ triagem: 'acervo', triado_em: new Date().toISOString(), triado_por: ator })
+      .eq('workspace_id', workspaceId).eq('id', entradaId).is('triagem', null).select('id')
+    if (error) {
+      log('a entrada com ficha não foi marcada', error.code)
+      return 'ok'
+    }
+    if (!data?.length) {
+      // Não estava mais na fila: alguém decidiu a entrada depois de ela ter sido lida.
+      const agora = await entradaDaColeta(admin, workspaceId, entradaId).catch(() => null)
+      if (agora?.triagem === 'descartada') {
+        const { error: naoDesfez } = await admin.from('acervo_itens').delete().eq('id', entradaId).eq('workspace_id', workspaceId)
+        if (!naoDesfez) {
+          // Se nesse instante o descarte foi desfeito e alguém marcou a entrada por ainda ver a ficha, ela volta para a fila.
+          await devolverAsSemFicha(admin, workspaceId, [entradaId])
+          return 'descartada'
+        }
+        // A ficha ficou: vale a ficha, e a entrada sai das descartadas (a única marca que passa por cima do descarte).
+        log(`a ficha ${entradaId} não foi desfeita depois do descarte`, naoDesfez.code)
+        const { error: naoMarcou } = await admin.from('acervo_coleta_entradas').update({ triagem: 'acervo', triado_em: new Date().toISOString(), triado_por: ator })
+          .eq('workspace_id', workspaceId).eq('id', entradaId)
+        if (naoMarcou) log('a entrada com ficha não foi marcada', naoMarcou.code)
+        return 'ok'
+      }
+      // Já está marcada (outra pessoa, ou a fila, viu a ficha antes): só falta conferir. Senão, a marca é tentada de novo.
+      if (agora?.triagem !== 'acervo') {
+        await marcarNoAcervo(admin, workspaceId, [entradaId], ator)
+        return 'ok'
+      }
+    }
+    await devolverAsSemFicha(admin, workspaceId, [entradaId])
+  } catch (causa) {
+    log('a entrada com ficha não foi marcada', causa)
+  }
+  return 'ok'
 }
 
 /**
@@ -97,6 +173,30 @@ export async function entradaDaColeta(admin: Admin, workspaceId: string, id: str
   if (!data) return null
   const linha = data as unknown as { id: string; triagem: string | null }
   return { id: linha.id, triagem: linha.triagem ?? null }
+}
+
+/**
+ * A entrada da coleta de onde veio o arquivo desta chave do bucket, neste espaço, e o nome dele sem o
+ * id da frente (como na ficha que a triagem cria). Na caixa de entrada a chave traz o id inteiro; na
+ * pasta de uma coleção, só o começo dele e o contador (pistaDaEntradaNaColecao), e a entrada é a que
+ * tem esse contador, se o id dela começar assim. `null`: o arquivo não é de uma entrada deste espaço,
+ * ou a triagem ainda não está no banco. Lança quando o banco não respondeu, como entradaDaColeta.
+ */
+export async function entradaDaColetaPelaChave(admin: Admin, workspaceId: string, chave: string): Promise<{ id: string; triagem: string | null; nome: string } | null> {
+  const nomeNoBucket = chave.split('/').pop() ?? ''
+  const id = idDaEntradaNaChave(chave)
+  if (id) {
+    const entrada = await entradaDaColeta(admin, workspaceId, id)
+    return entrada && { ...entrada, nome: nomeNoBucket.slice(id.length + 1) }
+  }
+  const pista = pistaDaEntradaNaColecao(chave)
+  if (!pista) return null
+  const { data, error } = await admin.from('acervo_coleta_entradas').select('id, triagem').eq('workspace_id', workspaceId).eq('seq', pista.seq).maybeSingle()
+  if (faltaAMigracaoDaTriagem(error)) return null
+  if (error) throw new Error('Não foi possível conferir o acervo agora. Tente de novo.')
+  const linha = data as unknown as { id: string; triagem: string | null } | null
+  if (!linha || !String(linha.id).toLowerCase().startsWith(pista.comeco)) return null
+  return { id: linha.id, triagem: linha.triagem ?? null, nome: pista.nome }
 }
 
 // ------------------------------------------------------------------ leitura
@@ -219,7 +319,7 @@ export async function mandarEntradaAoAcervo(admin: Admin, p: { workspaceId: stri
   const nomeNaTela = nomeDaEntrada(entrada)
 
   // A ficha tem o id da entrada: se já existe, o arquivo já foi mandado.
-  const { data: existente } = await admin.from('acervo_itens').select('id').eq('id', entrada.id).maybeSingle()
+  const { data: existente } = await admin.from('acervo_itens').select('id').eq('workspace_id', ws).eq('id', entrada.id).maybeSingle()
   if (existente) {
     if (bruta.triagem !== 'acervo') await marcarNoAcervo(admin, ws, [entrada.id], p.ator)
     return { itemId: entrada.id, jaEstava: true }
@@ -264,7 +364,8 @@ export async function mandarEntradaAoAcervo(admin: Admin, p: { workspaceId: stri
     sha256: createHash('sha256').update(conteudo).digest('hex'), criado_por: p.ator, atualizado_por: p.ator,
   })
   if (!error) {
-    await marcarNoAcervo(admin, ws, [entrada.id], p.ator)
+    // Outra pessoa descartou este arquivo enquanto ele era copiado: o descarte vale, e a ficha foi desfeita.
+    if (await marcarAFichaNova(admin, ws, entrada.id, p.ator) === 'descartada') throw new FalhaDeUmArquivo(`${nomeNaTela}: foi descartado. Para mandar ao acervo, desfaça o descarte antes.`)
     return { itemId: entrada.id }
   }
   if (error.code !== '23505') throw new Error(`${nome}: não foi possível criar a ficha no acervo.`)
@@ -272,11 +373,11 @@ export async function mandarEntradaAoAcervo(admin: Admin, p: { workspaceId: stri
   // mão a cópia que sobrou de uma tentativa anterior: nos dois casos a ficha tem o id da entrada. A busca
   // pela chave é para a ficha feita à mão quando a triagem ainda não estava no banco (ela tem outro id).
   // Sem achar a ficha, a entrada NÃO é marcada: ela sairia da fila sem estar no acervo.
-  const { data: daEntrada } = await admin.from('acervo_itens').select('id').eq('id', entrada.id).maybeSingle()
+  const { data: daEntrada } = await admin.from('acervo_itens').select('id').eq('workspace_id', ws).eq('id', entrada.id).maybeSingle()
   const { data: daCopia } = daEntrada ? { data: null } : await admin.from('acervo_itens').select('id').eq('workspace_id', ws).eq('chave_r2', chave).maybeSingle()
   const ficha = (daEntrada ?? daCopia) as { id: string } | null
   if (!ficha) throw new Error(`${nome}: não foi possível criar a ficha no acervo.`)
-  await marcarNoAcervo(admin, ws, [entrada.id], p.ator)
+  await marcarNoAcervo(admin, ws, [entrada.id], p.ator, { fichaDeOutroId: !daEntrada })
   return { itemId: ficha.id, jaEstava: true }
 }
 

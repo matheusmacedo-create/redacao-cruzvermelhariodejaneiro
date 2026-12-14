@@ -5,7 +5,7 @@
 import { faltaParaPublicar, lerItem } from '../lib/acervo/regras'
 import {
   CAMPOS_DO_LOTE, CONFIRMACAO_DE_REGISTRO_REAL, FALTA_CONFIRMAR_REGISTRO_REAL, IMPEDIMENTO_DE_ILUSTRACAO, TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, chaveDoLote, colecaoDaCategoria,
-  confirmouRegistroReal, ehIlustracaoOuIA, fichaDoArquivo, impedimentoDaBiblioteca, loteDaBiblioteca, loteInicial, loteNoPainel, resumoDoLote, tituloDoItemDoEnvio,
+  confirmouRegistroReal, ehIlustracaoOuIA, escreverNoLote, fichaDoArquivo, impedimentoDaBiblioteca, loteDaBiblioteca, loteInicial, loteNoPainel, resumoDoLote, tituloDoItemDoEnvio,
   type LoteParaOAcervo,
 } from '../lib/envios/acervo'
 import { ETIQUETA_DE_IA } from '../lib/ia/etiqueta'
@@ -115,6 +115,27 @@ loteNoPainel(sugestaoIntacta, { titulo: 'x', data: '' })
 igual(sugestaoIntacta, antes, 'a sugestão não é alterada')
 igual([...CAMPOS_DO_LOTE].sort(), Object.keys(loteDaBiblioteca()).filter((campo) => campo !== 'registroReal').sort(), 'os campos do lote são todos os da ficha, menos a confirmação')
 
+// O que fica escrito quando a pessoa mexe num campo: o texto igual à sugestão de agora não conta como escrito.
+igual(escreverNoLote({}, 'descricao', 'Legenda da primeira foto ', antes), { descricao: 'Legenda da primeira foto ' }, 'o texto diferente da sugestão fica escrito (um espaço a mais já é diferente)')
+igual(escreverNoLote({ descricao: 'Legenda da primeira foto ' }, 'descricao', 'Legenda da primeira foto', antes), {}, 'devolvido ao texto da sugestão, o campo deixa de contar como escrito')
+igual(escreverNoLote({ titulo: 'Ação' }, 'data', '2026-12-10', antes), { titulo: 'Ação' }, 'a data trocada e devolvida não fica escrita, e o resto do que foi escrito continua')
+igual(escreverNoLote({}, 'palavrasChave', '', antes), { palavrasChave: '' }, 'apagar a sugestão é escrever: o campo fica vazio')
+igual(escreverNoLote({ local: 'Sede' }, 'local', '', loteDaBiblioteca()), {}, 'sem sugestão, o campo apagado volta a acompanhar a sugestão')
+igual(escreverNoLote({}, 'titulo', '', loteDaBiblioteca()), {}, 'o que nunca foi escrito e é igual à sugestão continua sem estar escrito')
+igual(CAMPOS_DO_LOTE.map((campo) => Object.keys(escreverNoLote({ [campo]: 'x' }, campo, antes[campo], antes)).length), CAMPOS_DO_LOTE.map(() => 0), 'vale para todos os campos do lote')
+// O caso que originou a regra: o toque que não muda nada não leva a ficha de um lote para a de outro.
+const tocado = (['descricao', 'data', 'palavrasChave'] as const).reduce((escrito, campo) => escreverNoLote(escreverNoLote(escrito, campo, `${antes[campo]}x`, antes), campo, antes[campo], antes), {})
+igual(tocado, {}, 'digitar uma letra e apagar, ou trocar a data e voltar, não deixa nada escrito')
+igual(loteNoPainel(agora, tocado), agora, 'e a ficha aberta para outros arquivos traz a sugestão deles, e não a legenda, a data e a palavra-chave dos de antes')
+// O texto de fato escrito continua valendo quando a sugestão muda, mesmo que a sugestão nova seja igual a ele.
+const dataEscrita = escreverNoLote({}, 'data', '2026-12-10', sugestaoSemData)
+igual([sugestaoSemData, sugestaoDeUmDia, sugestaoSemData].map((s) => loteNoPainel(s, dataEscrita).data), ['2026-12-10', '2026-12-10', '2026-12-10'],
+  'a data escrita sobre uma sugestão diferente fica, mesmo que a sugestão passe a coincidir com ela e mude de novo')
+const escritoIntacto = { titulo: 'Ação' }
+escreverNoLote(escritoIntacto, 'titulo', 'Outro', antes)
+escreverNoLote(escritoIntacto, 'titulo', antes.titulo, antes)
+igual(escritoIntacto, { titulo: 'Ação' }, 'o que estava escrito não é alterado: sai um objeto novo')
+
 // A confirmação de registro real é dada para um lote: os arquivos, na ordem, e a ficha sugerida para eles.
 const A = '1f0c2d9a-3b4c-4d5e-8f60-718293a4b5c6'
 const B = '2a1b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
@@ -130,10 +151,13 @@ const outrosLotes: [string, string][] = [
   [chaveDoLote([`${A} ${B}`], antes), 'dois ids colados num só'],
   [chaveDoLote([], antes), 'nenhum arquivo'],
   [chaveDoLote([A, B], agora), 'outra sugestão'],
+  [chaveDoLote([A, '3b2c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'], antes), 'um arquivo trocado por outro, com a mesma quantidade'],
   ...CAMPOS_DO_LOTE.map((campo): [string, string] => [chaveDoLote([A, B], { ...antes, [campo]: `${antes[campo]}x` } as LoteParaOAcervo), `a sugestão mudou em ${campo}`]),
 ]
 for (const [outra, rotulo] of outrosLotes) igual(outra === chave, false, `é outro lote: ${rotulo}`)
 igual(new Set(outrosLotes.map(([outra]) => outra)).size, outrosLotes.length, 'cada lote diferente tem a sua chave')
+igual(chaveDoLote([A, B], { ...antes, titulo: 'a|b', descricao: 'c' }) === chaveDoLote([A, B], { ...antes, titulo: 'a', descricao: 'b|c' }), false,
+  'é outro lote: o mesmo texto repartido de outro jeito entre dois campos')
 
 if (falhas) { console.error(`\n${falhas} falha(s).`); process.exit(1) }
 console.log('Envio para o acervo: tudo certo.')

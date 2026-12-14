@@ -69,6 +69,8 @@ export async function guardarNaColecao(admin: Admin, item: LinhaDoItem): Promise
     throw new Error('A cópia para a pasta da coleção não conferiu; o arquivo continua na caixa de entrada.')
   }
   const { error } = await admin.from('acervo_itens').update({ chave_r2: destino }).eq('id', item.id)
+  // 23505: outra ficha deste espaço já aponta para o arquivo na pasta da coleção (catalogado à mão por "Pastas do acervo").
+  if (error?.code === '23505') throw new Error('Outra ficha do acervo já aponta para este arquivo na pasta da coleção. Exclua a ficha repetida e tente de novo.')
   if (error) throw new Error('Não foi possível registrar a nova pasta do arquivo.')
   await apagarObjeto(config, bucket, item.chave_r2).catch(() => undefined)
   return destino

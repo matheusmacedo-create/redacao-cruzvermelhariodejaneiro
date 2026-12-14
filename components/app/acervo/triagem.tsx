@@ -257,6 +257,13 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
     return novo
   })
 
+  // O painel avisa, no fim da rodada, o que foi para o acervo (ou já estava lá): sai da seleção na hora. A
+  // página só chega de novo do servidor um instante depois, e até lá esses arquivos ainda estão na grade.
+  const desmarcar = (foram: string[]) => setMarcados((atual) => {
+    const ficam = [...atual].filter((entradaId) => !foram.includes(entradaId))
+    return ficam.length === atual.size ? atual : new Set(ficam)
+  })
+
   function irParaAsAcoes() {
     decidir.current?.scrollIntoView({ block: 'start' })
     decidir.current?.focus({ preventScroll: true })
@@ -400,6 +407,7 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
             <ParaOAcervo
               onde="coleta"
               aoMudarOAviso={setAviso}
+              aoTerminarARodada={desmarcar}
               mandarUm={mandarDaColetaAoAcervo}
               marcados={marcadosDoPainel}
               acervo={{ inicial, conferirImagem: true }}
@@ -410,6 +418,9 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
                 data: inicial.data
                   ? 'Veio o dia em que os arquivos chegaram pelo WhatsApp: troque pelo dia da ação.'
                   : 'Em branco: os marcados chegaram em dias diferentes ou são de outros anos. Escreva o dia da ação, se souber.',
+                // O campo que a pessoa escreveu não acompanha mais os marcados: a ajuda dele diz isso, e não de onde a sugestão viria.
+                descricaoEscrita: 'Foi você quem escreveu esta descrição: ela fica como está, mesmo que os arquivos marcados mudem. Para ir ao site, precisa de pelo menos 40 letras.',
+                dataEscrita: 'Foi você quem escreveu esta data: ela fica como está, mesmo que os arquivos marcados mudem.',
               }}
             />
           ) : (

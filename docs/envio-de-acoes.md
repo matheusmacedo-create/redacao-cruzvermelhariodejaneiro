@@ -292,9 +292,11 @@ para todos os marcados.
   Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)" marcada, e a ação do
   servidor recusa o lote sem ela (`confirmouRegistroReal`). A confirmação nasce desmarcada a cada
   vez que o painel abre, desmarca sozinha quando a pessoa marca ou desmarca um arquivo com o painel
-  aberto (vale para os arquivos daquele momento: `chaveDoLote`) e não vira campo da ficha. Na ficha,
-  o campo em que a pessoa mexeu fica como ela deixou, e os outros acompanham a sugestão
-  (`loteNoPainel`). O mesmo painel serve à
+  aberto (vale para os arquivos daquele momento: `chaveDoLote`), não volta sozinha se a pessoa
+  desfizer a mudança, e não vira campo da ficha. Na ficha, o campo que a pessoa escreveu fica como
+  ela deixou, e os outros acompanham a sugestão (`loteNoPainel`); o campo devolvido ao texto da
+  sugestão deixa de contar como escrito (`escreverNoLote`). No fim da rodada, o botão de abrir o
+  painel fica desligado até a página chegar de novo do servidor. O mesmo painel serve à
   Biblioteca e à triagem da coleta do WhatsApp (docs/acervo.md, "Só registros reais" e "Triagem da
   coleta").
 

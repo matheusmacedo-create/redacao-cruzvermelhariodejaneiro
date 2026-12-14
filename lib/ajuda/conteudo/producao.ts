@@ -867,7 +867,7 @@ const ACERVO: GuiaDaArea = {
         'Toque em “Mandar 12 para o acervo” (o número é o de arquivos que vão) e espere a barra chegar ao fim, sem fechar a tela.',
         'Quando terminar, toque em “Abrir o acervo”: cada arquivo está lá, privado. Para publicar uma foto no site, complete a ficha dela e toque em “Publicar no site”.',
       ],
-      dica: 'Marque juntos só os arquivos da mesma ação: a ficha é uma só. Se você marcar ou desmarcar um arquivo com a ficha aberta, a caixa da confirmação desmarca sozinha, e a descrição, a data e as palavras-chave em que você não mexeu acompanham os marcados (o que você escreveu fica): confira e marque de novo. Se algum arquivo não for, a lista do que falhou aparece junto do aviso. O original continua no Google Drive. Arquivo com mais de 60 MB não vai por aqui: o cartão avisa, e o original entra pela tela Acervo, em “Enviar arquivos”.',
+      dica: 'Marque juntos só os arquivos da mesma ação: a ficha é uma só. Se você marcar ou desmarcar um arquivo com a ficha aberta, a caixa da confirmação desmarca sozinha, e a descrição, a data e as palavras-chave em que você não mexeu acompanham os marcados (o que você escreveu fica): confira e marque de novo. Se algum arquivo não for, a lista do que falhou aparece no começo do bloco “Guardar no acervo”, junto do aviso. O original continua no Google Drive. Arquivo com mais de 60 MB não vai por aqui: o cartão avisa, e o original entra pela tela Acervo, em “Enviar arquivos”.',
       quem: 'Editores e administradores',
     },
     {
@@ -950,7 +950,7 @@ const ACERVO: GuiaDaArea = {
         'Escolha a coleção e toque em “Catalogar”.',
         'Toque em “Ver ficha”, ao lado do arquivo, e depois em “Editar ficha” para completar.',
       ],
-      dica: 'O acervo só guarda registros reais da filial. Arquivo da pasta “entrada/coleta” chegou pelo WhatsApp: ao ganhar ficha aqui, ele sai da fila da triagem. Se foi descartado na triagem, o Palácio avisa: desfaça o descarte e mande pela triagem.',
+      dica: 'O acervo só guarda registros reais da filial. Arquivo com “coleta_” no nome chegou pelo WhatsApp (fica na pasta “entrada/coleta” ou, depois de guardado, na pasta da coleção): ao ganhar ficha aqui, ele sai da fila da triagem. Se foi descartado na triagem, o Palácio avisa: desfaça o descarte e mande pela triagem.',
       quem: 'Editores e administradores',
     },
     {
@@ -970,7 +970,7 @@ const ACERVO: GuiaDaArea = {
         'Abra o cartão do item e toque em “Excluir”.',
         'Leia o aviso e toque em “Excluir” para confirmar. Não dá para desfazer.',
       ],
-      dica: 'Se o arquivo ainda está na caixa de entrada, ele sai junto. Se já está na pasta da coleção, continua lá e pode ganhar ficha de novo pela aba “Pastas do acervo”. Item que veio da triagem da coleta volta para a fila dela, em “Aguardando”.',
+      dica: 'Se o arquivo ainda está na caixa de entrada, ele sai junto. Se já está na pasta da coleção, continua lá e pode ganhar ficha de novo pela aba “Pastas do acervo”. Item que veio da triagem da coleta volta para a fila dela, em “Aguardando”: dá para mandar de novo por lá ou catalogar pela aba “Pastas do acervo”, e um caminho não cria uma segunda ficha depois do outro.',
       quem: 'Editores e administradores',
     },
     {
