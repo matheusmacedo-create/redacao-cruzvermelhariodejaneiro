@@ -1,6 +1,6 @@
 import type { MensagemRecebida } from './regras'
 import {
-  ARQUIVOS_POR_DIA, TENTATIVAS, TEXTO_ANOTADO, esperaDaTentativa, extensaoDaMidia, linhaDaPlanilha, motivoCurto, nomeDoArquivoDaColeta, respostasDoLote,
+  ARQUIVOS_POR_DIA, TENTATIVAS, erroDoTeto, TEXTO_ANOTADO, esperaDaTentativa, extensaoDaMidia, linhaDaPlanilha, motivoCurto, nomeDoArquivoDaColeta, respostasDoLote,
   telefoneNoLog, tipoNaMeta, type ConfigDaColeta, type EntradaNaPlanilha, type Saida,
 } from './coleta-regras'
 
@@ -110,7 +110,7 @@ export async function receber(portas: Portas, m: MensagemRecebida): Promise<{ lo
 
   const noDia = await portas.arquivosNoDia(numero, entrada.id)
   const guardado = noDia >= ARQUIVOS_POR_DIA
-    ? { ok: false as const, erro: `Passou do limite de ${ARQUIVOS_POR_DIA} arquivos por dia deste número: o arquivo não foi baixado.`, tentativas: 0 }
+    ? { ok: false as const, erro: erroDoTeto(), tentativas: 0 }
     : await guardarArquivo(portas, {
       midiaId: nova.midiaId, reserva: m.midia.endereco ?? null, mime: nova.mime,
       nome: (mime) => nomeDoArquivoDaColeta({ recebidoEm, telefone: numero, seq: entrada.seq, extensao: extensaoDaMidia(mime, m.midia?.nome ?? null, categoria) }),

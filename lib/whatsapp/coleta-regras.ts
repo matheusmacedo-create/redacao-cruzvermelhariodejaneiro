@@ -15,8 +15,21 @@ import type { Interativo, MensagemRecebida } from './regras'
 export type ConfigDaColeta = { ligado: boolean; pastaId: string; planilhaId: string; janelaSeg: number; piloto: string[] }
 
 export const JANELA_PADRAO_SEG = 30
-/** Teto por número em 24 h: acima disso, o arquivo não é baixado (o número é público). */
-export const ARQUIVOS_POR_DIA = 300
+/**
+ * Teto por número em 24 h: acima disso, o arquivo não é baixado na hora (o número é público). Era 300 até
+ * 14/12/2026, quando o mutirão do acervo mostrou que uma pessoa só manda mais do que isso num dia.
+ */
+export const ARQUIVOS_POR_DIA = 2000
+const INICIO_DO_ERRO_DO_TETO = 'Passou do limite de '
+/** O motivo gravado na entrada que parou no teto. */
+export const erroDoTeto = () => `${INICIO_DO_ERRO_DO_TETO}${ARQUIVOS_POR_DIA} arquivos por dia deste número: o arquivo não foi baixado.`
+/**
+ * A entrada parou no teto diário e ainda pode ser buscada: nunca foi tentada e o id da mídia está guardado.
+ * A rotina tenta de novo quando o número volta a ficar abaixo do teto.
+ */
+export function parouNoTeto(e: { status: string; tentativas: number; erro: string | null; midia_id: string | null }): boolean {
+  return e.status === 'erro' && e.tentativas === 0 && Boolean(e.midia_id) && (e.erro ?? '').startsWith(INICIO_DO_ERRO_DO_TETO)
+}
 /** O maior arquivo que a Meta entrega pela Cloud API é de 100 MB (documento); vídeo comum, 16 MB. */
 export const TAMANHO_MAXIMO_DA_COLETA = 100 * 1024 * 1024
 export const TENTATIVAS = 3
