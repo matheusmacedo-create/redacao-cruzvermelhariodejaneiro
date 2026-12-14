@@ -24,6 +24,7 @@
 
 import { escapar, montarPaginaDoSite, noDaOrganizacao, noDoSite, NOME_DO_SITE } from '@/lib/site/esqueleto'
 import { DADOS_DA_FILIAL } from '@/lib/site/juridico'
+import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import { FUNCAO_ORIGEM_DA_VISITA } from '@/lib/newsletter/origem-da-visita'
 import { ACEITE_UNICO_DA_ADESAO } from './estabelecimentos'
 import { VITRINE_DOS_MODELOS } from './modelos'
@@ -231,6 +232,14 @@ const CSS = `
 .cd-mapa-lista li{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.4}
 .cd-mapa-lista b{display:block;color:var(--ink)}
 .cd-mapa-lista span{color:#4a5568;font-size:15px}
+.cd-fotos{margin:28px 0 0}
+.cd-fotos h3{font-size:22px;line-height:1.25;margin:0 0 4px;color:var(--ink)}
+.cd-fotos-lista{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.cd-fotos-lista figure{margin:0;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cd-fotos-lista img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e8eef3}
+.cd-fotos-lista figcaption{padding:10px 14px 12px;font-size:16px;line-height:1.4}
+.cd-fotos-lista figcaption b{display:block;color:var(--ink)}
+.cd-fotos-lista figcaption span{color:#4a5568;font-size:15px}
 .cd-mapa-nota{font-size:14.5px;color:#4a5568;margin:12px 0 0;max-width:70ch}
 .cd-secao h3#participar{font-size:24px;line-height:1.2;margin:36px 0 12px;color:var(--ink)}
 .cd-passos{margin:0 0 24px;padding:0 0 0 22px;max-width:70ch;font-size:17px;line-height:1.6}
@@ -582,7 +591,12 @@ function secaoDaParticipacao(d: DadosDaCampanha): string {
         <p><button class="cd-botao cd-botao-vazado cd-mapa-abrir" type="button" data-cd-sede="${SEDE_NO_MAPA.lat},${SEDE_NO_MAPA.lng}">Abrir o mapa</button></p>
         <div class="cd-mapa-quadro" hidden></div>
         <p class="cd-mapa-nota" hidden>O mapa usa o OpenStreetMap. Ao abrir, o seu navegador busca as imagens do mapa nos servidores do OpenStreetMap e o programa do mapa em unpkg.com.</p>
-        <ul class="cd-mapa-lista" aria-label="Estabelecimentos no mapa"></ul>${formulario}
+        <ul class="cd-mapa-lista" aria-label="Estabelecimentos no mapa"></ul>
+        <div class="cd-fotos" hidden>
+          <h3>O cartaz na parede de quem participa</h3>
+          <p class="cd-mapa-nota">Fotos enviadas pelos próprios estabelecimentos, com autorização, e conferidas pela equipe antes de entrar aqui.</p>
+          <ul class="cd-fotos-lista"></ul>
+        </div>${formulario}
       </div>
     </section>`
 }
@@ -615,6 +629,19 @@ const SCRIPT_DA_PARTICIPACAO = `<script>
           nums.hidden=!j.participantes;vazio.hidden=pontos.length>0;
           lista.textContent='';
           pontos.slice(0,30).forEach(function(p){var li=document.createElement('li');li.appendChild(el('b',p.nome));li.appendChild(el('span',[p.bairro,p.cidade].filter(Boolean).join(', ')));lista.appendChild(li);});
+          // As fotos dos cartazes: só endereço https do Palácio entra como imagem; o nome e o lugar entram como texto.
+          var fotos=(j.fotos||[]).filter(function(x){return x&&typeof x.url==='string'&&x.url.indexOf(${JSON.stringify(`${ENDERECO_DO_PALACIO}/api/publico/campanha/foto/`)})===0;}),caixa=s.querySelector('.cd-fotos'),grade=s.querySelector('.cd-fotos-lista');
+          if(caixa&&grade){
+            grade.textContent='';
+            fotos.forEach(function(x){
+              var li=document.createElement('li'),fig=document.createElement('figure'),img=document.createElement('img'),leg=document.createElement('figcaption');
+              img.src=x.url;img.alt='Cartaz do desengasgo afixado em '+x.nome;img.loading='lazy';img.decoding='async';
+              if(x.largura&&x.altura){img.width=x.largura;img.height=x.altura;}
+              leg.appendChild(el('b',x.nome));if(x.lugar)leg.appendChild(el('span',x.lugar));
+              fig.appendChild(img);fig.appendChild(leg);li.appendChild(fig);grade.appendChild(li);
+            });
+            caixa.hidden=!fotos.length;
+          }
         }).catch(function(){});
       }
       carregar();

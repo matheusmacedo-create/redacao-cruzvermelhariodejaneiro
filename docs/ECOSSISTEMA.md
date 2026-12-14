@@ -74,7 +74,10 @@ banheiro, cada mesa) e cada lote de parceiro tem um código próprio, do mesmo f
 no mesmo caminho `c/`; da leitura ficam a hora, a peça, o tipo de aparelho e os toques
 na página, nada de quem leu (a política de privacidade do site descreve isso). Quem marca as ofertas é
 inscrito pela rota da newsletter, com a origem `desengasgo`. A política de
-privacidade do site também descreve esse cadastro e o mapa.
+privacidade do site também descreve esse cadastro e o mapa. O comprovante também recebe
+a foto do cartaz no lugar (`POST /api/publico/campanha/participante/<código>/foto`); a
+aprovada pela equipe aparece na página da campanha, servida por
+`GET /api/publico/campanha/foto/<id>`, e a política do site descreve o envio e a divulgação.
 
 ### 2.2 O Palácio copia do site
 

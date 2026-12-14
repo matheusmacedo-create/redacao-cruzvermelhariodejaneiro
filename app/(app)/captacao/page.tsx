@@ -20,6 +20,8 @@ import type { LeiturasNaTela } from '@/components/app/captacao/leituras'
 import { TETO_DE_VISITAS, lerQrs, lerVisitas } from '@/lib/captacao/qr-servidor'
 import { resumoDasVisitas } from '@/lib/captacao/qr'
 import type { EstabelecimentoNoBanco } from '@/lib/captacao/estabelecimentos'
+import type { FotoNoBanco } from '@/lib/captacao/fotos'
+import { lerFotosDoCartaz } from '@/lib/captacao/fotos-servidor'
 import { ehSituacaoDaProposta, resumir, type SlugDaCampanha } from '@/lib/captacao/regras'
 
 export const metadata = { title: tituloDaArea('/captacao') }
@@ -111,7 +113,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     }))
   } catch (causa) {
     console.error('[captacao] leitura:', causa instanceof Error ? causa.message : causa)
-    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos, cvrj_captacao_contato e cvrj_captacao_qr_rastreio, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
+    return <div>{cabecalho}<Card className="flex items-start gap-3 p-6"><TriangleAlert className="mt-0.5 size-5 text-warning-foreground" /><div><p className="font-medium">Não foi possível ler a campanha agora</p><p className="mt-1 text-sm text-muted-foreground">Tente de novo em instantes. Se persistir, confira se as migrações da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos, cvrj_captacao_contato, cvrj_captacao_qr_rastreio e cvrj_captacao_fotos, em supabase/migrations) já foram aplicadas neste banco.</p></div></Card></div>
   }
 
   // O número só da campanha (nunca o do Palácio): qual é e se o recebimento está ligado. Falha de rede não derruba a tela.
@@ -124,6 +126,15 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
     }
   } catch (causa) {
     console.warn('[captacao] número da campanha:', causa instanceof Error ? causa.message : causa)
+  }
+
+  // As fotos dos cartazes em conferência e as publicadas. Falha de leitura não derruba a tela: a aba sai sem elas.
+  let fotos: FotoNoBanco[] = []
+  try {
+    const casas = new Set(estabelecimentos.map((e) => e.id))
+    fotos = (await lerFotosDoCartaz(supabase as unknown as Parameters<typeof lerFotosDoCartaz>[0], workspaceId)).filter((f) => casas.has(f.estabelecimentoId))
+  } catch (causa) {
+    console.error('[captacao] fotos:', causa instanceof Error ? causa.message : causa)
   }
 
   const abaInicial: Aba = ehAba(aba) ? aba : 'resumo'
@@ -140,6 +151,7 @@ export default async function CaptacaoPage({ searchParams }: { searchParams: Pro
         aplicacoes={tudo.aplicacoes}
         propostas={propostas}
         estabelecimentos={estabelecimentos}
+        fotos={fotos}
         whatsapp={whatsapp}
         contato={contato}
         leituras={leituras}
