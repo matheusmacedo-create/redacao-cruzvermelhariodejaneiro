@@ -28,8 +28,14 @@ entram: ficam na Biblioteca, que é o material de trabalho. O que o sistema faz 
   arquivo (abaixo, "Triagem da coleta").
 
 A confirmação vale para os arquivos marcados naquele momento: se a pessoa marca ou desmarca um
-arquivo com o painel aberto, a caixa desmarca sozinha e os campos que ela não escreveu acompanham
-a sugestão nova. Cada lote é confirmado de novo.
+arquivo com o painel aberto, a caixa desmarca sozinha. Cada lote é confirmado de novo. O painel
+guarda para qual lote a caixa foi marcada (`chaveDoLote`: os arquivos, na ordem, e a ficha
+sugerida) e compara no render: no mesmo instante em que o lote muda, a caixa aparece desmarcada e
+o botão, desligado; e o envio confere de novo antes de chamar o servidor.
+
+A ficha da tela é a sugestão de agora com o que a pessoa escreveu por cima (`loteNoPainel`): o
+campo em que ela não mexeu acompanha a sugestão nova, e o campo em que ela mexeu fica como ela
+deixou, mesmo vazio e mesmo que o texto seja igual ao de alguma sugestão.
 
 **O que é barreira de verdade.** A caixa de confirmação é a barreira: é a pessoa que cataloga que
 responde por só mandar registro real. A trava por etiqueta da Biblioteca evita o engano mais
@@ -48,7 +54,9 @@ um passo de cada item, com a ficha completa.
    `entrada/redacao/AAAA-MM/<8 letras>-<nome>`. Limite: 2 GB por arquivo. Depois do envio,
    `registrarNoAcervo` confere que o arquivo chegou e cria a ficha, com tamanho, tipo e SHA-256
    (até 200 MB). O que entrou no bucket por fora (painel da Cloudflare, Cyberduck, rclone) é
-   catalogado na navegação por pastas, com "Catalogar" (`catalogarArquivoDoBucket`).
+   catalogado na navegação por pastas, com "Catalogar" (`catalogarArquivoDoBucket`). A cópia de
+   uma entrada da coleta que ficou em `entrada/coleta/` sem ficha também se cataloga ali, e a
+   ficha nasce com o id da entrada (abaixo, "Triagem da coleta").
    As fotos e os vídeos de um envio da equipe (link `/enviar` ou WhatsApp) entram pela tela do
    envio, com "Mandar para o acervo": vários de uma vez, com a ficha já preenchida
    (docs/envio-de-acoes.md §10). As fotos da Biblioteca e o que a coleta do WhatsApp recebeu entram
@@ -68,10 +76,11 @@ um passo de cada item, com a ficha completa.
    públicos do item, e a apresentação e as coleções são refeitas. O original continua no R2.
 6. **Excluir a ficha.** Só de item privado, e com a retirada do site terminada. Se o arquivo ainda está em `entrada/`, sai junto; se
    já está numa coleção, fica lá (a trava não deixa apagar antes de 30 dias). Se o item veio da
-   triagem da coleta, a entrada volta para a fila da triagem (`devolverAFilaDaColeta`): o original
-   continua no Google Drive e pode ser mandado de novo. A devolução é tentada três vezes; se o
-   banco recusar as três, a tela avisa que o arquivo não voltou para a fila e o id da entrada vai
-   para o log (abaixo, "Triagem da coleta").
+   coleta do WhatsApp (a ficha tem o id de uma entrada: `entradaDaColeta`, lido antes de apagar),
+   a entrada volta para a fila da triagem (`devolverAFilaDaColeta`): o original continua no Google
+   Drive e pode ser mandado de novo. A devolução é tentada três vezes; se o banco recusar as três,
+   a tela avisa que o item não voltou para a fila e o id da entrada vai para o log (abaixo,
+   "Triagem da coleta").
 
 ### O que a ficha precisa para ir ao site
 
@@ -145,7 +154,9 @@ acervo não publica nada: publicar no site é feito depois, foto a foto, na fich
   (2026)?" ("2026", "antiga" ou "sem resposta"), a legenda, quem enviou (o nome do perfil do
   WhatsApp e os quatro últimos dígitos do telefone) e quando chegou.
 - O botão no canto da imagem abre a foto maior (1280 px) ou o vídeo, para assistir: é com isso que
-  a pessoa decide se é registro real. A caixa do cartão marca o arquivo.
+  a pessoa decide se é registro real. A caixa do cartão marca o arquivo. O que sai da página (foi
+  para o acervo, foi descartado, outra pessoa decidiu) deixa de estar marcado: se voltar para a
+  fila na mesma visita, volta desmarcado.
 - **Mandar para o acervo** é o painel "Guardar no acervo" do envio e da Biblioteca
   (`components/app/envios/para-o-acervo.tsx`): uma ficha para todos os marcados, e só vai com a
   confirmação de registro real. Por isso a tela pede para marcar juntos só os arquivos da mesma ação.
@@ -183,17 +194,31 @@ e a marca na entrada não foi gravada, a fila conserta sozinha na leitura seguin
 ficha é marcada e sai da página.
 
 Se a criação da ficha esbarra em ficha repetida (23505), o servidor procura a ficha antes de marcar
-a entrada: a de mesmo id (outra pessoa mandou no mesmo instante) ou a que aponta para a mesma cópia
-na caixa de entrada (alguém catalogou a cópia à mão, em "Pastas do acervo"). Sem achar nenhuma, a
-entrada não é marcada e o arquivo entra na lista de falhas.
+a entrada: a de mesmo id (outra pessoa mandou no mesmo instante, ou catalogou à mão a cópia que
+tinha sobrado) ou, por defesa, a de outro id que aponta para a mesma cópia na caixa de entrada.
+Sem achar nenhuma, a entrada não é marcada e o arquivo entra na lista de falhas.
 
-Quando a rodada manda tudo o que havia na página, o aviso do resultado ("3 fotos foram para o
-acervo", com o atalho "Abrir o acervo") continua na tela: no lugar da fila vazia, ou no próprio
-painel quando a tela recua para a página anterior.
+**A cópia que sobrou.** Se a ficha falha depois da cópia, o arquivo fica em `entrada/coleta/` sem
+ficha, e a entrada continua na fila. Quem der ficha a essa cópia à mão, em "Pastas do acervo",
+cria a mesma ficha que a triagem criaria: `catalogarArquivoDoBucket` descobre a entrada pela chave
+(`idDaEntradaNaChave`), confere que ela é do espaço (`entradaDaColeta`), cria a ficha com o id da
+entrada e marca a entrada como `'acervo'`. Daí em diante a ligação é o id, esteja o arquivo na
+caixa de entrada ou numa coleção: a chave primária recusa a segunda ficha do mesmo arquivo, e
+excluir a ficha devolve a entrada à fila. Se a entrada foi descartada, "Catalogar" recusa: quem
+muda essa decisão é a triagem (desfazer o descarte e mandar por lá, com a confirmação).
+
+O aviso da rodada (o resumo "3 fotos foram para o acervo", o link "Abrir o acervo", com cara de
+botão e 44 px de altura, e a lista do que falhou: `AvisoDaRodadaNaTela`) fica no painel. Quando a fila esvazia, o painel sai da tela e o
+mesmo aviso aparece no cartão da fila vazia: a tela guarda uma cópia, que o painel atualiza a cada
+mudança (`aoMudarOAviso`: ao abrir o painel, no começo e no fim de cada rodada). A cópia é apagada
+quando um descarte termina e quando a fila volta a ter arquivos, para o aviso de uma rodada antiga
+não reaparecer. Quando a rodada manda tudo o que havia numa página que não é a primeira, a tela
+recua para a página anterior e o aviso continua no próprio painel.
 
 Excluir, na tela Acervo, a ficha de um item que veio da coleta devolve a entrada à fila. A entrada
-é a que tem o id da ficha ou, na ficha feita à mão sobre a cópia da caixa de entrada, a que está na
-chave do arquivo (`idDaEntradaNaChave`). A devolução é tentada três vezes. Se o banco recusar as
+é a que tem o id da ficha, criada pela triagem ou à mão sobre a cópia. A ação lê a entrada antes de
+apagar a ficha (`entradaDaColeta`): se o banco não responde, nada é excluído; se o item não veio
+da coleta, não há devolução nem aviso. A devolução é tentada três vezes. Se o banco recusar as
 três, a ficha já foi excluída e a entrada fica com `triagem = 'acervo'` sem ficha, fora das duas
 abas: a tela Acervo avisa a pessoa, e o log `[triagem] a entrada <id> não voltou para a fila` traz
 o id. O conserto é pôr `triagem`, `triado_em` e `triado_por` da entrada em nulo, com a autorização

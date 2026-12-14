@@ -93,15 +93,38 @@ igual(chaveDaColetaNoAcervo(foto), chaveDaColetaNoAcervo({ ...foto }), 'a mesma 
 igual(chaveDaColetaNoAcervo({ ...foto, recebido_em: '2027-01-01T02:59:59.000Z' }).chave.startsWith('entrada/coleta/2026-12/'), true, 'o mês da chave é o de São Paulo, não o de Greenwich')
 igual(chaveDaColetaNoAcervo({ ...foto, recebido_em: '' }).chave, `entrada/coleta/sem-data/${ID}-coleta_000123.jpg`, 'sem data, a chave não inventa um mês')
 igual([nomeDaEntrada(foto), chaveDaColetaNoAcervo(foto).chave].some((t) => t.includes(TELEFONE) || t.includes(TELEFONE.slice(-8))), false, 'nem o nome nem a chave levam o telefone')
-// A ficha feita à mão sobre a cópia da caixa de entrada não tem o id da entrada: é a chave que diz qual entrada volta para a fila.
+// A cópia que ficou na caixa de entrada sem ficha e é catalogada à mão: é a chave que diz de qual entrada ela é.
 igual(idDaEntradaNaChave(chaveDaColetaNoAcervo(foto).chave), ID, 'a chave da cópia na caixa de entrada traz o id da entrada')
 igual(idDaEntradaNaChave(chaveDaColetaNoAcervo({ ...foto, id: ID.toUpperCase() }).chave), ID, 'o id sai da chave em minúsculas')
 igual(idDaEntradaNaChave(chaveDaColetaNoAcervo({ ...foto, recebido_em: '' }).chave), ID, 'vale também para a chave sem data')
-igual(
-  [`fotos/2026/${ID}-coleta_000123.jpg`, `entrada/biblioteca/2026-12/${ID}-foto.jpg`, `entrada/redacao/2026-12/0b6f2c1e-foto.jpg`, `entrada/coleta/2026-12/${ID}`, `entrada/coleta/2026-12/${ID}-`, `entrada/coleta/2026-12/sub/${ID}-foto.jpg`, `entrada/coleta/2026-12/${ID.slice(0, 35)}-foto.jpg`, `x/entrada/coleta/2026-12/${ID}-foto.jpg`, '', null, undefined].map((c) => idDaEntradaNaChave(c)),
-  [null, null, null, null, null, null, null, null, null, null, null],
-  'chave de coleção, de outra caixa de entrada, sem nome, em subpasta ou com id malformado não é de entrada da coleta',
-)
+igual(idDaEntradaNaChave(`entrada/coleta/2026-12/${ID}-a`), ID, 'basta um caractere de nome depois do id')
+// Cada uma destas tem de dar `null` de verdade (e não `undefined`): por isso a comparação é uma a uma, com ===.
+const CHAVES_QUE_NAO_SAO_DA_COLETA: [string | null | undefined, string][] = [
+  [`fotos/2026/${ID}-coleta_000123.jpg`, 'pasta de coleção'],
+  [`fotos/2026/0b6f2c1e-${ID}-coleta_000123.jpg`, 'pasta de coleção, depois de "Guardar na coleção"'],
+  [`entrada/biblioteca/2026-12/${ID}-foto.jpg`, 'caixa de entrada da Biblioteca'],
+  [`entrada/redacao/2026-12/0b6f2c1e-foto.jpg`, 'caixa de entrada do envio'],
+  [`entrada/coleta-x/2026-12/${ID}-foto.jpg`, 'pasta com nome parecido'],
+  [`ENTRADA/COLETA/2026-12/${ID}-foto.jpg`, 'a mesma pasta em maiúsculas'],
+  [`x/entrada/coleta/2026-12/${ID}-foto.jpg`, 'pasta antes de entrada/'],
+  [` entrada/coleta/2026-12/${ID}-foto.jpg `, 'espaço em volta da chave'],
+  [`entrada/coleta/${ID}-foto.jpg`, 'sem a pasta do mês'],
+  [`entrada/coleta//${ID}-foto.jpg`, 'pasta do mês vazia'],
+  [`entrada/coleta/2026-12/sub/${ID}-foto.jpg`, 'em subpasta do mês'],
+  [`entrada/coleta/2026-12/${ID}-pasta/arquivo.jpg`, 'pasta depois do id'],
+  [`entrada/coleta/2026-12/${ID}`, 'sem o traço e o nome'],
+  [`entrada/coleta/2026-12/${ID}-`, 'sem o nome'],
+  [`entrada/coleta/2026-12/${ID}_foto.jpg`, 'sublinhado no lugar do traço'],
+  [`entrada/coleta/2026-12/${ID.slice(0, 35)}-foto.jpg`, 'id com um caractere a menos'],
+  [`entrada/coleta/2026-12/${ID}0-foto.jpg`, 'id com um caractere a mais'],
+  [`entrada/coleta/2026-12/0${ID}-foto.jpg`, 'primeiro grupo do id com 9 caracteres'],
+  [`entrada/coleta/2026-12/${ID.replace('0b6f', '0g6f')}-foto.jpg`, 'letra que não é hexadecimal no id'],
+  [`entrada/coleta/2026-12/${ID.replaceAll('-', '')}-foto.jpg`, 'id sem os traços'],
+  ['', 'chave vazia'],
+  [null, 'chave nula'],
+  [undefined, 'sem chave'],
+]
+for (const [chave, rotulo] of CHAVES_QUE_NAO_SAO_DA_COLETA) igual(idDaEntradaNaChave(chave) === null, true, `não é cópia de entrada da coleta: ${rotulo}`)
 
 // ------------------------------------------------------------------ a ficha inicial
 

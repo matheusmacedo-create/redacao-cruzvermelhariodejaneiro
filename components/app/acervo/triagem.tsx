@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { ArrowDown, ChevronLeft, ChevronRight, Film, ImageOff, Info, Loader2, Maximize2, Play, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ParaOAcervo } from '@/components/app/envios/para-o-acervo'
+import { AvisoDaRodadaNaTela, ParaOAcervo, SEM_AVISO, type AvisoDaRodada } from '@/components/app/envios/para-o-acervo'
 import { Dialogo, FALHA_DE_REDE, OCUPADO_SEM_PERDER_FOCO, RegiaoDeRecados, Rodape, useRecado } from '@/components/app/transparencia/comum'
 import { descartarDaColeta, desfazerDescarte, mandarDaColetaAoAcervo } from '@/app/actions/acervo-triagem'
 import { AVISO_DA_TRIAGEM, loteDaColeta, type EntradaNaTela, type SeloDoAno } from '@/lib/acervo/triagem-regras'
@@ -219,11 +219,28 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
   const [confirmando, setConfirmando] = useState(false)
   const [desfazendo, setDesfazendo] = useState<string | null>(null)
   const [recado, setRecado] = useRecado()
-  // O resumo da última rodada que mandou arquivos para o acervo. O painel "Guardar no acervo" mostra o
-  // próprio aviso, mas sai da tela quando a fila esvazia: aí é este que fica, com o caminho para o acervo.
-  const [mandado, setMandado] = useState('')
+  // A cópia do aviso do painel "Guardar no acervo": o que foi na última rodada e o que falhou. O painel
+  // mostra o dele, mas sai da tela quando a fila esvazia: aí é esta cópia que aparece, no cartão da fila
+  // vazia. O painel avisa a cada vez que o aviso dele muda (ao abrir, no começo e no fim de cada rodada).
+  const [aviso, setAviso] = useState<AvisoDaRodada>(SEM_AVISO)
   const decidir = useRef<HTMLElement>(null)
   const naFila = vista === 'fila'
+  const temEntradas = entradas.length > 0
+
+  // A lista da página chegou de novo do servidor: o estado que depende dela é acertado aqui, durante o
+  // render (e não num efeito), para a tela nunca ser pintada com o estado da lista de antes.
+  const [entradasDeAntes, setEntradasDeAntes] = useState(entradas)
+  if (entradasDeAntes !== entradas) {
+    setEntradasDeAntes(entradas)
+    // A fila voltou a ter arquivos: o painel entra de novo na tela, sem aviso nenhum, e a cópia daqui também
+    // recomeça. Sem isso, o aviso de uma rodada antiga reapareceria quando a fila esvaziasse outra vez.
+    if (temEntradas && !entradasDeAntes.length) setAviso(SEM_AVISO)
+    // O que saiu da página (foi para o acervo, foi descartado, outra pessoa decidiu) deixa de estar marcado:
+    // se o arquivo voltar para a fila nesta mesma visita, volta desmarcado.
+    const naPagina = new Set(entradas.map((e) => e.id))
+    const ficam = [...marcados].filter((entradaId) => naPagina.has(entradaId))
+    if (ficam.length !== marcados.size) setMarcados(new Set(ficam))
+  }
 
   // Só o que ainda está na página: o que já foi decidido saiu da lista e deixa de contar.
   const escolhidas = useMemo(() => entradas.filter((e) => marcados.has(e.id)), [entradas, marcados])
@@ -276,14 +293,9 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
         </Link>
       </nav>
 
-      {!entradas.length ? (
+      {!temEntradas ? (
         <Card className="flex flex-col gap-3 p-6 text-sm text-muted-foreground">
-          {naFila && mandado && (
-            <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-emerald-900" role="status">
-              {mandado} Para publicar uma foto no site, falta escrever o texto alternativo dela na ficha.{' '}
-              <Link href="/acervo" className="font-semibold underline underline-offset-4">Abrir o acervo</Link>
-            </p>
-          )}
+          {naFila && <AvisoDaRodadaNaTela aviso={aviso} />}
           {naFila && aguardando > 0 ? (
             <>
               <p>A fila mudou enquanto esta página abria.</p>
@@ -372,7 +384,7 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
         </nav>
       )}
 
-      {naFila && entradas.length > 0 && (
+      {naFila && temEntradas && (
         <section ref={decidir} tabIndex={-1} aria-labelledby={`${id}-decidir`} className="flex scroll-mt-4 flex-col gap-4 outline-none">
           {/* Um parágrafo, e não um título: os dois blocos de baixo ("Guardar no acervo" e "Descartar") já são os títulos deste nível. */}
           <div className="flex flex-col gap-1">
@@ -387,7 +399,7 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
           {configurado ? (
             <ParaOAcervo
               onde="coleta"
-              aoTerminar={setMandado}
+              aoMudarOAviso={setAviso}
               mandarUm={mandarDaColetaAoAcervo}
               marcados={marcadosDoPainel}
               acervo={{ inicial, conferirImagem: true }}
@@ -432,7 +444,7 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
             setConfirmando(false)
             setMarcados(new Set())
             // O aviso da rodada anterior não volta a aparecer se for este descarte que esvaziar a fila.
-            setMandado('')
+            setAviso(SEM_AVISO)
             setRecado({
               tipo: 'ok',
               texto: n === 0

@@ -13,7 +13,7 @@ import { bucketDoAcervo } from './dados'
 import { cortar, lerItem } from './regras'
 import {
   DECISOES_POR_VEZ, ENTRADAS_POR_PAGINA, LARGURA_DA_AMPLIADA, LARGURA_DA_MINIATURA, TAMANHO_DA_COLETA_PARA_O_ACERVO, TAMANHO_PARA_MINIATURA, TRIAGEM_SEM_BANCO,
-  categoriaDaEntrada, chaveDaColetaNoAcervo, colecaoDaEntrada, faixaDeBytes, faltaAMigracaoDaTriagem, idDaEntradaNaChave, impedimentoDaTriagem, nomeDaEntrada, paginaValida, temMiniatura, temVideo,
+  categoriaDaEntrada, chaveDaColetaNoAcervo, colecaoDaEntrada, faixaDeBytes, faltaAMigracaoDaTriagem, impedimentoDaTriagem, nomeDaEntrada, paginaValida, temMiniatura, temVideo,
   tipoDaEntrada, tipoDoVideo,
   type EntradaDaColeta,
 } from './triagem-regras'
@@ -71,14 +71,32 @@ async function comFichaNoAcervo(admin: Admin, workspaceId: string, ids: string[]
 }
 
 /**
- * A ficha foi criada e a marca na entrada falhou (o servidor caiu entre uma coisa e outra): a
- * entrada com ficha é marcada agora. Melhor esforço: a ficha é a verdade.
+ * A entrada que tem ficha no acervo é marcada 'acervo' e sai da fila: logo depois de a ficha nascer
+ * (pela triagem, ou à mão sobre a cópia da entrada, em app/actions/acervo.ts) e quando a marca tinha
+ * falhado da outra vez (o servidor caiu entre uma coisa e outra). Melhor esforço: a ficha é a verdade,
+ * e a fila marca de novo ao abrir.
  */
-async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: string[], ator: string | null): Promise<void> {
+export async function marcarNoAcervo(admin: Admin, workspaceId: string, ids: string[], ator: string | null): Promise<void> {
   if (!ids.length) return
   const { error } = await admin.from('acervo_coleta_entradas').update({ triagem: 'acervo', triado_em: new Date().toISOString(), ...(ator ? { triado_por: ator } : {}) })
     .eq('workspace_id', workspaceId).in('id', ids)
   if (error) log('a entrada com ficha não foi marcada', error.code)
+}
+
+/**
+ * A entrada da coleta que tem este id, neste espaço. É pelo id que a ficha do acervo se liga à
+ * entrada (acervo_coleta_entradas.id = acervo_itens.id): quem vai criar ou excluir uma ficha pergunta
+ * aqui se o arquivo veio da coleta. `null`: não há entrada com esse id, ou a triagem ainda não está
+ * no banco. Lança quando o banco não respondeu: sem saber, quem chama não mexe na ficha.
+ */
+export async function entradaDaColeta(admin: Admin, workspaceId: string, id: string | null | undefined): Promise<{ id: string; triagem: string | null } | null> {
+  if (typeof id !== 'string' || !UUID.test(id)) return null
+  const { data, error } = await admin.from('acervo_coleta_entradas').select('id, triagem').eq('workspace_id', workspaceId).eq('id', id).maybeSingle()
+  if (faltaAMigracaoDaTriagem(error)) return null
+  if (error) throw new Error('Não foi possível conferir o acervo agora. Tente de novo.')
+  if (!data) return null
+  const linha = data as unknown as { id: string; triagem: string | null }
+  return { id: linha.id, triagem: linha.triagem ?? null }
 }
 
 // ------------------------------------------------------------------ leitura
@@ -250,10 +268,10 @@ export async function mandarEntradaAoAcervo(admin: Admin, p: { workspaceId: stri
     return { itemId: entrada.id }
   }
   if (error.code !== '23505') throw new Error(`${nome}: não foi possível criar a ficha no acervo.`)
-  // 23505: o arquivo já tem ficha. Ou outra pessoa mandou a mesma entrada no mesmo instante (a ficha tem
-  // o id da entrada), ou a cópia que sobrou de uma tentativa anterior foi catalogada à mão em "Pastas do
-  // acervo" (a ficha tem outro id, e a mesma chave). Sem achar a ficha, a entrada NÃO é marcada: ela
-  // sairia da fila sem estar no acervo.
+  // 23505: o arquivo já tem ficha. Outra pessoa mandou a mesma entrada no mesmo instante, ou catalogou à
+  // mão a cópia que sobrou de uma tentativa anterior: nos dois casos a ficha tem o id da entrada. A busca
+  // pela chave é para a ficha feita à mão quando a triagem ainda não estava no banco (ela tem outro id).
+  // Sem achar a ficha, a entrada NÃO é marcada: ela sairia da fila sem estar no acervo.
   const { data: daEntrada } = await admin.from('acervo_itens').select('id').eq('id', entrada.id).maybeSingle()
   const { data: daCopia } = daEntrada ? { data: null } : await admin.from('acervo_itens').select('id').eq('workspace_id', ws).eq('chave_r2', chave).maybeSingle()
   const ficha = (daEntrada ?? daCopia) as { id: string } | null
@@ -302,25 +320,24 @@ const PAUSA_ENTRE_TENTATIVAS_MS = 400
 /**
  * A ficha de um item que veio da coleta foi excluída do acervo: a entrada volta para a fila da
  * triagem (como o arquivo do envio e o da Biblioteca, que podem ser mandados de novo). A entrada é a
- * que tem o id da ficha e, quando a ficha foi feita à mão sobre a cópia que estava na caixa de
- * entrada, a que está na chave do arquivo (idDaEntradaNaChave). Para os outros itens não acha linha
- * nenhuma, e sem a migração da triagem não há o que devolver: nos dois casos responde `true`.
+ * que tem o id da ficha, esteja o arquivo na caixa de entrada ou já numa coleção. Quem chama confere
+ * antes, com entradaDaColeta, que a ficha é de uma entrada; chamada para outro item, não acha linha
+ * nenhuma e responde `true`, como sem a migração da triagem (não há o que devolver).
  *
- * Nunca lança. `false`: a entrada devia ter voltado e o banco recusou as três tentativas. A ficha já
- * foi excluída, e a entrada ficou marcada 'acervo' sem ficha — fora da fila e das descartadas. Quem
- * chama avisa a pessoa, e o id vai para o log (é um UUID, não é dado pessoal) para alguém consertar.
+ * Nunca lança. `false`: o banco recusou as três tentativas. A ficha já foi excluída, e a entrada ficou
+ * marcada 'acervo' sem ficha — fora da fila e das descartadas. Quem chama avisa a pessoa, e o id vai
+ * para o log (é um UUID, não é dado pessoal) para alguém consertar.
  */
-export async function devolverAFilaDaColeta(admin: Admin, workspaceId: string, item: { id: string; chave?: string | null }): Promise<boolean> {
-  const ids = [...new Set([item.id, idDaEntradaNaChave(item.chave)].filter((id): id is string => typeof id === 'string' && UUID.test(id)))]
-  if (!ids.length) return true
+export async function devolverAFilaDaColeta(admin: Admin, workspaceId: string, fichaId: string): Promise<boolean> {
+  if (typeof fichaId !== 'string' || !UUID.test(fichaId)) return true
   for (let tentativa = 1; tentativa <= TENTATIVAS_DE_DEVOLVER; tentativa++) {
     try {
       const { error } = await admin.from('acervo_coleta_entradas').update({ triagem: null, triado_em: null, triado_por: null })
-        .eq('workspace_id', workspaceId).eq('triagem', 'acervo').in('id', ids)
+        .eq('workspace_id', workspaceId).eq('triagem', 'acervo').eq('id', fichaId)
       if (!error || faltaAMigracaoDaTriagem(error)) return true
-      log(`a entrada ${ids.join(' ou ')} não voltou para a fila (tentativa ${tentativa} de ${TENTATIVAS_DE_DEVOLVER})`, error.code)
+      log(`a entrada ${fichaId} não voltou para a fila (tentativa ${tentativa} de ${TENTATIVAS_DE_DEVOLVER})`, error.code)
     } catch (causa) {
-      log(`a entrada ${ids.join(' ou ')} não voltou para a fila (tentativa ${tentativa} de ${TENTATIVAS_DE_DEVOLVER})`, causa)
+      log(`a entrada ${fichaId} não voltou para a fila (tentativa ${tentativa} de ${TENTATIVAS_DE_DEVOLVER})`, causa)
     }
     if (tentativa < TENTATIVAS_DE_DEVOLVER) await new Promise((seguir) => setTimeout(seguir, PAUSA_ENTRE_TENTATIVAS_MS * tentativa))
   }

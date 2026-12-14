@@ -4,8 +4,9 @@
  */
 import { faltaParaPublicar, lerItem } from '../lib/acervo/regras'
 import {
-  CONFIRMACAO_DE_REGISTRO_REAL, FALTA_CONFIRMAR_REGISTRO_REAL, IMPEDIMENTO_DE_ILUSTRACAO, TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, colecaoDaCategoria,
-  confirmouRegistroReal, ehIlustracaoOuIA, fichaDoArquivo, impedimentoDaBiblioteca, loteAoAbrir, loteDaBiblioteca, loteInicial, resumoDoLote, tituloDoItemDoEnvio,
+  CAMPOS_DO_LOTE, CONFIRMACAO_DE_REGISTRO_REAL, FALTA_CONFIRMAR_REGISTRO_REAL, IMPEDIMENTO_DE_ILUSTRACAO, TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, chaveDaCopiaNoAcervo, chaveDoLote, colecaoDaCategoria,
+  confirmouRegistroReal, ehIlustracaoOuIA, fichaDoArquivo, impedimentoDaBiblioteca, loteDaBiblioteca, loteInicial, loteNoPainel, resumoDoLote, tituloDoItemDoEnvio,
+  type LoteParaOAcervo,
 } from '../lib/envios/acervo'
 import { ETIQUETA_DE_IA } from '../lib/ia/etiqueta'
 
@@ -95,14 +96,44 @@ igual(FALTA_CONFIRMAR_REGISTRO_REAL.includes('Cruz Vermelha Brasileira Rio de Ja
 // A ficha continua a mesma: a confirmação não vira campo do item.
 igual(Object.keys(fichaDoArquivo({ ...lote, registroReal: true }, { colecao: 'fotos', categoria: 'foto', posicao: 1, total: 1 })).includes('registroReal'), false, 'a confirmação não vai para a ficha do item')
 
-// Ao abrir o painel: o que a pessoa não mexeu acompanha a sugestão nova; o que ela escreveu fica; a confirmação volta a zero.
+// A ficha do painel: a sugestão de agora, com o que a pessoa escreveu por cima. Conta o campo mexido, e não o valor.
 const antes = { ...loteDaBiblioteca(), descricao: 'Legenda da primeira foto', data: '2026-12-10', palavrasChave: 'acervo-2026' }
 const agora = { ...loteDaBiblioteca(), descricao: 'Legenda da outra ação', data: '', palavrasChave: '' }
-igual(loteAoAbrir({ ...antes, titulo: 'Ação na Central', registroReal: true }, antes, agora),
-  { ...agora, titulo: 'Ação na Central', registroReal: false }, 'ao abrir: título escrito fica, sugestões não mexidas acompanham, confirmação desmarca')
-igual(loteAoAbrir({ ...antes, descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }, antes, agora).descricao, 'Texto que a pessoa escreveu', 'ao abrir: a descrição que a pessoa escreveu não é trocada pela legenda nova')
-igual(loteAoAbrir({ ...antes, descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }, antes, agora).data, '2026-11-02', 'ao abrir: a data que a pessoa escolheu fica')
-igual(loteAoAbrir({ ...lote, registroReal: true }, lote, lote), { ...lote, registroReal: false }, 'ao abrir com a mesma sugestão (envio e Biblioteca), só a confirmação muda')
+igual(loteNoPainel(antes, {}), antes, 'sem nada escrito, a ficha é a sugestão')
+igual(loteNoPainel(agora, { titulo: 'Ação na Central' }), { ...agora, titulo: 'Ação na Central' }, 'o título escrito fica, e os campos não mexidos acompanham a sugestão nova')
+igual(loteNoPainel(agora, { descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }), { ...agora, descricao: 'Texto que a pessoa escreveu', data: '2026-11-02' }, 'a descrição e a data que a pessoa escreveu não são trocadas pela sugestão nova')
+// A data escrita à mão é igual à de uma sugestão do caminho: continua sendo o que a pessoa escreveu.
+const sugestaoDeUmDia = { ...loteDaBiblioteca(), data: '2026-12-10' }
+const sugestaoSemData = { ...loteDaBiblioteca(), data: '' }
+igual([sugestaoSemData, sugestaoDeUmDia, sugestaoSemData].map((s) => loteNoPainel(s, { data: '2026-12-10' }).data), ['2026-12-10', '2026-12-10', '2026-12-10'],
+  'a data escrita fica mesmo quando coincide com uma sugestão e a sugestão muda depois')
+igual(loteNoPainel(antes, { palavrasChave: '', descricao: '' }), { ...antes, palavrasChave: '', descricao: '' }, 'o campo que a pessoa apagou fica vazio: a sugestão não volta')
+igual(loteNoPainel({ ...lote, registroReal: true }, { titulo: 'Outro título' }).registroReal, false, 'a ficha do painel sai sempre sem a confirmação de registro real')
+igual(loteNoPainel(lote, { titulo: undefined }).titulo, lote.titulo, 'campo sem texto escrito não conta como mexido')
+const sugestaoIntacta = { ...antes }
+loteNoPainel(sugestaoIntacta, { titulo: 'x', data: '' })
+igual(sugestaoIntacta, antes, 'a sugestão não é alterada')
+igual([...CAMPOS_DO_LOTE].sort(), Object.keys(loteDaBiblioteca()).filter((campo) => campo !== 'registroReal').sort(), 'os campos do lote são todos os da ficha, menos a confirmação')
+
+// A confirmação de registro real é dada para um lote: os arquivos, na ordem, e a ficha sugerida para eles.
+const A = '1f0c2d9a-3b4c-4d5e-8f60-718293a4b5c6'
+const B = '2a1b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const chave = chaveDoLote([A, B], antes)
+igual(chaveDoLote([A, B], { ...antes }), chave, 'os mesmos arquivos e a mesma sugestão, em objetos novos (depois de um refresh), são o mesmo lote')
+igual(chaveDoLote([A, B], { palavrasChave: antes.palavrasChave, registroReal: false, credito: antes.credito, autoria: antes.autoria, local: antes.local, data: antes.data, descricao: antes.descricao, titulo: antes.titulo }), chave,
+  'a ordem dos campos no objeto não muda o lote')
+igual(chaveDoLote([A, B], { ...antes, registroReal: true }), chave, 'a confirmação não faz parte da identidade do lote')
+const outrosLotes: [string, string][] = [
+  [chaveDoLote([A], antes), 'um arquivo a menos'],
+  [chaveDoLote([A, B, '3b2c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e'], antes), 'um arquivo a mais'],
+  [chaveDoLote([B, A], antes), 'os mesmos arquivos em outra ordem'],
+  [chaveDoLote([`${A} ${B}`], antes), 'dois ids colados num só'],
+  [chaveDoLote([], antes), 'nenhum arquivo'],
+  [chaveDoLote([A, B], agora), 'outra sugestão'],
+  ...CAMPOS_DO_LOTE.map((campo): [string, string] => [chaveDoLote([A, B], { ...antes, [campo]: `${antes[campo]}x` } as LoteParaOAcervo), `a sugestão mudou em ${campo}`]),
+]
+for (const [outra, rotulo] of outrosLotes) igual(outra === chave, false, `é outro lote: ${rotulo}`)
+igual(new Set(outrosLotes.map(([outra]) => outra)).size, outrosLotes.length, 'cada lote diferente tem a sua chave')
 
 if (falhas) { console.error(`\n${falhas} falha(s).`); process.exit(1) }
 console.log('Envio para o acervo: tudo certo.')

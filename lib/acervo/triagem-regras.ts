@@ -172,12 +172,13 @@ export function chaveDaColetaNoAcervo(e: Pick<EntradaDaColeta, 'id' | 'seq' | 'r
 
 /**
  * O id da entrada da coleta que está na chave de uma cópia ainda na caixa de entrada
- * (entrada/coleta/AAAA-MM/<id>-<nome>); null para qualquer outra chave. Serve para a ficha que não
- * tem o id da entrada (a cópia catalogada à mão em "Pastas do acervo"): excluída essa ficha, é pela
- * chave que se sabe qual entrada volta para a fila.
+ * (entrada/coleta/AAAA-MM/<id>-<nome>); null para qualquer outra chave. Serve para a cópia que ficou
+ * sem ficha e é catalogada à mão em "Pastas do acervo": é pela chave que se sabe de qual entrada ela
+ * é, para a ficha nascer com o id da entrada (app/actions/acervo.ts, catalogarArquivoDoBucket).
+ * A pasta vale como está escrita (no bucket, maiúscula é outra pasta); o id sai em minúsculas.
  */
 export function idDaEntradaNaChave(chave: string | null | undefined): string | null {
-  return /^entrada\/coleta\/[^/]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})-[^/]+$/i.exec(String(chave ?? ''))?.[1]?.toLowerCase() ?? null
+  return /^entrada\/coleta\/[^/]+\/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})-[^/]+$/.exec(String(chave ?? ''))?.[1]?.toLowerCase() ?? null
 }
 
 // ------------------------------------------------------------------ a ficha

@@ -91,17 +91,41 @@ export function loteInicial(envio: EnvioParaOAcervo): LoteParaOAcervo {
   }
 }
 
-const CAMPOS_ESCRITOS = ['titulo', 'descricao', 'data', 'local', 'autoria', 'credito', 'palavrasChave'] as const
+/** Os campos da ficha do lote que a pessoa escreve. A confirmação de registro real não é um deles. */
+export const CAMPOS_DO_LOTE = ['titulo', 'descricao', 'data', 'local', 'autoria', 'credito', 'palavrasChave'] as const
+export type CampoDoLote = (typeof CAMPOS_DO_LOTE)[number]
+
+/** O que a pessoa escreveu no painel, campo a campo. Campo que não está aqui: ela não mexeu nele. */
+export type EscritoNoLote = Partial<Record<CampoDoLote, string>>
 
 /**
- * A ficha na hora em que o painel abre. O campo que a pessoa não mexeu acompanha a sugestão de agora
- * (na triagem da coleta ela muda com os arquivos marcados); o que ela escreveu fica como está.
- * A confirmação de registro real nunca atravessa de uma abertura para a outra: cada lote é confirmado.
+ * A ficha que o painel mostra e manda: a sugestão de agora, com o que a pessoa escreveu por cima.
+ * O campo em que ela não mexeu acompanha a sugestão (na triagem da coleta ela muda com os arquivos
+ * marcados). O campo em que ela mexeu fica como ela deixou: mesmo vazio, e mesmo que o texto seja
+ * igual ao de alguma sugestão. Por isso o que conta é o campo ter sido mexido, e não o valor dele.
+ *
+ * Sai sempre sem a confirmação de registro real: ela é dada para um lote (chaveDoLote), e não mora
+ * na ficha.
  */
-export function loteAoAbrir(atual: LoteParaOAcervo, sugeridoAntes: LoteParaOAcervo, sugeridoAgora: LoteParaOAcervo): LoteParaOAcervo {
-  const lote: LoteParaOAcervo = { ...atual, registroReal: false }
-  for (const campo of CAMPOS_ESCRITOS) if (atual[campo] === sugeridoAntes[campo]) lote[campo] = sugeridoAgora[campo]
+export function loteNoPainel(sugestao: LoteParaOAcervo, escrito: EscritoNoLote): LoteParaOAcervo {
+  const lote: LoteParaOAcervo = { ...sugestao, registroReal: false }
+  for (const campo of CAMPOS_DO_LOTE) {
+    const texto = escrito[campo]
+    if (typeof texto === 'string') lote[campo] = texto
+  }
   return lote
+}
+
+/**
+ * A identidade do lote que está no painel: os arquivos, na ordem, e a ficha sugerida para eles.
+ * A caixa de registro real é marcada PARA esta chave. Entrou ou saiu um arquivo, ou a sugestão
+ * mudou, a chave é outra: a confirmação dada para o lote de antes não vale para este.
+ *
+ * Compara o conteúdo, e não os objetos: o router.refresh() entrega objetos novos com os mesmos
+ * dados, e isso não pode desmarcar a caixa. O que a pessoa escreve na ficha não entra na chave.
+ */
+export function chaveDoLote(ids: readonly string[], sugestao: LoteParaOAcervo): string {
+  return JSON.stringify([ids, CAMPOS_DO_LOTE.map((campo) => sugestao[campo])])
 }
 
 /**

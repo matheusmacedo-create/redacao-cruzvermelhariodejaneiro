@@ -1,13 +1,18 @@
 'use client'
 
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Landmark, Loader2, TriangleAlert } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { ARQUIVOS_POR_LOTE, CONFIRMACAO_DE_REGISTRO_REAL, loteAoAbrir, resumoDoLote, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { Button, buttonVariants } from '@/components/ui/button'
+import { ARQUIVOS_POR_LOTE, CONFIRMACAO_DE_REGISTRO_REAL, chaveDoLote, loteNoPainel, resumoDoLote, type CampoDoLote, type EscritoNoLote, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { cn } from '@/lib/utils'
 
 export type AcervoDoEnvio = { inicial: LoteParaOAcervo; conferirImagem: boolean }
+
+/** O que o painel diz da última rodada: o resumo do que foi ("3 fotos foram para o acervo.") e o que falhou. */
+export type AvisoDaRodada = { resumo: string; falhas: string[] }
+export const SEM_AVISO: AvisoDaRodada = { resumo: '', falhas: [] }
 
 const campo = 'min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
@@ -29,6 +34,33 @@ const TEXTOS_DO_ENVIO = {
 }
 
 /**
+ * O aviso da rodada na tela: o que foi, com o caminho para o acervo num link de 44 px de altura, e a lista do que
+ * falhou. É o mesmo no painel e no cartão da fila vazia da triagem da coleta, que fica no lugar do painel
+ * quando a fila esvazia.
+ */
+export function AvisoDaRodadaNaTela({ aviso }: { aviso: AvisoDaRodada }) {
+  if (!aviso.resumo && !aviso.falhas.length) return null
+  return (
+    <div className="flex flex-col gap-2">
+      {aviso.resumo && (
+        <>
+          <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
+            {aviso.resumo} Para publicar uma foto no site, falta escrever o texto alternativo dela na ficha.
+          </p>
+          {/* Um link com cara de botão, e não o Button: o Button daria ao link o papel de botão, e isto é navegação. */}
+          <Link href="/acervo" className={cn(buttonVariants({ variant: 'outline' }), 'h-11 w-full text-foreground sm:w-fit')}>Abrir o acervo</Link>
+        </>
+      )}
+      {aviso.falhas.length > 0 && (
+        <ul className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+          {aviso.falhas.map((f, n) => <li key={n}>{f}</li>)}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/**
  * Mandar para o acervo as fotos e os vídeos marcados do envio (lib/envios/acervo.ts): a ficha vem
  * preenchida com o que a pessoa contou, quem cataloga confere uma vez, e ela vale para todos.
  * Um arquivo de cada vez, com o andamento na tela; o que falhar fica na lista e os outros seguem.
@@ -36,13 +68,18 @@ const TEXTOS_DO_ENVIO = {
  * O mesmo painel serve à Biblioteca e à triagem da coleta (`onde`). Nos três, nada vai sem a caixa
  * "são registros reais" marcada: o acervo não guarda ilustração nem imagem gerada por IA, e a action
  * recusa o lote sem a confirmação.
+ *
+ * A ficha da tela e a confirmação são contas do render, e não de um efeito: a ficha é a sugestão de
+ * agora com o que a pessoa escreveu por cima (loteNoPainel), e a caixa só vale para o lote em que foi
+ * marcada (chaveDoLote). Não existe um instante em que o lote novo apareça com a confirmação do antigo.
  */
-export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENVIO, onde = 'envio', aoTerminar }: {
+export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENVIO, onde = 'envio', aoMudarOAviso }: {
   /**
-   * O resumo da rodada que mandou alguma coisa ("3 fotos foram para o acervo."). Para a tela que tira o
-   * painel de cena quando a lista esvazia (a triagem da coleta) poder mostrar o aviso no lugar dele.
+   * O aviso da rodada, a cada vez que ele muda aqui dentro: ao abrir o painel, no começo e no fim de cada
+   * rodada. Para a tela que tira o painel de cena quando a lista esvazia (a triagem da coleta) mostrar o
+   * mesmo aviso no lugar dele. É chamado na hora, e não por efeito: vale mesmo se o painel já saiu da tela.
    */
-  aoTerminar?: (resumo: string) => void
+  aoMudarOAviso?: (aviso: AvisoDaRodada) => void
   /**
    * A action que manda um arquivo (a do envio, a da Biblioteca ou a da coleta), com a posição dele entre os marcados.
    * `soDesteArquivo`: a falha é só deste arquivo (sumiu do Drive, por exemplo), e a rodada segue com os outros.
@@ -57,42 +94,46 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
 }) {
   const router = useRouter()
   const [aberto, setAberto] = useState(false)
-  const [lote, setLote] = useState<LoteParaOAcervo>(acervo.inicial)
-  // A sugestão que a ficha tinha da última vez que abriu: é com ela que se sabe o que a pessoa mexeu.
-  const sugerido = useRef(acervo.inicial)
+  // O que a pessoa escreveu, campo a campo. O campo em que ela não mexeu acompanha a sugestão.
+  const [escrito, setEscrito] = useState<EscritoNoLote>({})
+  // Para qual lote a caixa de registro real foi marcada (chaveDoLote). null: não foi.
+  const [confirmadoPara, setConfirmadoPara] = useState<string | null>(null)
   const [andamento, setAndamento] = useState<{ feitos: number; total: number } | null>(null)
-  const [falhas, setFalhas] = useState<string[]>([])
-  const [resultado, setResultado] = useState('')
-  const mudar = (chave: Exclude<keyof LoteParaOAcervo, 'registroReal'>) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setLote((l) => ({ ...l, [chave]: e.target.value }))
+  const [aviso, setAviso] = useState<AvisoDaRodada>(SEM_AVISO)
+  const lote = loteNoPainel(acervo.inicial, escrito)
+  // A pessoa marcou ou desmarcou arquivos, ou a sugestão mudou: é outro lote, e a caixa aparece desmarcada
+  // e o botão, desligado, no mesmo render em que o lote muda.
+  const loteDeAgora = chaveDoLote(marcados.map((m) => m.id), acervo.inicial)
+  const confirmado = confirmadoPara === loteDeAgora
+  const mudar = (campo: CampoDoLote) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    const texto = e.target.value
+    setEscrito((atual) => ({ ...atual, [campo]: texto }))
+  }
   const rodando = andamento !== null
   const total = marcados.length
   const demais = total > ARQUIVOS_POR_LOTE
 
-  function abrir() {
-    const antes = sugerido.current
-    sugerido.current = acervo.inicial
-    setLote((l) => loteAoAbrir(l, antes, acervo.inicial))
-    setAberto(true)
-    setResultado('')
+  /** O aviso muda aqui e, na mesma hora, na tela que guarda a cópia dele. */
+  function avisar(novo: AvisoDaRodada) {
+    setAviso(novo)
+    aoMudarOAviso?.(novo)
   }
 
-  // Com o painel aberto, a pessoa marcou ou desmarcou arquivos: é outro lote. Vale o mesmo de abrir de novo:
-  // a confirmação de registro real cai (ela foi dada para os arquivos de antes) e o campo que a pessoa não
-  // mexeu acompanha a sugestão nova. Compara pelo conteúdo, e não pelo objeto: o router.refresh() entrega
-  // objetos novos com os mesmos dados, e isso não pode desmarcar a caixa.
-  const chaveDosMarcados = marcados.map((m) => m.id).join(' ')
-  const sugestaoDeAgora = JSON.stringify(acervo.inicial)
-  useEffect(() => {
-    if (!aberto) return
-    const agora = JSON.parse(sugestaoDeAgora) as LoteParaOAcervo
-    const antes = sugerido.current
-    sugerido.current = agora
-    setLote((l) => loteAoAbrir(l, antes, agora))
-  }, [aberto, chaveDosMarcados, sugestaoDeAgora])
+  function abrir() {
+    // Cada abertura pede a confirmação de novo. O resumo da rodada anterior sai da tela; o que falhou continua à vista.
+    setConfirmadoPara(null)
+    setAberto(true)
+    avisar(aviso.falhas.length ? { resumo: '', falhas: aviso.falhas } : SEM_AVISO)
+  }
 
   async function mandar() {
-    setFalhas([]); setResultado('')
+    // A trava de fato da confirmação: o botão já vem desligado sem ela, mas o pedido pode não vir do botão.
+    // Só vale a caixa marcada para o lote que está na tela agora. O servidor confere de novo.
+    if (!confirmado || rodando || !total) return
+    // A rodada vai até o fim com os arquivos e a ficha desta hora, mesmo que a tela mude no meio.
+    const ficha: LoteParaOAcervo = { ...lote, registroReal: true }
     const fila = marcados.slice(0, ARQUIVOS_POR_LOTE)
+    avisar(SEM_AVISO)
     const erros: string[] = []
     let fotos = 0
     let passaram = 0
@@ -100,7 +141,7 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
     setAndamento({ feitos: 0, total: fila.length })
     for (const [n, a] of fila.entries()) {
       // Queda de rede no meio: o arquivo entra na lista do que falhou e a rodada segue.
-      const r = await mandarUm(a.id, lote, n + 1, fila.length).catch(() => ({ erro: `${a.nome}: sem conexão. Tente de novo.` } as { erro?: string; jaEstava?: boolean; soDesteArquivo?: boolean }))
+      const r = await mandarUm(a.id, ficha, n + 1, fila.length).catch(() => ({ erro: `${a.nome}: sem conexão. Tente de novo.` } as { erro?: string; jaEstava?: boolean; soDesteArquivo?: boolean }))
       if (r.erro) {
         erros.push(r.erro)
         // A ficha do lote está errada (título curto, data inválida): os outros falhariam igual. Vale enquanto
@@ -114,16 +155,13 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
       setAndamento({ feitos: n + 1, total: fila.length })
     }
     setAndamento(null)
-    setFalhas(erros)
-    if (fotos + videos > 0 || !erros.length) {
-      setResultado(resumoDoLote(fotos, videos))
-      aoTerminar?.(resumoDoLote(fotos, videos))
+    // Sem nada novo e com falha, não há resumo: só a lista do que falhou, e o painel continua aberto.
+    const resumo = fotos + videos > 0 || !erros.length ? resumoDoLote(fotos, videos) : ''
+    avisar({ resumo, falhas: erros })
+    if (resumo) {
       setAberto(false)
       // Na triagem da coleta, a rodada seguinte é de outra ação: sem nada pendente, a ficha volta à sugestão.
-      if (onde === 'coleta' && !erros.length) {
-        sugerido.current = acervo.inicial
-        setLote(acervo.inicial)
-      }
+      if (onde === 'coleta' && !erros.length) setEscrito({})
     }
     router.refresh()
   }
@@ -137,17 +175,7 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
         </p>
       </div>
 
-      {resultado && (
-        <p className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
-          {resultado} Para publicar uma foto no site, falta escrever o texto alternativo dela na ficha.{' '}
-          <Link href="/acervo" className="font-semibold underline underline-offset-4">Abrir o acervo</Link>
-        </p>
-      )}
-      {falhas.length > 0 && (
-        <ul className="flex flex-col gap-1 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
-          {falhas.map((f, n) => <li key={n}>{f}</li>)}
-        </ul>
-      )}
+      <AvisoDaRodadaNaTela aviso={aviso} />
 
       {!aberto ? (
         <div className="flex flex-col gap-1.5">
@@ -189,7 +217,7 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
           </Campo>
 
           <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border bg-background p-3 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]" checked={lote.registroReal} onChange={(e) => setLote((l) => ({ ...l, registroReal: e.target.checked }))} required disabled={rodando} />
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-[var(--primary)]" checked={confirmado} onChange={(e) => setConfirmadoPara(e.target.checked ? loteDeAgora : null)} required disabled={rodando} />
             <span className="text-pretty">{CONFIRMACAO_DE_REGISTRO_REAL}.</span>
           </label>
 
@@ -201,13 +229,13 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
             </div>
           )}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="submit" className="h-11" disabled={rodando || !total || !lote.registroReal}>
+            <Button type="submit" className="h-11" disabled={rodando || !total || !confirmado}>
               {rodando ? <Loader2 className="size-4 animate-spin" /> : <Landmark className="size-4" />}
               {rodando ? 'Mandando…' : `Mandar ${Math.min(total, ARQUIVOS_POR_LOTE)} para o acervo`}
             </Button>
             <Button type="button" variant="ghost" className="h-11" disabled={rodando} onClick={() => setAberto(false)}>Cancelar</Button>
           </div>
-          {!lote.registroReal && !rodando && <p className="text-xs text-muted-foreground">O botão libera quando a confirmação acima estiver marcada.</p>}
+          {!confirmado && !rodando && <p className="text-xs text-muted-foreground">O botão libera quando a confirmação acima estiver marcada.</p>}
         </form>
       )}
     </section>
