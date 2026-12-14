@@ -1229,6 +1229,18 @@ const CAPTACAO: GuiaDaArea = {
       dica: 'Sem a confirmação, as leituras do QR não contam. O estabelecimento só vai ao mapa depois da primeira leitura do QR, com o cartaz na parede: a tabela do funil mostra quantos estão em cada etapa.',
     },
     {
+      id: 'foto-do-cartaz',
+      titulo: 'Conferir a foto do cartaz que o estabelecimento enviou',
+      exemplo: 'A Lanchonete Dona Maria colou o cartaz ao lado do caixa e enviou a foto pelo comprovante. Chegou o aviso no sino: “enviou a foto do cartaz”.',
+      passos: [
+        'Abra a aba “Estabelecimentos”.',
+        'No quadro “fotos de cartaz esperam a conferência”, toque na foto para ver em tamanho grande.',
+        'Veja se ela mostra o cartaz da campanha no lugar e se não aparece ninguém que se possa reconhecer.',
+        'Toque em “Aprovar”. Se a foto não servir, toque em “Recusar”.',
+      ],
+      dica: 'A foto aprovada aparece na página da campanha com o nome, o bairro e a cidade do estabelecimento, depois que o QR do cartaz dele for lido pela primeira vez. Cada estabelecimento tem uma foto só: a nova entra no lugar da antiga. Se o dono pedir para tirar, toque em “Retirar a foto” no cartão dele.',
+    },
+    {
       id: 'whatsapp-da-campanha',
       titulo: 'Ligar o WhatsApp da campanha',
       exemplo: 'A filial conectou na Kapso um número novo, só para a Campanha do Desengasgo, e quer que o botão “Prefiro cadastrar pelo WhatsApp” apareça na página.',

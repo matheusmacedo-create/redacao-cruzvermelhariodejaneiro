@@ -2605,7 +2605,8 @@ a equipe não lança nada.
     site: mudou lá, muda em `paginaDoQr`. Com o banco fora do ar, redireciona ao guia.
   - `participante/[codigo]` (GET): o comprovante de participação, com o QR e o estado no funil;
     `…/qr` baixa o PNG.
-  - `mapa` (GET): totais e pontos de quem ativou e autorizou, cinco minutos no cache da borda.
+  - `mapa` (GET): totais e pontos de quem ativou e autorizou, e as fotos aprovadas dos cartazes,
+    cinco minutos no cache da borda.
 - **WhatsApp** (`lib/captacao/whatsapp.ts`): **um número só da campanha, nunca o do Palácio**
   (decisão de 05/12/2026: o número do Palácio é da equipe). É outro número da mesma conta da
   Kapso, com o Phone number ID no campo `numeroDaCampanha` do cartão `kapso` do cofre
@@ -2691,8 +2692,30 @@ a equipe não lança nada.
   guia do site). Serve a qualquer pessoa e não guarda nada de quem baixa. O quadro escuro leva o
   dono de estabelecimento ao cartaz com o QR dele: o cadastro, ou o código de participação, que
   abre o comprovante. **Trocou a arte, gere as miniaturas de novo.**
+- **A foto do cartaz no lugar** (14/12/2026; `lib/captacao/fotos.ts`, puro, e `fotos-servidor.ts`;
+  migração `cvrj_captacao_fotos`): o comprovante tem "Mostre onde o cartaz ficou", para o dono
+  enviar a foto do cartaz afixado. **Nada vai ao site sem a equipe aprovar**: o código de
+  participação está no QR do cartaz, então quem lê o cartaz consegue abrir o comprovante e enviar
+  qualquer coisa. `POST /api/publico/campanha/participante/<código>/foto` (multipart) só aceita de
+  cadastro confirmado, com armadilha, limite por casa (3 em 24 h) e por IP (6 por hora), e o aceite
+  próprio (`ACEITE_DA_FOTO`, gravado como a pessoa leu; vale mesmo sem o aceite do mapa, porque a
+  foto sai com nome, bairro e cidade, nunca com o endereço). O comprovante reduz a foto no
+  navegador antes de enviar (o corpo de um pedido na Vercel vai até 4,5 MB e a câmera do celular
+  passa disso); o servidor regrava com o sharp (gira pelo EXIF, 1600 px, JPEG, **sem metadados**:
+  o GPS não fica) e guarda no Blob privado, em `captacao/fotos/`. `captacao_fotos` tem a situação
+  (`pendente`, `aprovada`, `recusada`) e um índice único que garante **uma aprovada por casa**:
+  aprovar outra apaga a anterior. Recusar (ou "Retirar a foto") apaga o arquivo e deixa a linha,
+  para o comprovante dizer ao dono que envie outra. A equipe é avisada no sino e decide no quadro
+  do alto da aba "Estabelecimentos" (`decidirFoto`; a foto pendente só sai por
+  `/captacao/foto/<id>`, com permissão). A pública sai por `GET /api/publico/campanha/foto/<id>`,
+  só aprovada e de cadastro ativo, com cache curto. A página da campanha lê as fotos na mesma
+  resposta da rota `mapa` (`fotos`, até 24, só de casa ativada e com a conferência anual em dia) e
+  mostra "O cartaz na parede de quem participa"; por isso aprovar não regera a página. Excluir o
+  estabelecimento apaga as linhas em cascata e os arquivos pela action. Mudou o que a foto guarda
+  ou onde aparece, muda a Política de Privacidade do site (pt, en, es). Conferência: o mesmo
+  `scripts/conferir-captacao.ts` e `supabase/tests/captacao-fotos.test.sql`.
 - **Tela**: aba "Estabelecimentos" em `/captacao` (o funil por origem, confirmar pela equipe,
-  ocultar, tirar do mapa, corrigir o ponto, excluir).
+  ocultar, tirar do mapa, corrigir o ponto, conferir as fotos dos cartazes, excluir).
 
 ## 8. Integrações externas
 

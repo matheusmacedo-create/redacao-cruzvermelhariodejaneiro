@@ -14,6 +14,8 @@ import { ehSituacaoDoEstabelecimento, pontoValido } from '@/lib/captacao/estabel
 import { configDaCampanha, ligarWebhookDaCampanha } from '@/lib/whatsapp/servidor'
 import { ehPeca, lerLote } from '@/lib/captacao/qr'
 import { criarQrDeLote } from '@/lib/captacao/qr-servidor'
+import { ehIdDeFoto } from '@/lib/captacao/fotos'
+import { apagarArquivosDeFoto, caminhosDasFotosDaCasa, decidirFotoDoCartaz } from '@/lib/captacao/fotos-servidor'
 
 /**
  * Captação com empresas e prestação de contas de campanha (ARQUITETURA §7.41).
@@ -36,7 +38,7 @@ async function contexto(campanha: string) {
 
 function erroDoBanco(error: { message?: string; code?: string }, padrao: string): never {
   if (error.code === '23514') throw new Error('Algum campo passou do tamanho permitido ou está fora da lista.')
-  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos, cvrj_captacao_contato ou cvrj_captacao_qr_rastreio) ainda não foi aplicada neste banco.')
+  if (error.code === '42P01' || error.code === 'PGRST205') throw new Error('Uma migração da captação (cvrj_captacao_campanha, cvrj_captacao_estabelecimentos, cvrj_captacao_contato, cvrj_captacao_qr_rastreio ou cvrj_captacao_fotos) ainda não foi aplicada neste banco.')
   console.error('[captacao]', error.message)
   throw new Error(padrao)
 }
@@ -347,12 +349,34 @@ export async function criarLoteDeQr(campanha: string, dados: { lote: string; pec
 export async function excluirEstabelecimento(campanha: string, id: string): Promise<Resultado> {
   try {
     const { workspaceId, admin, slug } = await contexto(campanha)
+    // As linhas das fotos saem em cascata; os arquivos no Blob, não. A lista é lida antes e apagada depois.
+    const { data: casa, error: falhaAoLer } = await admin.from('captacao_estabelecimentos').select('id').eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).maybeSingle()
+    if (falhaAoLer) erroDoBanco(falhaAoLer, 'Não foi possível excluir o estabelecimento.')
+    const fotos = casa ? await caminhosDasFotosDaCasa(admin, id) : []
     const { data, error } = await admin.from('captacao_estabelecimentos').delete().eq('id', id).eq('workspace_id', workspaceId).eq('campanha', slug).select('id').maybeSingle()
     if (error) erroDoBanco(error, 'Não foi possível excluir o estabelecimento.')
     if (!data) throw new Error('Estabelecimento não encontrado.')
+    await apagarArquivosDeFoto(fotos)
     revalidatePath('/captacao')
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível excluir o estabelecimento.') }
+  }
+}
+
+/**
+ * A decisão sobre a foto do cartaz que o estabelecimento enviou pelo comprovante. Aprovar publica na página da
+ * campanha (uma por casa: a anterior sai). Recusar vale para a foto em conferência e para a publicada (retirar).
+ * A página lê as fotos da rota do mapa, então não precisa ser regerada.
+ */
+export async function decidirFoto(campanha: string, id: string, decisao: 'aprovar' | 'recusar'): Promise<Resultado> {
+  try {
+    const { workspaceId, admin, ator } = await contexto(campanha)
+    if (!ehIdDeFoto(id) || (decisao !== 'aprovar' && decisao !== 'recusar')) throw new Error('Foto não encontrada.')
+    await decidirFotoDoCartaz(admin, { workspaceId, id, decisao, ator })
+    revalidatePath('/captacao')
+    return {}
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível gravar a decisão sobre a foto.') }
   }
 }
