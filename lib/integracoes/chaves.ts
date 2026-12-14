@@ -119,8 +119,10 @@ export const SERVICOS = {
       { id: 'wabaId', rotulo: 'ID da conta do WhatsApp Business — WABA (recomendado; está no painel da Kapso ou da Meta)', secreto: false, minimo: 5, opcional: true },
       // O número só da Campanha do Desengasgo (lib/captacao/whatsapp.ts): outro número da mesma conta da Kapso. Nunca o do Palácio.
       { id: 'numeroDaCampanha', rotulo: 'Phone number ID do número da Campanha do Desengasgo (opcional; outro número, nunca o do Palácio)', secreto: false, minimo: 5, opcional: true },
+      // O número só da newsletter (lib/newsletter/whatsapp.ts): mais um número da mesma conta. Nunca o do Palácio nem o da campanha.
+      { id: 'numeroDaNewsletter', rotulo: 'Phone number ID do número da newsletter (opcional; outro número, nunca o do Palácio nem o da campanha)', secreto: false, minimo: 5, opcional: true },
     ],
-    dica: 'Chave em app.kapso.ai → Integrations → API keys; o Phone number ID está na tela do número. Os modelos são os nomes aprovados na Kapso para quem não escreveu nas últimas 24 h: o dos avisos tem uma variável no corpo; o do código é da categoria Autenticação. Depois de salvar, abra Configurações → WhatsApp e toque em "Ligar o recebimento". O número da Campanha do Desengasgo é um número à parte, só dela: depois de salvar o Phone number ID dele, ligue o recebimento em Campanha do Desengasgo → Estabelecimentos.',
+    dica: 'Chave em app.kapso.ai → Integrations → API keys; o Phone number ID está na tela do número. Os modelos são os nomes aprovados na Kapso para quem não escreveu nas últimas 24 h: o dos avisos tem uma variável no corpo; o do código é da categoria Autenticação. Depois de salvar, abra Configurações → WhatsApp e toque em "Ligar o recebimento". O número da Campanha do Desengasgo é um número à parte, só dela: depois de salvar o Phone number ID dele, ligue o recebimento em Campanha do Desengasgo → Estabelecimentos. O número da newsletter é mais um número à parte, só dela: depois de salvar o Phone number ID dele, ligue o recebimento em Newsletter → Configuração.',
   },
   // A ligação com o cadastro de voluntários do site (lib/voluntariado/fichas-do-site.ts, 27/10/2026): o mesmo valor do
   // REDACAO_TOKEN no config-redacao.php do servidor do site. As fichas viram Inscrições pendentes; aprovar avisa o site.

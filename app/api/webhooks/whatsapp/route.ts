@@ -1,10 +1,11 @@
 import { NextResponse, after } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { configDaCampanha, configDoWhatsapp } from '@/lib/whatsapp/servidor'
+import { configDaCampanha, configDaNewsletter, configDoWhatsapp } from '@/lib/whatsapp/servidor'
 import { assinaturaConfere, CABECALHO_DA_ASSINATURA } from '@/lib/whatsapp/kapso'
 import { lerEventoDaKapso } from '@/lib/whatsapp/regras'
 import { atenderMensagem } from '@/lib/whatsapp/bot'
 import { atenderNoNumeroDaCampanha } from '@/lib/captacao/whatsapp'
+import { atenderNoNumeroDaNewsletter } from '@/lib/newsletter/whatsapp'
 import { concluirEsquecidos } from '@/lib/whatsapp/envio'
 import { rotinaDaColeta } from '@/lib/whatsapp/coleta'
 import { processarFila } from '@/lib/whatsapp/fila'
@@ -38,6 +39,10 @@ export const maxDuration = 300
  * Desengasgo (lib/captacao/whatsapp.ts): confere com a senha daquele número e
  * segue só para o cadastro de estabelecimentos. O bot da equipe, o assistente
  * e a fila nunca veem o que chega por ali.
+ *
+ * Com `n=newsletter`, a entrega é do número só da newsletter
+ * (lib/newsletter/whatsapp.ts), com a senha daquele número: responde a
+ * apresentação e atende o SAIR. Também nunca passa pelo bot da equipe.
  */
 
 const PRAZO_DO_LOTE_MS = 240_000
@@ -48,8 +53,12 @@ export async function POST(req: Request) {
   const workspaceId = new URL(req.url).searchParams.get('w') ?? ''
   if (!UUID.test(workspaceId)) return new NextResponse(null, { status: 404 })
 
-  const daCampanha = new URL(req.url).searchParams.get('n') === 'campanha'
-  const config = daCampanha ? await configDaCampanha(workspaceId) : await configDoWhatsapp(workspaceId)
+  const qualNumero = new URL(req.url).searchParams.get('n')
+  const daCampanha = qualNumero === 'campanha'
+  const daNewsletter = qualNumero === 'newsletter'
+  const config = daCampanha ? await configDaCampanha(workspaceId)
+    : daNewsletter ? await configDaNewsletter(workspaceId)
+      : await configDoWhatsapp(workspaceId)
   if (!config) return new NextResponse(null, { status: 404 })
 
   const cru = await req.text()
@@ -64,6 +73,12 @@ export async function POST(req: Request) {
   if (daCampanha) {
     after(async () => {
       for (const mensagem of evento.mensagens.slice(0, 20)) await atenderNoNumeroDaCampanha(admin, workspaceId, config, mensagem)
+    })
+    return NextResponse.json({ ok: true })
+  }
+  if (daNewsletter) {
+    after(async () => {
+      for (const mensagem of evento.mensagens.slice(0, 20)) await atenderNoNumeroDaNewsletter(admin, workspaceId, config, mensagem)
     })
     return NextResponse.json({ ok: true })
   }

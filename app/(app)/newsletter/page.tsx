@@ -10,6 +10,9 @@ import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
 import { regiaoDoDdd, TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
 import { inicioDaSerie, inscricoesPorDia, origemPorDia } from '@/lib/newsletter/crescimento'
+import type { WhatsappDaNewsletter } from '@/lib/newsletter/whatsapp-regras'
+import { configDaNewsletter, perfilConectado, situacaoDoWebhookDaNewsletter } from '@/lib/whatsapp/servidor'
+import { formatarNumero } from '@/lib/whatsapp/regras'
 
 export const metadata = { title: tituloDaArea('/newsletter') }
 
@@ -143,6 +146,19 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     }
   })
 
+  // O número de WhatsApp só da newsletter: qual é, o nome que aparece para quem recebe e se o recebimento está ligado.
+  // Só consulta a Kapso quando há número salvo em Integrações; falha de rede não derruba a tela (sai como "desconhecido").
+  let whatsapp: WhatsappDaNewsletter = null
+  try {
+    const doNumero = await configDaNewsletter(espaco)
+    if (doNumero) {
+      const [perfil, recebimento] = await Promise.all([perfilConectado(doNumero), situacaoDoWebhookDaNewsletter(doNumero, espaco)])
+      whatsapp = { numero: perfil.numero ? formatarNumero(perfil.numero) : null, nome: perfil.nome, recebimento }
+    }
+  } catch (causa) {
+    console.warn('[newsletter] número da newsletter:', causa instanceof Error ? causa.message : causa)
+  }
+
   return (
     <div>
       <PageHeader
@@ -170,6 +186,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           responderPara: respostaPara() ?? '',
         }}
         sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento: emAndamento ?? 0, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
+        whatsapp={whatsapp}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}
         abaInicial={aba}

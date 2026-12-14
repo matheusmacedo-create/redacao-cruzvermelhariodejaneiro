@@ -72,6 +72,23 @@ export async function configDaCampanha(workspaceId: string): Promise<ConfigDoWha
   }
 }
 
+/**
+ * O número só da newsletter (lib/newsletter/whatsapp.ts): outro número da mesma conta da Kapso, com a mesma chave.
+ * Nunca o do Palácio nem o da campanha: com o mesmo id, fica sem número (null), e o recebimento não liga.
+ */
+export async function configDaNewsletter(workspaceId: string): Promise<ConfigDoWhatsapp | null> {
+  try {
+    const campos = await obterCampos(workspaceId, 'kapso')
+    const chave = String(campos?.chave ?? '').trim()
+    const numeroId = String(campos?.numeroDaNewsletter ?? '').replace(/\s/g, '')
+    const outros = [campos?.numeroId, campos?.numeroDaCampanha].map((v) => String(v ?? '').replace(/\s/g, ''))
+    if (chave.length < 8 || !numeroIdValido(numeroId) || outros.includes(numeroId)) return null
+    return { provedor: 'kapso', chave, numeroId, modelo: null, modeloCodigo: null, modeloSeguranca: null, wabaId: null }
+  } catch {
+    return null
+  }
+}
+
 // ------------------------------------------------------------------ mensagens
 
 /**
@@ -179,6 +196,15 @@ export const ligarWebhookDaCampanha = (config: ConfigDoWhatsapp, workspaceId: st
 
 export const situacaoDoWebhookDaCampanha = (config: ConfigDoWhatsapp, workspaceId: string): Promise<EstadoDoWebhook> =>
   situacaoDoWebhookKapso(config, workspaceId, urlDoWebhookDaCampanha(workspaceId))
+
+/** O endereço que recebe o que chega ao número da newsletter: a mesma rota, com `n=newsletter`, longe do bot da equipe. */
+export const urlDoWebhookDaNewsletter = (workspaceId: string) => `${urlDoWebhook(workspaceId)}&n=newsletter`
+
+export const ligarWebhookDaNewsletter = (config: ConfigDoWhatsapp, workspaceId: string): Promise<{ erro: string | null }> =>
+  ligarWebhookKapso(config, workspaceId, urlDoWebhookDaNewsletter(workspaceId))
+
+export const situacaoDoWebhookDaNewsletter = (config: ConfigDoWhatsapp, workspaceId: string): Promise<EstadoDoWebhook> =>
+  situacaoDoWebhookKapso(config, workspaceId, urlDoWebhookDaNewsletter(workspaceId))
 
 export type SituacaoDoWebhook = EstadoDoWebhook
 

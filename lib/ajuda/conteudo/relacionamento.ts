@@ -56,7 +56,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se é do estado do Rio, pela resposta ou pelo DDD do WhatsApp), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se é do estado do Rio, pela resposta ou pelo DDD do WhatsApp), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve, e o “WhatsApp da newsletter”, o número só dela; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
@@ -160,6 +160,19 @@ const NEWSLETTER: GuiaDaArea = {
         'Leia o resultado: ele diz se o domínio de onde a newsletter sai está verificado, ou que não deu para consultar, e o que fazer em seguida.',
       ],
       dica: 'Para quem não é administrador, o botão responde que o diagnóstico completo é restrito a administradores.',
+    },
+    {
+      id: 'whatsapp-da-newsletter',
+      titulo: 'Ligar o WhatsApp da newsletter',
+      quem: 'Administradores e editores',
+      exemplo: 'A filial conectou na Kapso um número só para a newsletter e quer que quem escrever para ele receba a apresentação e consiga sair da lista respondendo SAIR.',
+      passos: [
+        'Em Configurações → Integrações, no cartão do WhatsApp, salve o Phone number ID do número no campo do número da newsletter.',
+        'Abra a Newsletter, toque em “Configuração” e ache o cartão “WhatsApp da newsletter”.',
+        'Confira o número e o nome que aparece para quem recebe. Tem de ser o da Cruz Vermelha Brasileira Rio de Janeiro; se for outro, um aviso amarelo pede a troca do nome antes.',
+        'Toque em “Ligar o recebimento”. O selo passa a “Recebendo”.',
+      ],
+      dica: 'O número da newsletter é separado do número do Palácio, que é só da equipe, e do número da campanha. Por enquanto ele só responde a quem escreve: apresenta a newsletter, e quem responde SAIR deixa de receber por lá (o e-mail continua). Os envios da newsletter pelo WhatsApp vêm depois.',
     },
   ],
   perguntas: [
