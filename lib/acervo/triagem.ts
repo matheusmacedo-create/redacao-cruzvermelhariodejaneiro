@@ -337,6 +337,8 @@ export async function mandarEntradaAoAcervo(admin: Admin, p: { workspaceId: stri
   // A ficha tem o id da entrada: se já existe, o arquivo já foi mandado.
   const { data: existente } = await admin.from('acervo_itens').select('id').eq('workspace_id', ws).eq('id', entrada.id).maybeSingle()
   if (existente) {
+    // Descartada com ficha (sobra de uma corrida de três pessoas): a marca não muda, então não se diz "já estava".
+    if (bruta.triagem === 'descartada') throw new FalhaDeUmArquivo(`${nomeNaTela}: foi descartado, mas ainda tem ficha no acervo. Exclua a ficha na tela Acervo.`)
     if (bruta.triagem !== 'acervo') await marcarNoAcervo(admin, ws, [entrada.id], p.ator)
     return { itemId: entrada.id, jaEstava: true }
   }
