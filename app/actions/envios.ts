@@ -6,7 +6,10 @@ import { requireWorkspace } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { mensagemDoErro } from '@/lib/erro-de-acao'
-import { lerObjeto } from '@/lib/armazenamento/r2'
+import { copiarObjeto, infoDoObjeto, lerObjeto, sha256DoObjeto } from '@/lib/armazenamento/r2'
+import { lerItem, TAMANHO_PARA_SHA256, cortar } from '@/lib/acervo/regras'
+import { chaveDaCopiaNoAcervo, colecaoDaCategoria, fichaDoArquivo, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { pode } from '@/lib/permissoes'
 import { transcreverAudio, TAMANHO_MAXIMO_DE_AUDIO, iaConfigurada } from '@/lib/ia/openai'
 import { garantirBaseNoSite } from '@/app/actions/pacotes'
 import { validarAcao } from '@/lib/site/marca-de-acao'
@@ -180,6 +183,57 @@ export async function arquivarEnvio(envioId: string, arquivar: boolean): Promise
     return {}
   } catch (causa) {
     return { erro: mensagemDoErro(causa, 'Não foi possível mudar o envio.') }
+  }
+}
+
+/**
+ * Uma foto ou um vídeo do envio ganha ficha no acervo (lib/envios/acervo.ts): o arquivo é copiado
+ * para a caixa de entrada do acervo e a ficha nasce privada, com o que o lote traz. A tela chama
+ * uma vez por arquivo, para mostrar o andamento e um arquivo que falha não parar os outros.
+ * Precisa avaliar os envios E poder gerenciar o acervo.
+ */
+export async function mandarArquivoAoAcervo(envioId: string, arquivoId: string, lote: LoteParaOAcervo): Promise<Resultado & { itemId?: string; jaEstava?: boolean }> {
+  try {
+    const { context, admin } = await contexto()
+    if (!pode(context.role, 'acervo.gerenciar')) throw new Error('Só quem gerencia o acervo pode mandar arquivos para lá.')
+    const ws = context.workspace.id
+    const envio = await envioDoEspaco(admin, envioId, ws)
+    if (!UUID.test(arquivoId)) throw new Error('Arquivo não encontrado.')
+    const { data: lista } = await admin.from('envio_arquivos').select('id,chave,tipo_mime,tamanho,categoria')
+      .eq('envio_id', envio.id).eq('workspace_id', ws).eq('estado', 'recebido').in('categoria', ['foto', 'video']).order('criado_em').order('id')
+    const midias = (lista ?? []) as { id: string; chave: string; tipo_mime: string | null; tamanho: number; categoria: string }[]
+    const posicao = midias.findIndex((a) => a.id === arquivoId)
+    const arquivo = midias[posicao]
+    const colecao = arquivo ? colecaoDaCategoria(arquivo.categoria) : null
+    if (!arquivo || !colecao) throw new Error('Só fotos e vídeos recebidos vão para o acervo.')
+
+    // A ficha tem o id do arquivo do envio: se já existe, o arquivo já foi mandado.
+    const { data: existente } = await admin.from('acervo_itens').select('id').eq('id', arquivo.id).maybeSingle()
+    if (existente) return { itemId: arquivo.id, jaEstava: true }
+
+    const { dados, erros } = lerItem(fichaDoArquivo(lote, { colecao, categoria: arquivo.categoria, posicao: posicao + 1, total: midias.length }))
+    if (!dados) throw new Error(erros.join(' '))
+
+    const r2 = armazenamento()
+    if (!r2) throw new Error('O armazenamento do acervo não está configurado.')
+    const { chave, nome } = chaveDaCopiaNoAcervo(arquivo.id, arquivo.chave, new Date().toISOString().slice(0, 7))
+    await copiarObjeto(r2.config, r2.bucket, arquivo.chave, chave, { soSeNaoExistir: true })
+    const copia = await infoDoObjeto(r2.config, r2.bucket, chave)
+    if (!copia || copia.tamanho !== Number(arquivo.tamanho)) throw new Error(`${nome}: a cópia para o acervo não conferiu. Tente de novo.`)
+    const hash = copia.tamanho <= TAMANHO_PARA_SHA256 ? await sha256DoObjeto(r2.config, r2.bucket, chave) : null
+
+    const { error } = await admin.from('acervo_itens').insert({
+      id: arquivo.id, workspace_id: ws, ...dados, chave_r2: chave, nome_original: cortar(nome, 255),
+      tipo_mime: cortar(arquivo.tipo_mime || copia.tipo || 'application/octet-stream', 120), tamanho: copia.tamanho, sha256: hash?.sha256 ?? null,
+      criado_por: context.user.id, atualizado_por: context.user.id,
+    })
+    // Outra pessoa mandou o mesmo arquivo no mesmo instante: a ficha é a dela.
+    if (error?.code === '23505') return { itemId: arquivo.id, jaEstava: true }
+    if (error) throw new Error(`${nome}: não foi possível criar a ficha no acervo.`)
+    // Sem revalidatePath: a tela atualiza uma vez, no fim da rodada.
+    return { itemId: arquivo.id }
+  } catch (causa) {
+    return { erro: mensagemDoErro(causa, 'Não foi possível mandar o arquivo para o acervo.') }
   }
 }
 

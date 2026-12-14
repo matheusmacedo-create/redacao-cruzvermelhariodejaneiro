@@ -11,6 +11,8 @@ import { requireWorkspace } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
 import { urlAssinada } from '@/lib/armazenamento/r2'
 import { armazenamento, avaliaEnvios } from '@/lib/envios/servidor'
+import { loteInicial } from '@/lib/envios/acervo'
+import { pode } from '@/lib/permissoes'
 import { AUTORIZACOES, ESTADOS_DO_ENVIO, linkDoWhatsapp, nomeDaChave, type Autorizacao, type EstadoDoEnvio } from '@/lib/envios/regras'
 
 export const metadata = { title: 'Envio da equipe' }
@@ -55,6 +57,13 @@ export default async function EnvioPage({ params }: { params: Promise<{ id: stri
       baixar: urlAssinada(r2.config, r2.bucket, a.chave, 'GET', 3600, { nomeParaBaixar: nomeDaChave(a.chave) }),
     }))
     : []
+  // O que já foi para o acervo: a ficha de lá tem o mesmo id do arquivo do envio (lib/envios/acervo.ts).
+  const podeAcervo = Boolean(r2) && pode(context.role, 'acervo.gerenciar')
+  if (podeAcervo && arquivos.length) {
+    const { data: fichas } = await supabase.from('acervo_itens').select('id').eq('workspace_id', ws).in('id', arquivos.map((a) => a.id))
+    const noAcervo = new Set((fichas ?? []).map((f) => f.id as string))
+    for (const a of arquivos) a.noAcervo = noAcervo.has(a.id)
+  }
   const faltando = envio.envio_arquivos.filter((a) => a.estado !== 'recebido').length
 
   // Virou matéria publicada? Então dá para avisar quem mandou.
@@ -95,7 +104,8 @@ export default async function EnvioPage({ params }: { params: Promise<{ id: stri
             </section>
           )}
           <Transcricao envioId={envio.id} temAudio={arquivos.some((a) => a.categoria === 'audio')} inicial={envio.transcricao} />
-          <MaterialEAcoes envioId={envio.id} estado={envio.estado} arquivos={arquivos} jaVirou={Boolean(envio.pauta_id)} />
+          <MaterialEAcoes envioId={envio.id} estado={envio.estado} arquivos={arquivos} jaVirou={Boolean(envio.pauta_id)}
+            acervo={podeAcervo ? { inicial: loteInicial(envio), conferirImagem: !AUTORIZACOES[envio.autorizacao_imagem].podePublicar } : null} />
         </div>
 
         <aside className="flex flex-col gap-4">

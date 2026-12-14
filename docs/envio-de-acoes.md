@@ -259,3 +259,33 @@ vira matéria e post, e depois todo mundo quer ver (e baixar) as fotos de todos.
 - Quem pediu aviso de publicação recebe, no mesmo e-mail, o link do álbum se ele estiver ligado.
 
 Conferência: `npx tsx scripts/conferir-album.ts`.
+
+## 10. Do envio para o acervo (14/12/2026)
+
+**O problema.** O envio virava matéria (Biblioteca), mas para entrar no acervo cada arquivo tinha de
+ser achado na navegação por pastas e catalogado um a um, com a ficha digitada do zero. Em dezembro o
+acervo ainda estava vazio.
+
+**Como funciona.** Na tela do envio, quem avalia e também tem `acervo.gerenciar` marca as fotos e os
+vídeos e toca em **"Mandar para o acervo"**. A ficha do lote vem preenchida com o que a pessoa contou
+(`loteInicial`, `lib/envios/acervo.ts`): título, descrição (o relato), data da ação, local, autoria e
+o crédito "Nome/Cruz Vermelha Brasileira Rio de Janeiro". Quem cataloga confere uma vez e a ficha vale
+para todos os marcados.
+
+- `mandarArquivoAoAcervo` (`app/actions/envios.ts`) roda **uma vez por arquivo** (a tela mostra o
+  andamento, e um arquivo que falha não para os outros; até 100 por rodada).
+- O arquivo é **copiado** de `entrada/envios/…` para `entrada/redacao/AAAA-MM/<8 do id>-<nome canônico>`,
+  com o tamanho conferido. O original fica no envio: o álbum e a tela do envio leem de lá, e "Guardar
+  na coleção" e "Excluir a ficha" apagam o arquivo da entrada do acervo.
+- A ficha nasce **privada** e com o **mesmo id do arquivo do envio** (`acervo_itens.id =
+  envio_arquivos.id`). É assim, sem coluna nova, que a tela sabe o que já foi (selo "no acervo") e que
+  o banco recusa a ficha repetida. Ficha excluída no acervo: o arquivo pode ser mandado de novo.
+- Foto vai para a coleção Fotos e vídeo para Vídeos. Áudio e documento não vão por aqui.
+- Com mais de uma foto ou vídeo no envio, o título leva o número do arquivo no envio
+  ("Ação na Central — foto 3"), que não muda se o resto for mandado depois.
+- O que é de cada foto continua na ficha do item, na tela Acervo: o **texto alternativo** (sem ele a
+  foto não vai ao site) e, para vídeo, o link do YouTube ou do Vimeo.
+- Envio sem a autorização de imagem confirmada mostra o aviso antes de mandar: guardar pode; publicar,
+  só depois de conferir o termo. O acervo não guarda a autorização: a conferência é de quem publica.
+
+Conferência: `npx tsx scripts/conferir-envio-acervo.ts`.

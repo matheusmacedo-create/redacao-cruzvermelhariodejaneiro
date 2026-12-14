@@ -22,6 +22,9 @@ ficha precisa estar completa para isso.
    `registrarNoAcervo` confere que o arquivo chegou e cria a ficha, com tamanho, tipo e SHA-256
    (até 200 MB). O que entrou no bucket por fora (painel da Cloudflare, Cyberduck, rclone) é
    catalogado na navegação por pastas, com "Catalogar" (`catalogarArquivoDoBucket`).
+   As fotos e os vídeos de um envio da equipe (link `/enviar` ou WhatsApp) entram pela tela do
+   envio, com "Mandar para o acervo": vários de uma vez, com a ficha já preenchida
+   (docs/envio-de-acoes.md §10).
 2. **Ficha.** Título, coleção, descrição, data (ano, mês ou dia, com a precisão guardada), autoria,
    local, direitos (todos reservados, quatro licenças Creative Commons 4.0 ou domínio público),
    crédito, texto alternativo, até 20 palavras-chave e, para vídeo, o link do YouTube ou do Vimeo.

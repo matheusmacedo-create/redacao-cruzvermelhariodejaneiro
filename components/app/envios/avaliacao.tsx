@@ -7,10 +7,11 @@ import { Button } from '@/components/ui/button'
 import { arquivarEnvio, marcarEmAvaliacao, transcreverEnvio, virarPauta } from '@/app/actions/envios'
 import { tamanhoLegivel } from '@/lib/envios/regras'
 import { cn } from '@/lib/utils'
+import { ParaOAcervo, type AcervoDoEnvio } from './para-o-acervo'
 
 export type ArquivoNaTela = {
   id: string; nome: string; categoria: 'foto' | 'video' | 'audio' | 'documento'; tamanho: number
-  url: string; baixar: string; naBiblioteca: boolean; gravadoNaHora: boolean
+  url: string; baixar: string; naBiblioteca: boolean; gravadoNaHora: boolean; noAcervo?: boolean
 }
 
 /** Transcrever o áudio: a transcrição aparece aqui e entra na pauta e na matéria. */
@@ -47,9 +48,11 @@ export function Transcricao({ envioId, temAudio, inicial }: { envioId: string; t
 /**
  * O material do envio e o que fazer com ele: escolher o que vai para a
  * matéria (vai para a Biblioteca), criar pauta + matéria + posts, ou arquivar.
+ * Quem gerencia o acervo (`acervo`) também manda os marcados para lá, antes
+ * ou depois de o envio virar pauta.
  */
-export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou }: {
-  envioId: string; estado: string; arquivos: ArquivoNaTela[]; jaVirou: boolean
+export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou, acervo }: {
+  envioId: string; estado: string; arquivos: ArquivoNaTela[]; jaVirou: boolean; acervo?: AcervoDoEnvio | null
 }) {
   const router = useRouter()
   const midias = arquivos.filter((a) => a.categoria === 'foto' || a.categoria === 'video')
@@ -83,6 +86,9 @@ export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou }: {
   }
 
   const documentos = arquivos.filter((a) => a.categoria === 'documento')
+  // Depois de virar pauta, as caixas só continuam para quem pode mandar ao acervo.
+  const marcavel = !jaVirou || Boolean(acervo)
+  const paraOAcervo = midias.filter((a) => escolhidos.has(a.id) && !a.noAcervo).map((a) => ({ id: a.id, nome: a.nome, categoria: a.categoria as 'foto' | 'video' }))
   const audios = arquivos.filter((a) => a.categoria === 'audio')
 
   return (
@@ -103,22 +109,25 @@ export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou }: {
         <section className="flex flex-col gap-2" data-ajuda="envios.fotos-e-videos">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-sm font-semibold">Fotos e vídeos</h2>
-            {!jaVirou && <p className="text-xs text-muted-foreground">Marque o que vai para a matéria e os posts ({escolhidos.size} de {midias.length})</p>}
+            {marcavel && <p className="text-xs text-muted-foreground">{jaVirou ? 'Marque o que vai para o acervo' : acervo ? 'Marque o que vai para a matéria, os posts ou o acervo' : 'Marque o que vai para a matéria e os posts'} ({escolhidos.size} de {midias.length})</p>}
           </div>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
             {midias.map((a) => {
               const marcado = escolhidos.has(a.id)
               return (
-                <li key={a.id} className={cn('group relative overflow-hidden rounded-lg border bg-muted', !jaVirou && marcado ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
+                <li key={a.id} className={cn('group relative overflow-hidden rounded-lg border bg-muted', marcavel && marcado ? 'border-primary ring-2 ring-primary/30' : 'border-border')}>
                   {a.categoria === 'foto'
                     ? <a href={a.url} target="_blank" rel="noreferrer"><img src={a.url} alt={a.nome} loading="lazy" className="aspect-square w-full object-cover" /></a>
                     : <video src={a.url} controls preload="metadata" className="aspect-square w-full bg-black object-contain" />}
-                  {!jaVirou && (
-                    <label className="absolute left-1.5 top-1.5 flex size-8 cursor-pointer items-center justify-center rounded-md bg-white/90 shadow dark:bg-card/90">
-                      <input type="checkbox" checked={marcado} onChange={() => alternar(a.id)} className="size-4 accent-[var(--primary)]" aria-label={`Usar ${a.nome}`} />
+                  {marcavel && (
+                    <label className="absolute left-1.5 top-1.5 flex size-11 cursor-pointer items-center justify-center rounded-md bg-white/90 shadow dark:bg-card/90">
+                      <input type="checkbox" checked={marcado} onChange={() => alternar(a.id)} className="size-5 accent-[var(--primary)]" aria-label={`Usar ${a.nome}`} />
                     </label>
                   )}
-                  {a.naBiblioteca && <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-medium text-white"><Check className="size-3" aria-hidden="true" />na Biblioteca</span>}
+                  <span className="absolute right-1.5 top-1.5 flex flex-col items-end gap-1">
+                    {a.naBiblioteca && <span className="inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-medium text-white"><Check className="size-3" aria-hidden="true" />na Biblioteca</span>}
+                    {a.noAcervo && <span className="inline-flex items-center gap-1 rounded bg-sky-700 px-1.5 py-0.5 text-[10px] font-medium text-white"><Check className="size-3" aria-hidden="true" />no acervo</span>}
+                  </span>
                   <div className="flex items-center justify-between gap-1 bg-card px-2 py-1 text-[11px] text-muted-foreground">
                     <span className="truncate">{tamanhoLegivel(a.tamanho)}</span>
                     <a href={a.baixar} className="inline-flex items-center gap-0.5 hover:text-foreground" aria-label={`Baixar ${a.nome}`}><Download className="size-3" aria-hidden="true" />original</a>
@@ -167,6 +176,8 @@ export function MaterialEAcoes({ envioId, estado, arquivos, jaVirou }: {
           </p>
         </div>
       )}
+
+      {acervo && midias.length > 0 && <ParaOAcervo envioId={envioId} marcados={paraOAcervo} acervo={acervo} />}
     </div>
   )
 }
