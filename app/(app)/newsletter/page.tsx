@@ -8,7 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { emailConfigurado, remetente, respostaPara } from '@/lib/newsletter/resend'
 import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
-import { TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
+import { regiaoDoDdd, TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
 import { inicioDaSerie, inscricoesPorDia, origemPorDia } from '@/lib/newsletter/crescimento'
 
 export const metadata = { title: tituloDaArea('/newsletter') }
@@ -79,24 +79,27 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
   // A sequência de boas-vindas (lib/newsletter/sequencia.ts): ligada ou não, e quem está nela. Antes da migração
   // cvrj_newsletter_sequencia as duas leituras voltam vazias e o cartão aparece desligado.
-  const contarNaSequencia = async (filtro: 'andamento' | 'rj' | 'fora') => {
-    let q = admin.from('newsletter_sequencia').select('inscrito_id', { count: 'exact', head: true }).eq('workspace_id', espaco)
-    q = filtro === 'andamento' ? q.lt('passo', TOTAL_DE_PASSOS) : q.eq('regiao', filtro)
-    const { count } = await q
-    return count ?? 0
-  }
-  const [{ data: ajustes }, emAndamento, doRio, deFora, { data: noFunil }] = await Promise.all([
+  const [{ data: ajustes }, { count: emAndamento }, { data: noFunil }] = await Promise.all([
     admin.from('newsletter_config').select('sequencia_ligada, sequencia_ligada_em').eq('workspace_id', espaco).maybeSingle(),
-    contarNaSequencia('andamento'), contarNaSequencia('rj'), contarNaSequencia('fora'),
+    admin.from('newsletter_sequencia').select('inscrito_id', { count: 'exact', head: true }).eq('workspace_id', espaco).lt('passo', TOTAL_DE_PASSOS),
     // Em que parte da sequência cada pessoa da lista está (30/11/2026). Pelo espaço, e não pelos ids da tela: 500
-    // ids num filtro estouram o tamanho do endereço da consulta. A linha é pequena, e a lista inteira cabe.
-    admin.from('newsletter_sequencia').select('inscrito_id, inicio, passo, enviado_em, regiao')
+    // ids num filtro estouram o tamanho do endereço da consulta. A linha é pequena, e a lista inteira cabe. O
+    // WhatsApp vem junto só para tirar a região do DDD (14/12/2026): o número não sai daqui.
+    admin.from('newsletter_sequencia').select('inscrito_id, inicio, passo, enviado_em, regiao, newsletter_inscritos(whatsapp)')
       .eq('workspace_id', espaco).limit(50_000),
   ])
-  const funilPorInscrito = new Map((noFunil ?? []).map((l) => [l.inscrito_id as string, {
-    inicio: String(l.inicio), passo: Number(l.passo), enviado_em: (l.enviado_em as string | null) ?? null,
-    regiao: (l.regiao as 'rj' | 'fora' | null) ?? null,
-  }]))
+  const funilPorInscrito = new Map((noFunil ?? []).map((l) => {
+    const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { whatsapp: string | null } | null
+    return [l.inscrito_id as string, {
+      inicio: String(l.inicio), passo: Number(l.passo), enviado_em: (l.enviado_em as string | null) ?? null,
+      regiao: (l.regiao as 'rj' | 'fora' | null) ?? null,
+      regiaoPeloDdd: regiaoDoDdd(inscrito?.whatsapp),
+    }]
+  }))
+  // Do estado do Rio ou de fora: pela resposta ou, sem ela, pelo DDD, a mesma regra que escolhe a versão na rotina.
+  const regioes = [...funilPorInscrito.values()].map((f) => f.regiao ?? f.regiaoPeloDdd)
+  const doRio = regioes.filter((r) => r === 'rj').length
+  const deFora = regioes.filter((r) => r === 'fora').length
   for (const i of inscritos) i.funil = funilPorInscrito.get(i.id) ?? null
 
   // Inscrições por dia, nos últimos 30 dias (lib/newsletter/crescimento.ts). Consulta própria, só do período: a
@@ -166,7 +169,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           remetente: remetente(),
           responderPara: respostaPara() ?? '',
         }}
-        sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
+        sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento: emAndamento ?? 0, doRio, deFora, podeLigar: pode(context.role, 'newsletter.enviar') }}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}
         abaInicial={aba}
