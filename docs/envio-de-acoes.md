@@ -287,5 +287,15 @@ para todos os marcados.
   foto não vai ao site) e, para vídeo, o link do YouTube ou do Vimeo.
 - Envio sem a autorização de imagem confirmada mostra o aviso antes de mandar: guardar pode; publicar,
   só depois de conferir o termo. O acervo não guarda a autorização: a conferência é de quem publica.
+- **Só registros reais.** O acervo só guarda arquivos reais, ligados à filial e aos eventos dela.
+  O botão de mandar só libera com a caixa "Confirmo que são registros reais da Cruz Vermelha
+  Brasileira Rio de Janeiro (não são ilustrações nem imagens geradas por IA)" marcada, e a ação do
+  servidor recusa o lote sem ela (`confirmouRegistroReal`). A confirmação nasce desmarcada a cada
+  vez que o painel abre, desmarca sozinha quando a pessoa marca ou desmarca um arquivo com o painel
+  aberto (vale para os arquivos daquele momento: `chaveDoLote`) e não vira campo da ficha. Na ficha,
+  o campo em que a pessoa mexeu fica como ela deixou, e os outros acompanham a sugestão
+  (`loteNoPainel`). O mesmo painel serve à
+  Biblioteca e à triagem da coleta do WhatsApp (docs/acervo.md, "Só registros reais" e "Triagem da
+  coleta").
 
 Conferência: `npx tsx scripts/conferir-envio-acervo.ts`.

@@ -1,10 +1,13 @@
-import { ShieldAlert, TriangleAlert } from 'lucide-react'
+import Link from 'next/link'
+import { Inbox, ShieldAlert, TriangleAlert } from 'lucide-react'
 import { PageHeader } from '@/components/app/page-header'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { PainelDoAcervo, type Aba } from '@/components/app/acervo/painel'
 import type { ItemNaTela } from '@/components/app/acervo/comum'
 import { nomesDasPessoas } from '@/components/app/transparencia/servidor'
 import { requireWorkspace } from '@/lib/session'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient } from '@/lib/supabase/server'
 import { pode } from '@/lib/permissoes'
 import { tituloDaArea } from '@/lib/navegacao'
@@ -12,6 +15,8 @@ import { urlAssinada } from '@/lib/armazenamento/r2'
 import { bucketDoAcervo, COLUNAS_DO_ITEM, type LinhaDoItem } from '@/lib/acervo/dados'
 import { caminhoDoItem, ORIGEM_DO_ACERVO, urlDoArquivo } from '@/lib/acervo/paginas'
 import { ehColecao, ehDireitos, ehPrecisao, tipoDoArquivo } from '@/lib/acervo/regras'
+import { resumoDaTriagem } from '@/lib/acervo/triagem'
+import { TITULO_DA_TRIAGEM, resumoDaFila } from '@/lib/acervo/triagem-regras'
 
 export const metadata = { title: tituloDaArea('/acervo') }
 
@@ -102,7 +107,12 @@ export default async function AcervoPage({ searchParams }: { searchParams: Promi
   }
 
   const validas = linhas.filter((l) => ehColecao(l.colecao))
-  const nomes = await nomesDasPessoas(supabase, validas.flatMap((l) => [l.criado_por, l.atualizado_por]))
+  // A fila da triagem da coleta (o que chegou pelo WhatsApp e espera a decisão) é só de quem gerencia o acervo.
+  // As tabelas da coleta não têm política de leitura: a conta é feita com a chave de serviço, depois da permissão.
+  const [nomes, triagem] = await Promise.all([
+    nomesDasPessoas(supabase, validas.flatMap((l) => [l.criado_por, l.atualizado_por])),
+    podeGerenciar ? resumoDaTriagem(createAdminClient(), workspaceId) : null,
+  ])
   const nome = (id: string | null) => (id ? nomes.get(id) ?? null : null)
 
   const itens: ItemNaTela[] = validas.map((l) => {
@@ -137,6 +147,18 @@ export default async function AcervoPage({ searchParams }: { searchParams: Promi
               Até lá, o catálogo fica só para consulta: sem envio, sem download e sem as pastas do bucket.
             </p>
           </div>
+        </Card>
+      )}
+      {triagem?.pronta && triagem.recebidas > 0 && (
+        <Card data-ajuda="acervo.triagem" className="mb-5 flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-start gap-3">
+            <Inbox className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
+            <div className="text-sm">
+              <p className="font-semibold">{TITULO_DA_TRIAGEM}</p>
+              <p className="mt-0.5 text-pretty text-muted-foreground">{resumoDaFila(triagem.aguardando)} É lá que se decide o que entra: só registros reais da filial.</p>
+            </div>
+          </div>
+          <Button variant={triagem.aguardando ? 'default' : 'outline'} className="h-11 w-full shrink-0 sm:w-auto" render={<Link href="/acervo/coleta" />}>Abrir a triagem</Button>
         </Card>
       )}
       <PainelDoAcervo itens={itens} podeGerenciar={podeGerenciar} configurado={Boolean(r2)} abaInicial={abaInicial} truncado={linhas.length >= LIMITE_DA_TELA} />

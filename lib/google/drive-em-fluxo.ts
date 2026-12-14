@@ -11,6 +11,9 @@ import { ErroDoGoogle } from './conta-de-servico'
  * mesmo nome convivem na pasta. Quem chama é quem garante o nome único (a coleta põe o contador do banco).
  *
  * Lança ErroDoGoogle. Usado pela coleta do Acervo 2026 (lib/whatsapp/coleta.ts).
+ *
+ * O caminho de volta também mora aqui: baixarDoDrive lê um arquivo que a coleta guardou, para a
+ * triagem levá-lo ao acervo, e abrirNoDrive entrega um vídeo em fluxo, para ela mostrá-lo (lib/acervo/triagem.ts).
  */
 
 export const ESCOPOS_DO_ACERVO = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets'
@@ -93,6 +96,78 @@ export async function conferirPastaDoDrive(token: string, pastaId: string): Prom
   if (d.mimeType !== 'application/vnd.google-apps.folder') throw new ErroDoGoogle('O id informado não é de uma pasta do Drive.')
   if (d.trashed) throw new ErroDoGoogle('A pasta do acervo está na lixeira do Drive.')
   return { nome: d.name ?? 'pasta', emDriveCompartilhado: Boolean(d.driveId) }
+}
+
+// A consulta vai depois do apiDoGoogle: com o servidor de teste, ele devolve só o caminho.
+const enderecoDoConteudo = (arquivoId: string) => `${apiDoGoogle(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(arquivoId)}`)}?alt=media&supportsAllDrives=true`
+
+/** A leitura que o Google recusou, como ErroDoGoogle com o status (o corpo da resposta é consumido). */
+async function erroDaLeitura(r: Response): Promise<ErroDoGoogle> {
+  const corpo = await r.json().catch(() => null) as { error?: { errors?: { reason?: string }[] } } | null
+  const razao = corpo?.error?.errors?.[0]?.reason
+  if (r.status === 404) return new ErroDoGoogle('O arquivo não está mais ao alcance do Palácio no Google Drive (foi apagado ou movido, ou o Drive foi conectado com outra conta).', 404)
+  if (r.status === 401) return new ErroDoGoogle('O Google recusou a credencial do Drive. Tente de novo em instantes.', 401)
+  if (r.status === 403) return new ErroDoGoogle(`O Google Drive recusou a leitura do arquivo (${razao ?? 'sem permissão'}).`, 403)
+  return new ErroDoGoogle(`O Google Drive não entregou o arquivo (${r.status}).`, r.status)
+}
+
+/**
+ * Lê o conteúdo de um arquivo do Drive (alt=media) para a memória, até o teto: o tamanho é conferido
+ * pelo cabeçalho e de novo enquanto os bytes chegam, então um arquivo enorme não ocupa a memória.
+ * Serve a Drive compartilhado. Usado pela triagem da coleta (lib/acervo/triagem.ts), com o token da coleta.
+ *
+ * Lança ErroDoGoogle com o status: 404 (o arquivo saiu do Drive), 413 (passa do teto), 401 e 403
+ * (credencial ou permissão) e os demais como vieram.
+ */
+export async function baixarDoDrive(token: string, arquivoId: string, opcoes: { tetoBytes: number; tempoMs?: number }): Promise<{ conteudo: Buffer; tipo: string | null }> {
+  const grande = () => new ErroDoGoogle('O arquivo é grande demais para ser lido do Google Drive por aqui.', 413)
+  const r = await fetch(enderecoDoConteudo(arquivoId), {
+    headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: AbortSignal.timeout(opcoes.tempoMs ?? 90_000),
+  })
+  if (!r.ok) throw await erroDaLeitura(r)
+  if (Number(r.headers.get('content-length') ?? 0) > opcoes.tetoBytes) {
+    await r.body?.cancel().catch(() => undefined)
+    throw grande()
+  }
+  if (!r.body) return { conteudo: Buffer.alloc(0), tipo: r.headers.get('content-type') }
+  const leitor = r.body.getReader()
+  const partes: Uint8Array[] = []
+  let lido = 0
+  try {
+    while (true) {
+      const { done, value } = await leitor.read()
+      if (done) break
+      if (!value?.length) continue
+      lido += value.length
+      if (lido > opcoes.tetoBytes) throw grande()
+      partes.push(value)
+    }
+  } finally {
+    await leitor.cancel().catch(() => undefined)
+  }
+  return { conteudo: Buffer.concat(partes, lido), tipo: r.headers.get('content-type') }
+}
+
+/**
+ * Abre o conteúdo de um arquivo do Drive EM FLUXO (alt=media), sem guardar nada na memória: é assim
+ * que a triagem mostra um vídeo. `faixa` é o cabeçalho Range do navegador, que pede o vídeo aos
+ * pedaços (o Safari do iPhone só toca assim): o Google responde 206, com o pedaço.
+ *
+ * Devolve a resposta do Google para quem chama repassar: 200 (inteiro), 206 (o pedaço) ou 416 (o
+ * pedaço pedido não existe; o corpo já vem consumido). Lança ErroDoGoogle nos outros casos, como
+ * baixarDoDrive. `sinal` interrompe a leitura quando o navegador desiste (a pessoa fechou o vídeo).
+ */
+export async function abrirNoDrive(token: string, arquivoId: string, opcoes: { faixa?: string | null; sinal?: AbortSignal } = {}): Promise<Response> {
+  const r = await fetch(enderecoDoConteudo(arquivoId), {
+    // Sem compressão: o tamanho e o intervalo que o Google anuncia têm de ser os dos bytes que passam.
+    headers: { Authorization: `Bearer ${token}`, 'Accept-Encoding': 'identity', ...(opcoes.faixa ? { Range: opcoes.faixa } : {}) }, cache: 'no-store', signal: opcoes.sinal,
+  })
+  if (r.status === 416) {
+    await r.body?.cancel().catch(() => undefined)
+    return r
+  }
+  if (!r.ok) throw await erroDaLeitura(r)
+  return r
 }
 
 /** Leva um arquivo da raiz do Meu Drive para dentro de uma pasta (a planilha recém-criada nasce na raiz). */

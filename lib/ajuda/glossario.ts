@@ -185,6 +185,14 @@ const TERMOS: Termo[] = [
     veja: ['biblioteca-de-midia'],
   },
   {
+    id: 'triagem-da-coleta',
+    termo: 'Triagem da coleta',
+    definicao: 'A fila das fotos e dos vídeos que chegaram pelo WhatsApp, na coleta de fotos do acervo. Quem gerencia o acervo olha cada arquivo e decide: manda para o acervo, com ficha privada, ou descarta. Só entram registros reais da filial; ilustração e imagem gerada por IA ficam de fora.',
+    areas: ['/acervo'],
+    termos: ['coleta do acervo', 'fila da coleta', 'triagem do WhatsApp'],
+    veja: ['acervo'],
+  },
+  {
     id: 'autorizacao-de-imagem',
     termo: 'Autorização de uso de imagem',
     definicao: 'A permissão de quem aparece numa foto ou num vídeo para a filial usar a imagem. Na Biblioteca, cada arquivo diz se tem “Uso autorizado”, se “Falta autorizar” (a publicação não sai assim) ou se é “Uso interno” (material de terceiro, que serve só de referência).',

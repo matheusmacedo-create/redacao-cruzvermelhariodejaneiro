@@ -8,7 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { mensagemDoErro } from '@/lib/erro-de-acao'
 import { copiarObjeto, infoDoObjeto, lerObjeto, sha256DoObjeto } from '@/lib/armazenamento/r2'
 import { lerItem, TAMANHO_PARA_SHA256, cortar } from '@/lib/acervo/regras'
-import { chaveDaCopiaNoAcervo, colecaoDaCategoria, fichaDoArquivo, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { FALTA_CONFIRMAR_REGISTRO_REAL, chaveDaCopiaNoAcervo, colecaoDaCategoria, confirmouRegistroReal, fichaDoArquivo, type LoteParaOAcervo } from '@/lib/envios/acervo'
 import { pode } from '@/lib/permissoes'
 import { transcreverAudio, TAMANHO_MAXIMO_DE_AUDIO, iaConfigurada } from '@/lib/ia/openai'
 import { garantirBaseNoSite } from '@/app/actions/pacotes'
@@ -190,12 +190,14 @@ export async function arquivarEnvio(envioId: string, arquivar: boolean): Promise
  * Uma foto ou um vídeo do envio ganha ficha no acervo (lib/envios/acervo.ts): o arquivo é copiado
  * para a caixa de entrada do acervo e a ficha nasce privada, com o que o lote traz. A tela chama
  * uma vez por arquivo, para mostrar o andamento e um arquivo que falha não parar os outros.
- * Precisa avaliar os envios E poder gerenciar o acervo.
+ * Precisa avaliar os envios E poder gerenciar o acervo, e o lote tem de vir com a confirmação de
+ * que são registros reais da filial (o acervo não guarda ilustração nem imagem gerada por IA).
  */
 export async function mandarArquivoAoAcervo(envioId: string, arquivoId: string, lote: LoteParaOAcervo): Promise<Resultado & { itemId?: string; jaEstava?: boolean }> {
   try {
     const { context, admin } = await contexto()
     if (!pode(context.role, 'acervo.gerenciar')) throw new Error('Só quem gerencia o acervo pode mandar arquivos para lá.')
+    if (!confirmouRegistroReal(lote)) throw new Error(FALTA_CONFIRMAR_REGISTRO_REAL)
     const ws = context.workspace.id
     const envio = await envioDoEspaco(admin, envioId, ws)
     if (!UUID.test(arquivoId)) throw new Error('Arquivo não encontrado.')

@@ -106,6 +106,12 @@ async function comToken<T>(workspaceId: string, fazer: (token: string) => Promis
   }
 }
 
+/**
+ * A triagem da coleta (lib/acervo/triagem.ts) lê do Drive os arquivos que a coleta guardou, e tem de ser com a
+ * mesma credencial e o mesmo cuidado com o 401. Só isto sai daqui: a escolha do modo e o token continuam neste módulo.
+ */
+export { comToken as comTokenDaColeta }
+
 // ------------------------------------------------------------------ a pasta e a planilha criadas pelo Palácio
 
 /** Uma preparação que falhou só é tentada de novo pela rotina depois deste tempo (a tela tenta na hora). */

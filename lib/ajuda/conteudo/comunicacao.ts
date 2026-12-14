@@ -847,7 +847,7 @@ const ENVIOS_DA_EQUIPE: GuiaDaArea = {
         {
           alvo: 'envios.acervo',
           titulo: 'Guardar no acervo',
-          texto: '“Mandar para o acervo” cria a ficha das fotos e dos vídeos marcados de uma vez, com o título, a data, o local e o crédito do envio. Confira os campos antes de mandar. O selo “no acervo” mostra o que já foi. Só aparece para quem gerencia o acervo.',
+          texto: '“Mandar para o acervo” cria a ficha das fotos e dos vídeos marcados de uma vez, com os dados do envio. Confira os campos e marque a confirmação de que são registros reais da filial. O selo “no acervo” mostra o que já foi. Só aparece para quem gerencia o acervo.',
           lado: 'top',
           seAusente: 'pular',
         },
@@ -1020,7 +1020,7 @@ const ENVIOS_DA_EQUIPE: GuiaDaArea = {
     {
       id: 'envio-para-o-acervo',
       pergunta: 'Como mando as fotos de um envio para o acervo?',
-      resposta: 'Abra o envio, marque as fotos e os vídeos e toque em “Mandar para o acervo”. A ficha já vem com o título, a descrição, a data, o local e o crédito do envio: confira, tire da descrição o que for interno e mande. Cada arquivo ganha a própria ficha, com o número dele no título.\n\nTudo entra privado. Para uma foto ir ao site, abra a ficha dela na tela Acervo, escreva o texto alternativo e publique. O original continua no envio e no álbum do evento.\n\nO botão só aparece para quem avalia os envios e também gerencia o acervo (Administrador ou Editor).',
+      resposta: 'Abra o envio, marque as fotos e os vídeos e toque em “Mandar para o acervo”. A ficha já vem com o título, a descrição, a data, o local e o crédito do envio: confira, tire da descrição o que for interno, marque a confirmação de que são registros reais da filial e mande. Cada arquivo ganha a própria ficha, com o número dele no título. Ilustração e imagem gerada por IA não entram no acervo.\n\nTudo entra privado. Para uma foto ir ao site, abra a ficha dela na tela Acervo, escreva o texto alternativo e publique. O original continua no envio e no álbum do evento.\n\nO botão só aparece para quem avalia os envios e também gerencia o acervo (Administrador ou Editor).',
       termos: ['acervo', 'catalogar', 'ficha', 'guardar foto', 'no acervo', 'mandar para o acervo'],
     },
     {

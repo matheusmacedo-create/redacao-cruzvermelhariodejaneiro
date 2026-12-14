@@ -14,7 +14,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { bucketDoAcervo } from '@/lib/acervo/dados'
 import { cortar, lerItem } from '@/lib/acervo/regras'
 import { enviarObjeto, infoDoObjeto } from '@/lib/armazenamento/r2'
-import { TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { FALTA_CONFIRMAR_REGISTRO_REAL, TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, colecaoDaCategoria, confirmouRegistroReal, fichaDoArquivo, impedimentoDaBiblioteca, type LoteParaOAcervo } from '@/lib/envios/acervo'
 
 /**
  * Autorização de uso de imagem de um arquivo que já está na Biblioteca.
@@ -256,18 +256,22 @@ export async function otimizarFotosAntigas(pular: string[] = []): Promise<Result
  * Só quem gerencia o acervo, e só o que tem o uso de imagem autorizado. O arquivo é copiado do Blob para a caixa de
  * entrada do acervo (o original continua na Biblioteca, onde as matérias o usam) e a ficha nasce PRIVADA, com o id
  * do arquivo da Biblioteca: mandar de novo não duplica. Ir para o site é outro passo, na tela Acervo.
+ *
+ * O acervo só guarda registro real da filial: o lote tem de vir com a confirmação de quem cataloga, e o arquivo com
+ * etiqueta de ilustração de matéria ou de imagem gerada por IA não vai, nem com ela (impedimentoDaBiblioteca).
  */
 export async function mandarDaBibliotecaAoAcervo(arquivoId: string, lote: LoteParaOAcervo, posicao: number, total: number): Promise<{ erro?: string; itemId?: string; jaEstava?: boolean }> {
   try {
     const context = await requirePermissao('acervo.gerenciar')
     const ws = context.workspace.id
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(arquivoId)) throw new Error('Arquivo não encontrado.')
+    if (!confirmouRegistroReal(lote)) throw new Error(FALTA_CONFIRMAR_REGISTRO_REAL)
     const admin = createAdminClient()
-    const { data: arquivo } = await admin.from('files').select('id,name,file_type,content_type,size_bytes,status,authorization_status,storage_path')
+    const { data: arquivo } = await admin.from('files').select('id,name,file_type,content_type,size_bytes,status,authorization_status,storage_path,tags')
       .eq('id', arquivoId).eq('workspace_id', ws).neq('status', 'deleted').maybeSingle()
     if (!arquivo?.storage_path) throw new Error('Arquivo não encontrado na Biblioteca.')
     const nomeNaTela = String(arquivo.name ?? 'arquivo')
-    const impedimento = impedimentoDaBiblioteca({ tipo: String(arquivo.file_type), autorizacao: arquivo.authorization_status as string | null, tamanho: Number(arquivo.size_bytes ?? 0) })
+    const impedimento = impedimentoDaBiblioteca({ tipo: String(arquivo.file_type), autorizacao: arquivo.authorization_status as string | null, tamanho: Number(arquivo.size_bytes ?? 0), tags: arquivo.tags as unknown[] | null })
     if (impedimento) throw new Error(`${nomeNaTela}: ${impedimento}`)
     const caminho = String(arquivo.storage_path)
     if (!caminho.startsWith(`workspaces/${ws}/library/`)) throw new Error(`${nomeNaTela}: o arquivo está fora da Biblioteca deste espaço.`)

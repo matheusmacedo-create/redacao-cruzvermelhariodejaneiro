@@ -345,6 +345,7 @@ export function EnvioAoAcervo({ colecaoInicial, onFechar, onEnviados, onAbrirFic
           />
         </label>
         <ul id={`${id}-regras`} className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+          <li>Só entram registros reais da Cruz Vermelha Brasileira Rio de Janeiro e dos eventos dela. Ilustração de matéria e imagem gerada por IA não entram.</li>
           <li>Cada arquivo ganha uma ficha privada: ninguém de fora vê. Depois, complete a ficha — é ela que diz o que é, de quando e de quem.</li>
           {colecao === 'videos' && <li>Vídeo: o original fica aqui; para aparecer no site, ele precisa estar também no YouTube ou no Vimeo.</li>}
           <li>Dado pessoal (CPF, laudo, documento de aluno ou voluntário) só entra com motivo, e nunca vai ao site.</li>
