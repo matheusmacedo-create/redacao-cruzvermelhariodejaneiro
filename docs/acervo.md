@@ -159,6 +159,9 @@ acervo não publica nada: publicar no site é feito depois, foto a foto, na fich
 
 ### A tela
 
+- No alto, **o caminho do arquivo** em três passos: guardado no Google Drive (feito, sozinho),
+  triagem (esta tela) e site (depois, na ficha). Cada cartão traz o selo "no Drive". Estão ali
+  porque "Aguardando" era lido como "ainda não foi guardado" (14/12/2026).
 - **Aguardando** é a fila: as entradas que a coleta terminou de guardar (`status = 'ok'`) e que
   ainda não têm decisão, da mais nova para a mais antiga, 30 por página (um álbum inteiro do
   WhatsApp). **Descartadas** mostra o que saiu da fila, com quem descartou e quando.

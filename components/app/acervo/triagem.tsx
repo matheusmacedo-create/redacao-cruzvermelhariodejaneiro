@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowDown, ChevronLeft, ChevronRight, Film, ImageOff, Info, Loader2, Maximize2, Play, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowDown, Check, ChevronLeft, ChevronRight, Film, Globe, ImageOff, Info, ListChecks, Loader2, Maximize2, Play, Trash2, TriangleAlert, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { AvisoDaRodadaNaTela, ParaOAcervo, SEM_AVISO, type AvisoDaRodada } from '@/components/app/envios/para-o-acervo'
@@ -137,6 +137,7 @@ function DadosDoArquivo({ entrada }: { entrada: EntradaNaTela }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-1.5">
+        <span className={cn(SELO, 'bg-success/15 text-success')}><Check className="size-3" aria-hidden />no Drive<span className="sr-only">: o arquivo já está guardado no Google Drive</span></span>
         <span className={cn(SELO, TOM_DO_SELO[entrada.selo])}>{entrada.selo}<span className="sr-only">: {LEITURA_DO_SELO[entrada.selo]}</span></span>
         {entrada.categoria === 'video' && <span className={cn(SELO, 'bg-muted text-muted-foreground')}><Film className="size-3" aria-hidden />vídeo</span>}
       </div>
@@ -150,6 +151,43 @@ function DadosDoArquivo({ entrada }: { entrada: EntradaNaTela }) {
         ? <p className="line-clamp-4 whitespace-pre-line text-sm wrap-anywhere">{entrada.legenda}</p>
         : <p className="text-xs text-muted-foreground">Sem legenda</p>}
     </>
+  )
+}
+
+const PASSO = 'flex items-start gap-3 rounded-xl border border-border bg-card p-3'
+const MARCA_DO_PASSO = 'flex size-9 shrink-0 items-center justify-center rounded-full'
+
+/**
+ * O caminho de cada arquivo, em três passos: guardar (já aconteceu, sozinho), decidir (esta tela) e
+ * publicar (depois, na ficha). Está aqui porque "Aguardando" era lido como "ainda não foi guardado".
+ */
+function CaminhoDoArquivo({ aguardando }: { aguardando: number }) {
+  return (
+    <ol aria-label="O caminho de cada arquivo" data-ajuda="acervo.triagem-caminho" className="grid gap-2 sm:grid-cols-3">
+      <li className={PASSO}>
+        <span className={cn(MARCA_DO_PASSO, 'bg-success/15 text-success')}><Check className="size-5" aria-hidden /></span>
+        <div className="flex flex-col gap-0.5">
+          <p className="text-base font-semibold">1. Guardado no Google Drive <span className="font-normal text-success">(feito)</span></p>
+          <p className="text-sm text-muted-foreground text-pretty">Acontece sozinho, quando o arquivo chega pelo WhatsApp. Tudo o que aparece nesta tela já está salvo lá.</p>
+        </div>
+      </li>
+      <li aria-current="step" className={cn(PASSO, 'border-primary bg-primary/5')}>
+        <span className={cn(MARCA_DO_PASSO, 'bg-primary text-primary-foreground')}><ListChecks className="size-5" aria-hidden /></span>
+        <div className="flex flex-col gap-0.5">
+          <p className="text-base font-semibold">2. Triagem <span className="font-normal text-primary">(você está aqui)</span></p>
+          <p className="text-sm text-muted-foreground text-pretty">
+            {aguardando === 0 ? 'Nada espera a sua decisão agora.' : `${aguardando === 1 ? '1 arquivo espera' : `${aguardando.toLocaleString('pt-BR')} arquivos esperam`} a sua decisão: entra no acervo ou é descartado.`} Não tem prazo: pode ficar em “Aguardando” o tempo que precisar.
+          </p>
+        </div>
+      </li>
+      <li className={PASSO}>
+        <span className={cn(MARCA_DO_PASSO, 'bg-muted text-muted-foreground')}><Globe className="size-5" aria-hidden /></span>
+        <div className="flex flex-col gap-0.5">
+          <p className="text-base font-semibold">3. Site <span className="font-normal text-muted-foreground">(depois)</span></p>
+          <p className="text-sm text-muted-foreground text-pretty">Só o que entrou no acervo pode ir ao site, e uma foto de cada vez, na ficha. Nada é publicado sozinho.</p>
+        </div>
+      </li>
+    </ol>
   )
 }
 
@@ -286,6 +324,7 @@ export function TriagemDaColeta({ entradas, vista, pagina, paginas, aguardando, 
 
   return (
     <div className="flex flex-col gap-5">
+      <CaminhoDoArquivo aguardando={aguardando} />
       <Card data-ajuda="acervo.triagem-aviso" className="flex items-start gap-3 border-primary/30 bg-primary/5 p-4">
         <Info className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden />
         <p className="text-sm font-medium text-pretty">{AVISO_DA_TRIAGEM}</p>
