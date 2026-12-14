@@ -35,11 +35,14 @@ export default async function BibliotecaPage() {
   if (pode(context.role, 'acervo.gerenciar')) {
     const ids = files.filter((f) => f.kind === 'foto' || f.kind === 'video').map((f) => f.id as string)
     const noAcervo: string[] = []
-    for (let i = 0; i < ids.length; i += 200) {
-      const { data: fichas } = await supabase.from('acervo_itens').select('id').eq('workspace_id', context.workspace.id).in('id', ids.slice(i, i + 200))
-      noAcervo.push(...(fichas ?? []).map((f) => f.id as string))
+    let leu = true
+    for (let i = 0; i < ids.length && leu; i += 200) {
+      const { data: fichas, error } = await supabase.from('acervo_itens').select('id').eq('workspace_id', context.workspace.id).in('id', ids.slice(i, i + 200))
+      if (error) leu = false
+      else noAcervo.push(...(fichas ?? []).map((f) => f.id as string))
     }
-    acervo = { noAcervo }
+    // Sem saber o que já está no acervo, o painel não aparece: melhor do que mostrar como "fora" o que já tem ficha.
+    if (leu) acervo = { noAcervo }
   }
 
   return <div><PageHeader title="Biblioteca de mídia" description="Arquivos privados compartilhados com a equipe do Palácio Virtual Cruz Vermelha Brasileira Rio de Janeiro." /><LibraryView initialFiles={files} usedBytes={used} limitBytes={WORKSPACE_STORAGE_LIMIT} workspaceId={context.workspace.id} fotosAntigas={fotosAntigas} podeOtimizar={podeOtimizar} acervo={acervo} /></div>

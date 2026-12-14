@@ -59,6 +59,7 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
     const fila = marcados.slice(0, ARQUIVOS_POR_LOTE)
     const erros: string[] = []
     let fotos = 0
+    let passaram = 0
     let videos = 0
     setAndamento({ feitos: 0, total: fila.length })
     for (const [n, a] of fila.entries()) {
@@ -66,9 +67,11 @@ export function ParaOAcervo({ mandarUm, marcados, acervo, textos = TEXTOS_DO_ENV
       const r = await mandarUm(a.id, lote, n + 1, fila.length).catch(() => ({ erro: `${a.nome}: sem conexão. Tente de novo.` } as { erro?: string; jaEstava?: boolean }))
       if (r.erro) {
         erros.push(r.erro)
-        // A ficha do lote está errada (título curto, data inválida): os outros falhariam igual.
-        if (n === 0 && !/cópia|ficha no acervo|conexão/.test(r.erro)) break
+        // A ficha do lote está errada (título curto, data inválida): os outros falhariam igual. Vale enquanto
+        // nenhum arquivo passou, e não só no primeiro: o primeiro pode já estar no acervo.
+        if (passaram === 0 && !/cópia|ficha no acervo|conexão/.test(r.erro)) break
       } else if (!r.jaEstava) {
+        passaram++
         if (a.categoria === 'video') videos++
         else fotos++
       }

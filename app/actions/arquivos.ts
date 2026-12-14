@@ -14,7 +14,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { bucketDoAcervo } from '@/lib/acervo/dados'
 import { cortar, lerItem } from '@/lib/acervo/regras'
 import { enviarObjeto, infoDoObjeto } from '@/lib/armazenamento/r2'
-import { chaveDaBibliotecaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, type LoteParaOAcervo } from '@/lib/envios/acervo'
+import { TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO, chaveDaBibliotecaNoAcervo, colecaoDaCategoria, fichaDoArquivo, impedimentoDaBiblioteca, type LoteParaOAcervo } from '@/lib/envios/acervo'
 
 /**
  * Autorização de uso de imagem de um arquivo que já está na Biblioteca.
@@ -284,6 +284,8 @@ export async function mandarDaBibliotecaAoAcervo(arquivoId: string, lote: LotePa
     if (!r2) throw new Error('O armazenamento do acervo não está configurado.')
     const baixado = await get(caminho, { access: 'private' })
     if (!baixado || baixado.statusCode !== 200) throw new Error(`${nomeNaTela}: o arquivo não está no armazenamento da Biblioteca.`)
+    // O tamanho de verdade, antes de pôr o arquivo na memória (o do banco já foi conferido acima).
+    if (Number(baixado.blob.size ?? 0) > TAMANHO_DA_BIBLIOTECA_PARA_O_ACERVO) throw new Error(`${nomeNaTela}: o arquivo é grande demais para ir por aqui: envie pela tela Acervo.`)
     const conteudo = Buffer.from(await new Response(baixado.stream).arrayBuffer())
     if (!conteudo.length) throw new Error(`${nomeNaTela}: o arquivo veio vazio.`)
     const tipo = cortar(baixado.blob.contentType || String(arquivo.content_type ?? '') || 'application/octet-stream', 120)

@@ -179,7 +179,7 @@ export function LibraryView({ initialFiles, usedBytes, limitBytes, workspaceId, 
     if (!confirm(`Excluir "${name}" permanentemente? Essa ação não pode ser desfeita.`)) return
     setError('')
     const res = await fetch(`/api/files/${id}`, { method: 'DELETE' })
-    if (res.ok) router.refresh()
+    if (res.ok) { setSelecionadas((s) => s.filter((x) => x !== id)); router.refresh() }
     else setError((await res.json()).error || 'Não foi possível excluir o arquivo.')
   }
 

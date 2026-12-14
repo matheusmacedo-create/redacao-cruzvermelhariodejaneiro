@@ -60,7 +60,7 @@ igual(loteDaBiblioteca().credito, 'Cruz Vermelha Brasileira Rio de Janeiro', 'Bi
 igual(lerItem(fichaDoArquivo(loteDaBiblioteca(), { colecao: 'fotos', categoria: 'foto', posicao: 1, total: 3 })).dados ?? null, null, 'Biblioteca: sem título, a ficha não passa')
 igual(lerItem(fichaDoArquivo({ ...loteDaBiblioteca(), titulo: 'Formatura de socorristas' }, { colecao: 'fotos', categoria: 'foto', posicao: 2, total: 3 })).dados?.titulo, 'Formatura de socorristas — foto 2',
   'Biblioteca: com o título, a ficha passa e leva o número da foto')
-igual(chaveDaBibliotecaNoAcervo('12345678-aaaa-bbbb-cccc-000000000000', 'Formatura / turma 3.JPG', '2026-12'), { chave: 'entrada/biblioteca/2026-12/12345678-Formatura - turma 3.jpg', nome: 'Formatura - turma 3.jpg' },
+igual(chaveDaBibliotecaNoAcervo('12345678-aaaa-bbbb-cccc-000000000000', 'Formatura / turma 3.JPG', '2026-12'), { chave: 'entrada/biblioteca/2026-12/12345678-aaaa-bbbb-cccc-000000000000-Formatura - turma 3.jpg', nome: 'Formatura - turma 3.jpg' },
   'Biblioteca: a cópia fica na entrada do acervo, com o nome seguro')
 igual(impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'authorized', tamanho: 500_000 }), null, 'Biblioteca: foto autorizada vai')
 igual([impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'pending', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: 'internal', tamanho: 1 }), impedimentoDaBiblioteca({ tipo: 'foto', autorizacao: null, tamanho: 1 })].every(Boolean), true,

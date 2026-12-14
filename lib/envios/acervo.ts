@@ -97,10 +97,10 @@ export function loteDaBiblioteca(): LoteParaOAcervo {
   return { titulo: '', descricao: '', data: '', local: '', autoria: '', credito: 'Cruz Vermelha Brasileira Rio de Janeiro', palavrasChave: '' }
 }
 
-/** Onde a cópia fica na caixa de entrada do acervo: entrada/biblioteca/AAAA-MM/<8 do id>-<nome>. */
+/** Onde a cópia fica na caixa de entrada do acervo: entrada/biblioteca/AAAA-MM/<id>-<nome>. O id vai inteiro: dois arquivos nunca disputam a mesma chave. */
 export function chaveDaBibliotecaNoAcervo(arquivoId: string, nomeNaBiblioteca: string, mes: string): { chave: string; nome: string } {
   const nome = nomeSeguro(nomeNaBiblioteca)
-  return { chave: `entrada/biblioteca/${mes}/${arquivoId.slice(0, 8)}-${nome}`, nome }
+  return { chave: `entrada/biblioteca/${mes}/${arquivoId}-${nome}`, nome }
 }
 
 /** Por que este arquivo da Biblioteca não vai para o acervo por aqui; null = vai. */
