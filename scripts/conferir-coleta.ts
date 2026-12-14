@@ -6,7 +6,7 @@
  */
 import { lerEventoDaKapso, type MensagemRecebida } from '../lib/whatsapp/regras'
 import {
-  ARQUIVOS_POR_DIA, BOTAO_NAO, BOTAO_SIM, COLUNAS_DA_PLANILHA, PERGUNTA_DO_ANO, TEXTO_ANOTADO, coletaAtende, ehMidiaDaColeta, idDoGoogle, lerBotaoDaColeta, lerConfigDaColeta, lerPiloto,
+  ARQUIVOS_POR_DIA, parouNoTeto, BOTAO_NAO, BOTAO_SIM, COLUNAS_DA_PLANILHA, PERGUNTA_DO_ANO, TEXTO_ANOTADO, coletaAtende, ehMidiaDaColeta, idDoGoogle, lerBotaoDaColeta, lerConfigDaColeta, lerPiloto,
   linhaDaPlanilha, nomeDoArquivoDaColeta, telefoneNoLog, textoDoLote, textoDoPrimeiroLote, type ConfigDaColeta, type Saida,
 } from '../lib/whatsapp/coleta-regras'
 import { TEXTO_NAO_GUARDOU, fecharDepois, receber, responderBotao, type Conclusao, type NovaEntrada, type Portas } from '../lib/whatsapp/coleta-nucleo'
@@ -245,6 +245,13 @@ async function simular() {
     const t = mundo({ jaNoDia: ARQUIVOS_POR_DIA })
     await chegar(t, foto('wamid.r5'))
     igual([t.aberturas(), t.drive.length, t.planilha[1][13]], [0, 0, 'erro'], 'teto diário: o arquivo não é baixado, mas a linha fica registrada')
+
+    // O que parou no teto volta pela rotina; o resto, não.
+    const noTeto = { status: 'erro', tentativas: 0, erro: t.planilha[1][14] as string, midia_id: 'm1' }
+    igual([
+      parouNoTeto(noTeto), parouNoTeto({ ...noTeto, erro: 'Passou do limite de 300 arquivos por dia deste número: o arquivo não foi baixado.' }),
+      parouNoTeto({ ...noTeto, midia_id: null }), parouNoTeto({ ...noTeto, tentativas: 3 }), parouNoTeto({ ...noTeto, status: 'ok' }), parouNoTeto({ ...noTeto, erro: 'grande demais' }),
+    ], [true, true, false, false, false, false], 'teto diário: só a entrada nunca tentada e com o id da mídia volta pela rotina (a do teto antigo também)')
 
     // O log nunca traz o telefone inteiro.
     igual(m.logs.concat(f.logs, g.logs).some((l) => l.includes(ANA)), false, 'o telefone não aparece inteiro em nenhum log')

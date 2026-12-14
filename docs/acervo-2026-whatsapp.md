@@ -86,8 +86,10 @@ de cada entrega do webhook:
 
 ### Limites
 
-- 300 arquivos por número em 24 h. Acima disso o arquivo não é baixado, e a
-  linha entra com `status = erro`.
+- 2.000 arquivos por número em 24 h (eram 300 até 14/12/2026). Acima disso o
+  arquivo não é baixado na hora, e a linha entra com `status = erro`. A rotina
+  busca esses arquivos de novo, pelo id da mídia, quando o número volta a ficar
+  abaixo do teto (enquanto o WhatsApp ainda entrega a mídia).
 - 100 MB por arquivo (o teto da própria Meta).
 - Janela do lote: de 5 a 120 s (padrão 30).
 

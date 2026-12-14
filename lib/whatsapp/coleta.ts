@@ -13,6 +13,7 @@ import type { MensagemRecebida } from './regras'
 import {
   ABA_DA_PLANILHA, COLUNA, COLUNAS_DA_PLANILHA, JANELA_PADRAO_SEG, PASTAS_DA_COLETA, TITULO_DA_PLANILHA, TAMANHO_MAXIMO_DA_COLETA, extensaoDaMidia, motivoCurto, nomeDoArquivoDaColeta, telefoneNoLog,
   type ConfigDaColeta, type EntradaNaPlanilha,
+  ARQUIVOS_POR_DIA, parouNoTeto,
 } from './coleta-regras'
 import { escreverNaPlanilha, fecharDepois, fecharLoteEResponder, guardarArquivo, receber, responderBotao, type Portas } from './coleta-nucleo'
 
@@ -405,14 +406,27 @@ export async function rotinaDaColeta(admin: Admin, whatsappDe: (workspaceId: str
       // 2 e 3. Arquivos e linhas parados. A vez é de quem conseguir marcar `concluido_em`.
       const parado = new Date(Date.now() - PARADO_HA_MIN * 60_000).toISOString()
       const { data: pendentes } = await admin.from('acervo_coleta_entradas').select(CAMPOS).eq('workspace_id', workspaceId)
-        .or(`status.eq.recebendo,na_planilha.eq.false,and(status.eq.erro,tentativas.gt.0,tentativas.lt.${TENTATIVAS_NO_TOTAL})`).lt('recebido_em', parado).or(`concluido_em.is.null,concluido_em.lt.${parado}`)
+        .or(`status.eq.recebendo,na_planilha.eq.false,and(status.eq.erro,tentativas.gt.0,tentativas.lt.${TENTATIVAS_NO_TOTAL}),and(status.eq.erro,tentativas.eq.0,midia_id.not.is.null)`).lt('recebido_em', parado).or(`concluido_em.is.null,concluido_em.lt.${parado}`)
         .gte('recebido_em', new Date(Date.now() - 25 * 86_400_000).toISOString()).order('recebido_em', { ascending: true }).limit(limite)
       let linhas: Map<string, number> | null = null
+      const sobOTeto = new Map<string, boolean>()
       for (const bruto of pendentes ?? []) {
         const e = bruto as unknown as EntradaNoBanco
-        // O que parou no teto diário (nenhuma tentativa) e o que já esgotou as tentativas não voltam à fila.
-        const tentaArquivo = e.status === 'recebendo' ? e.tentativas < TENTATIVAS_NO_TOTAL : e.status === 'erro' && e.tentativas > 0 && e.tentativas < TENTATIVAS_NO_TOTAL
-        if (!tentaArquivo && e.na_planilha && e.status !== 'recebendo') continue
+        // O que parou no teto diário volta quando o número está de novo abaixo do teto; o que já esgotou as
+        // tentativas não volta à fila.
+        const noTeto = parouNoTeto(e)
+        let abaixoDoTeto = false
+        if (noTeto) {
+          if (!sobOTeto.has(e.numero)) sobOTeto.set(e.numero, await portas.arquivosNoDia(e.numero, e.id) < ARQUIVOS_POR_DIA)
+          abaixoDoTeto = sobOTeto.get(e.numero)!
+        }
+        const tentaArquivo = e.status === 'recebendo' ? e.tentativas < TENTATIVAS_NO_TOTAL
+          : noTeto ? abaixoDoTeto : e.status === 'erro' && e.tentativas > 0 && e.tentativas < TENTATIVAS_NO_TOTAL
+        if (!tentaArquivo && e.na_planilha && e.status !== 'recebendo') {
+          // Ainda acima do teto: sai da frente por PARADO_HA_MIN, para não ocupar a vez dos outros na próxima rodada.
+          if (noTeto) await admin.from('acervo_coleta_entradas').update({ concluido_em: new Date().toISOString() }).eq('id', e.id)
+          continue
+        }
         const { data: minha } = await admin.from('acervo_coleta_entradas').update({ concluido_em: new Date().toISOString() }).eq('id', e.id)
           .or(`concluido_em.is.null,concluido_em.lt.${parado}`).select('id')
         if (!minha?.length) continue
