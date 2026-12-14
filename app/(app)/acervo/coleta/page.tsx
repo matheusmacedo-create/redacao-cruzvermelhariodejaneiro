@@ -67,7 +67,7 @@ export default async function TriagemDaColetaPage({ searchParams }: { searchPara
             <div>
               <p className="font-medium">{TRIAGEM_SEM_BANCO}</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Falta aplicar a migração da triagem (20261214130000_cvrj_acervo_coleta_triagem, em supabase/migrations). Até lá, o que chega pelo WhatsApp continua sendo guardado no Google Drive, e nada se perde.
+                Falta aplicar a migração da triagem (20261214140000_cvrj_acervo_coleta_triagem, em supabase/migrations). Até lá, o que chega pelo WhatsApp continua sendo guardado no Google Drive, e nada se perde.
               </p>
             </div>
           ) : (

@@ -182,7 +182,7 @@ partir da próxima mensagem, sem deploy.
 - [ ] Migração `20261214120000_cvrj_acervo_coleta.sql` aplicada em produção
       (as três tabelas `acervo_coleta_*`, com RLS e sem acesso para usuário
       comum). A coleta nasce desligada.
-- [ ] Migração `20261214130000_cvrj_acervo_coleta_triagem.sql` aplicada em
+- [ ] Migração `20261214140000_cvrj_acervo_coleta_triagem.sql` aplicada em
       produção **antes** do código da triagem (só acrescenta três colunas e
       dois índices em `acervo_coleta_entradas`). Sem ela, a tela avisa que a
       triagem não está pronta no banco, e a coleta segue igual.

@@ -250,7 +250,7 @@ do responsável (regra 2 do AGENTS.md).
 
 ### Banco
 
-A migração `20261214130000_cvrj_acervo_coleta_triagem.sql` só acrescenta, em
+A migração `20261214140000_cvrj_acervo_coleta_triagem.sql` só acrescenta, em
 `acervo_coleta_entradas`: `triagem` (`'acervo'`, `'descartada'` ou vazio, que é "na fila"),
 `triado_em`, `triado_por` e dois índices: o parcial da fila (`acervo_coleta_entradas_na_fila`) e
 o de `triado_por`, para a chave estrangeira. Está em produção desde 14/12/2026.
@@ -321,7 +321,7 @@ O que cada página leva, gerado em `lib/acervo/paginas.ts` sobre o esqueleto do 
 | O quê | Onde |
 | --- | --- |
 | migração `20260926003000_cvrj_acervo.sql` (tabela `acervo_itens`, gatilho, RLS) | Supabase |
-| para a triagem da coleta: as migrações `20261214120000_cvrj_acervo_coleta.sql` (a coleta) e `20261214130000_cvrj_acervo_coleta_triagem.sql` (a decisão), e a coleta com o Google Drive ao alcance do Palácio (docs/acervo-2026-whatsapp.md) | Supabase e Configurações → WhatsApp |
+| para a triagem da coleta: as migrações `20261214120000_cvrj_acervo_coleta.sql` (a coleta) e `20261214140000_cvrj_acervo_coleta_triagem.sql` (a decisão), e a coleta com o Google Drive ao alcance do Palácio (docs/acervo-2026-whatsapp.md) | Supabase e Configurações → WhatsApp |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` (as mesmas do espelho da trilha) e `R2_BUCKET_ACERVO=cvrj-acervo` | Vercel da Redação |
 | FTP do site (as mesmas variáveis da publicação de notícias) | Vercel da Redação |
 | CORS do bucket: `PUT`, `GET` e `HEAD` só de `https://palacio.cruzvermelhariodejaneiro.org` e `https://redacao.cruzvermelhariodejaneiro.org` (o antigo, enquanto redirecionar) (e `http://localhost:3000`) | Cloudflare → R2 → `cvrj-acervo` → Settings → CORS |

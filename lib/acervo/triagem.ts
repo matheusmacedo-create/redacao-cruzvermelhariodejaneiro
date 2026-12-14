@@ -37,7 +37,7 @@ type Admin = ReturnType<typeof createAdminClient>
  *
  * Privacidade: nada daqui devolve o link do Drive, e o telefone não vai para o log.
  *
- * Sem a migração da triagem (20261214130000_cvrj_acervo_coleta_triagem.sql), as leituras respondem
+ * Sem a migração da triagem (20261214140000_cvrj_acervo_coleta_triagem.sql), as leituras respondem
  * `pronta: false` e as escritas recusam com TRIAGEM_SEM_BANCO: nada quebra e nada é gravado.
  */
 

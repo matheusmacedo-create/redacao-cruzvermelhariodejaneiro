@@ -1076,7 +1076,7 @@ Especificação: `docs/acervo.md`. Os arquivos ficam no bucket `cvrj-acervo` do 
   o que a coleta do WhatsApp guardou no Drive (§8.5) espera a decisão de quem tem
   `acervo.gerenciar`: mandar para o acervo (cópia do Drive para `entrada/coleta/`, ficha privada com
   o id da entrada) ou descartar (nada é apagado). A decisão fica em `acervo_coleta_entradas.triagem`
-  (migração `20261214130000`); sem ela, a tela avisa e nada quebra. A miniatura e o vídeo saem por
+  (migração `20261214140000`); sem ela, a tela avisa e nada quebra. A miniatura e o vídeo saem por
   `/api/acervo/coleta/[id]/…`, sem expor o link do Drive nem o telefone.
 - **Permissões**: `acervo.ver` (admin, editor, colaborador) navega e baixa; `acervo.gerenciar`
   (admin, editor) envia, cataloga, faz a triagem da coleta, publica e exclui.
