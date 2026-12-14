@@ -13,8 +13,11 @@
  *     matrícula, o cadastro de voluntário e a doação). Mudou lá, muda aqui. Nada de promessa de resultado, de número
  *     de pessoas atendidas nem de orientação médica que o guia não traga.
  *  2. UMA MENSAGEM, UM PEDIDO. Um botão por mensagem. Quem recebe quatro pedidos numa mensagem não atende nenhum.
- *  3. QUEM NÃO RESPONDEU A REGIÃO RECEBE A VERSÃO DE FORA, com uma linha para quem é do Rio. Mandar o curso
- *     presencial a quem mora no Acre ensina a pessoa a ignorar as próximas.
+ *  3. A REGIÃO VEM DA RESPOSTA OU, SEM ELA, DO DDD DO WHATSAPP (14/12/2026). Só 8 de 154 responderam à pergunta da
+ *     primeira mensagem, e quem deixa o celular já diz o DDD: 21, 22 e 24 são do estado do Rio, qualquer outro é de
+ *     fora (regiaoDoDdd). A resposta, quando existe, vale mais que o DDD. Quem tem a região pelo DDD não recebe a
+ *     pergunta. Quem não tem nenhum dos dois recebe a versão de fora, com uma linha para quem é do Rio: mandar o
+ *     curso presencial a quem mora no Acre ensina a pessoa a ignorar as próximas.
  *
  * Módulo puro: a rotina (app/api/newsletter/sequencia) só decide quem recebe o quê e envia. Conferido em
  * scripts/conferir-newsletter-sequencia.ts.
@@ -23,6 +26,20 @@
 const SITE = 'https://cruzvermelhariodejaneiro.org'
 
 export type Regiao = 'rj' | 'fora'
+
+/** Os DDDs do estado do Rio de Janeiro. */
+const DDDS_DO_RIO = new Set(['21', '22', '24'])
+
+/**
+ * A região pelo DDD do WhatsApp que a pessoa deixou (14/12/2026). O número é gravado como 55 + DDD + 9 dígitos
+ * (restrição newsletter_inscritos_whatsapp_formato); o DDD diz onde o celular foi habilitado, o que para esta lista
+ * basta. Sem número, ou num formato que não é esse, devolve null: aí vale a pergunta da primeira mensagem.
+ */
+export function regiaoDoDdd(whatsapp: string | null | undefined): Regiao | null {
+  const achado = /^55([1-9][1-9])9\d{8}$/.exec(String(whatsapp ?? '').replace(/\D/g, ''))
+  if (!achado) return null
+  return DDDS_DO_RIO.has(achado[1]) ? 'rj' : 'fora'
+}
 
 /** O dia de cada mensagem, contado da inscrição. A primeira não sai no dia seguinte: a pessoa acabou de receber uma. */
 export const DIAS_DA_SEQUENCIA = [2, 5, 9, 14] as const
@@ -41,7 +58,7 @@ export type Mensagem = {
   /** Itens curtos, quando a mensagem tem uma lista. Cada um: o destaque e o resto da frase. */
   lista?: [string, string][]
   botao: { rotulo: string; url: string }
-  /** A pergunta que vem logo antes do botão (só a primeira mensagem tem). */
+  /** A pergunta que vem logo antes do botão (só a primeira mensagem tem: a da região, ou a do guia do 192). */
   pergunta?: string
   /** Uma linha discreta depois do botão, com um link. */
   rodape?: { texto: string; rotulo: string; url: string }
@@ -55,18 +72,18 @@ function comOrigem(caminho: string, passo: number): string {
 }
 
 /**
- * A mensagem de um passo. `urlDaRegiao` é a página da pergunta (só a primeira usa). `regiao` vazia é quem ainda não
- * respondeu. Passo fora de 1 a 4 devolve null.
+ * A mensagem de um passo. `urlDaRegiao` é a página da pergunta (só a primeira usa). `regiao` é a que a pessoa
+ * respondeu ou, sem resposta, a do DDD (regiaoDoDdd); vazia é quem não tem nenhuma das duas. Passo fora de 1 a 4
+ * devolve null.
  */
 export function mensagemDaSequencia(passo: number, dados: { regiao: Regiao | null; urlDaRegiao: string }): Mensagem | null {
   const doRio = dados.regiao === 'rj'
   const semResposta = dados.regiao === null
 
   if (passo === 1) {
-    return {
+    const numeros = {
       passo,
       assunto: 'Três números para salvar no celular hoje',
-      chamada: '192, 193 e 199: para que serve cada um. E uma pergunta rápida para você.',
       olho: 'Para começar',
       titulo: 'Três números para salvar no celular hoje',
       paragrafos: [
@@ -76,10 +93,24 @@ export function mensagemDaSequencia(passo: number, dados: { regiao: Regiao | nul
         ['192, SAMU:', 'quando a vida de alguém está em risco agora. É gratuito e funciona 24 horas por dia.'],
         ['193, Bombeiros:', 'incêndio, salvamento e socorro.'],
         ['199, Defesa Civil:', 'risco de deslizamento, alagamento e outros desastres.'],
-      ],
+      ] as [string, string][],
+    }
+    const guiaDo192 = comOrigem('/quando-ligar-192/', passo)
+    // A região já é sabida (pela resposta ou pelo DDD): nada de perguntar. O botão é o guia do 192.
+    if (!semResposta) {
+      return {
+        ...numeros,
+        chamada: '192, 193 e 199: para que serve cada um, e o que dizer quando ligar.',
+        pergunta: 'Quer saber o que dizer a quem atende o 192?',
+        botao: { rotulo: 'Ler o guia “Quando ligar 192”', url: guiaDo192 },
+      }
+    }
+    return {
+      ...numeros,
+      chamada: '192, 193 e 199: para que serve cada um. E uma pergunta rápida para você.',
       pergunta: 'Uma pergunta rápida: você mora no estado do Rio de Janeiro? Assim mandamos só o que serve para você.',
       botao: { rotulo: 'Responder em um toque', url: dados.urlDaRegiao },
-      rodape: { texto: 'Quer saber o que dizer a quem atende o 192?', rotulo: 'Leia o guia “Quando ligar 192”', url: comOrigem('/quando-ligar-192/', passo) },
+      rodape: { texto: 'Quer saber o que dizer a quem atende o 192?', rotulo: 'Leia o guia “Quando ligar 192”', url: guiaDo192 },
     }
   }
 
@@ -200,8 +231,8 @@ export function rodadaSeguinte(instante: number): number {
   return rodada
 }
 
-/** A linha de newsletter_sequencia que a tela de inscritos lê. */
-export type NoFunil = { inicio: string; passo: number; enviado_em: string | null; regiao: Regiao | null }
+/** A linha de newsletter_sequencia que a tela de inscritos lê, e a região pelo DDD do WhatsApp da pessoa. */
+export type NoFunil = { inicio: string; passo: number; enviado_em: string | null; regiao: Regiao | null; regiaoPeloDdd?: Regiao | null }
 
 export type EtapaNoFunil = {
   /** fora: não entrou na sequência. fila: entrou, nada saiu ainda. andamento: recebeu parte. concluiu: recebeu as 4. parada: não recebe mais (saiu da lista ou endereço inválido). */
@@ -214,7 +245,7 @@ export type EtapaNoFunil = {
   detalhe: string
   /** Quando sai a próxima, se vai sair (ISO): a rodada da rotina em que ela vence. */
   proximaEm: string | null
-  /** O que a pessoa respondeu na primeira mensagem, em palavras. Vazio enquanto a pergunta não chegou a ela. */
+  /** De onde a pessoa é, em palavras: o que respondeu na primeira mensagem ou, sem resposta, o DDD. Vazio enquanto a pergunta não chegou a ela. */
   regiao: string
 }
 
@@ -231,7 +262,9 @@ export function etapaNoFunil(dados: {
   entrouAntes: boolean
 }): EtapaNoFunil {
   const { funil, estado, ligada } = dados
-  const regiao = funil?.regiao === 'rj' ? 'Mora no estado do Rio' : funil?.regiao === 'fora' ? 'Mora fora do estado do Rio' : ''
+  const ddd = funil?.regiaoPeloDdd ?? null
+  const regiao = funil?.regiao === 'rj' ? 'Mora no estado do Rio' : funil?.regiao === 'fora' ? 'Mora fora do estado do Rio'
+    : ddd === 'rj' ? 'DDD do estado do Rio' : ddd === 'fora' ? 'DDD de fora do estado do Rio' : ''
   const recebidas = funil ? Math.max(0, Math.min(TOTAL_DE_PASSOS, Math.trunc(Number(funil.passo) || 0))) : 0
   // Sem linha, ou com a linha que a página da pergunta cria para quem respondeu sem estar na sequência (passo 4,
   // nenhum envio): a pessoa não recebe as mensagens automáticas.

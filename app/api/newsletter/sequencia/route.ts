@@ -3,7 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { urlBase, urlDeSaida, urlDeSaidaEmUmClique } from '@/lib/newsletter/contexto'
 import { emailDaSequencia } from '@/lib/newsletter/modelo'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
-import { mensagemDaSequencia, passoVencido, TOTAL_DE_PASSOS, type Regiao } from '@/lib/newsletter/sequencia'
+import { mensagemDaSequencia, passoVencido, regiaoDoDdd, TOTAL_DE_PASSOS, type Regiao } from '@/lib/newsletter/sequencia'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,6 +24,10 @@ const TETO_POR_RODADA = 150
  *
  * Só recebe quem está 'confirmado': quem saiu da lista ou teve o endereço devolvido para de receber na hora, sem
  * ninguém mexer aqui.
+ *
+ * A região que escolhe a versão é a que a pessoa respondeu ou, sem resposta, a do DDD do WhatsApp (regiaoDoDdd,
+ * 14/12/2026). Calculada aqui a cada rodada, e não gravada: a resposta continua sendo a única coisa que a linha
+ * guarda, e quem responder depois passa a valer na rodada seguinte.
  */
 export async function GET(request: Request) {
   const segredo = process.env.CRON_SECRET
@@ -40,18 +44,19 @@ export async function GET(request: Request) {
   let enviados = 0, falhas = 0
   for (const { workspace_id } of ligados ?? []) {
     const { data: linhas } = await admin.from('newsletter_sequencia')
-      .select('inscrito_id, inicio, passo, regiao, newsletter_inscritos(email, estado, token_descadastro)')
+      .select('inscrito_id, inicio, passo, regiao, newsletter_inscritos(email, estado, token_descadastro, whatsapp)')
       .eq('workspace_id', workspace_id).lt('passo', TOTAL_DE_PASSOS)
       .order('inicio', { ascending: true }).limit(2000)
 
     for (const l of linhas ?? []) {
       if (enviados >= TETO_POR_RODADA) break
-      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string; estado: string; token_descadastro: string } | null
+      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string; estado: string; token_descadastro: string; whatsapp: string | null } | null
       if (!inscrito || inscrito.estado !== 'confirmado') continue
       const passo = passoVencido({ inicio: l.inicio as string, passo: l.passo as number })
       if (!passo) continue
       const token = inscrito.token_descadastro
-      const mensagem = mensagemDaSequencia(passo, { regiao: (l.regiao as Regiao | null) ?? null, urlDaRegiao: `${urlBase()}/newsletter/regiao?t=${token}` })
+      const regiao = (l.regiao as Regiao | null) ?? regiaoDoDdd(inscrito.whatsapp)
+      const mensagem = mensagemDaSequencia(passo, { regiao, urlDaRegiao: `${urlBase()}/newsletter/regiao?t=${token}` })
       if (!mensagem) continue
 
       const { data: marcado } = await admin.from('newsletter_sequencia')

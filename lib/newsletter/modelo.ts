@@ -93,7 +93,7 @@ export function emailDaSequencia(dados: {
     assunto: string; chamada: string; olho: string; titulo: string; paragrafos: string[]
     lista?: [string, string][]; botao: { rotulo: string; url: string }
     rodape?: { texto: string; rotulo: string; url: string }
-    /** A pergunta da região, na primeira mensagem: vem antes do botão. */
+    /** A pergunta da primeira mensagem (a da região, ou a do guia do 192): vem antes do botão. */
     pergunta?: string
   }
   urlDeSaida: string
