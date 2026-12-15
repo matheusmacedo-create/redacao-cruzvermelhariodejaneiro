@@ -172,7 +172,7 @@ const NEWSLETTER: GuiaDaArea = {
         'Confira o número e o nome que aparece para quem recebe. Tem de ser o da Cruz Vermelha Brasileira Rio de Janeiro; se for outro, um aviso amarelo pede a troca do nome antes.',
         'Toque em “Ligar o recebimento”. O selo passa a “Recebendo”.',
       ],
-      dica: 'O número da newsletter é separado do número do Palácio, que é só da equipe, e do número da campanha. Por enquanto ele só responde a quem escreve: apresenta a newsletter e, para quem está na lista, mostra os botões “Continuar recebendo” e “Parar de receber”. Quem toca em parar ou responde SAIR deixa de receber por lá (o e-mail continua). Os envios da newsletter pelo WhatsApp vêm depois.',
+      dica: 'O número da newsletter é separado do número do Palácio, que é só da equipe, e do número da campanha. Por enquanto ele só responde a quem escreve. Para quem está na lista, mostra os botões “Continuar recebendo” e “Parar de receber”. Para quem não está, manda o convite com o texto da autorização e o botão “Quero receber”: o toque inscreve só com o número, e a pessoa aparece na lista com a origem “whatsapp”, sem e-mail. Quem toca em parar ou responde SAIR deixa de receber por lá (o e-mail continua, para quem tem). Os envios da newsletter pelo WhatsApp vêm depois.',
     },
   ],
   perguntas: [

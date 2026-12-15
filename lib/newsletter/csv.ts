@@ -30,7 +30,8 @@ export function campoCsv(valor: unknown): string {
 }
 
 export type LinhaExportada = {
-  email: string
+  /** Null em quem se inscreveu pela conversa do WhatsApp. */
+  email: string | null
   nome: string
   estado: string
   origem: string
@@ -45,7 +46,7 @@ export type LinhaExportada = {
 }
 
 const COLUNAS = [
-  ['E-mail', (l: LinhaExportada) => l.email],
+  ['E-mail', (l: LinhaExportada) => l.email ?? ''],
   ['Nome', (l: LinhaExportada) => l.nome],
   ['Situação', (l: LinhaExportada) => rotuloDoEstado(l.estado)],
   ['Origem', (l: LinhaExportada) => l.origem],

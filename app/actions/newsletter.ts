@@ -62,6 +62,7 @@ export async function reenviarConvite(formData: FormData): Promise<Resultado> {
       .eq('workspace_id', workspaceId).eq('id', id).maybeSingle()
 
     if (!inscrito) throw new Error('Inscrito não encontrado.')
+    if (!inscrito.email) throw new Error('Esta inscrição veio pelo WhatsApp e não tem e-mail para convidar.')
     if (inscrito.estado === 'confirmado') throw new Error('Este endereço já confirmou — não precisa de convite.')
     if (inscrito.estado === 'descadastrado') {
       // Reconvidar quem pediu para sair é o comportamento que transforma uma
@@ -118,7 +119,7 @@ export async function reenviarConvitesPendentes(): Promise<Resultado> {
     const { data: pendentes } = await admin
       .from('newsletter_inscritos')
       .select('id, email, nome, token_descadastro')
-      .eq('workspace_id', workspaceId).eq('estado', 'pendente')
+      .eq('workspace_id', workspaceId).eq('estado', 'pendente').not('email', 'is', null)
       .order('created_at', { ascending: true })
       .limit(TETO_DE_CONVITES + 1)
 
