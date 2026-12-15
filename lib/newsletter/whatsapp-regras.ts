@@ -29,7 +29,9 @@ const CORTESIA = new Set(['por', 'favor', 'pf', 'pfv', 'pfvr', 'obrigado', 'obri
 const DO_ASSUNTO = new Set([
   'da', 'de', 'do', 'das', 'dos', 'a', 'o', 'as', 'os', 'me', 'mais', 'nada', 'tudo', 'isso', 'disso', 'aqui', 'por',
   'esta', 'essa', 'desta', 'dessa', 'deste', 'desse', 'lista', 'newsletter', 'news', 'whatsapp', 'zap', 'numero',
-  'mensagem', 'mensagens', 'receber', 'mandar', 'enviar',
+  'mensagem', 'mensagens', 'receber', 'recebendo', 'mandar', 'enviar',
+  // Do botão "Continuar recebendo": "Não quero continuar recebendo" é saída.
+  'continuar',
 ])
 
 /**

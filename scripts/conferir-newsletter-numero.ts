@@ -16,10 +16,10 @@ function ok(condicao: boolean, nome: string) {
 for (const t of ['SAIR', 'sair', ' Sair. ', 'SAIR!', 'SAIR.', '*sair*', 'Parar', 'PARE', 'cancelar', 'Descadastrar', 'stop', 'Chega!', 'quero sair', 'Me tira da lista', 'Não quero mais receber', 'nao quero mais']) {
   ok(pedeParaSair(t), `"${t}" é pedido de saída`)
 }
-for (const t of ['SAIR por favor', 'parar, obrigado', 'Sair da newsletter', 'Sair da lista, por favor', 'Não quero mais, obrigada', 'parem de me mandar mensagem', 'Não quero receber mensagens por aqui', 'Por favor, me remova da lista', 'Pare de enviar mensagens. Obrigado!']) {
+for (const t of ['SAIR por favor', 'parar, obrigado', 'Sair da newsletter', 'Sair da lista, por favor', 'Não quero mais, obrigada', 'parem de me mandar mensagem', 'Não quero receber mensagens por aqui', 'Por favor, me remova da lista', 'Pare de enviar mensagens. Obrigado!', 'Não quero continuar recebendo', 'não quero continuar', 'Não quero mais continuar recebendo, obrigada']) {
   ok(pedeParaSair(t), `"${t}" é pedido de saída (com cortesia ou palavras do assunto)`)
 }
-for (const t of ['', '   ', 'Oi', 'Obrigado', 'Obrigado pelo guia', 'Como faço para sair de casa na enchente?', 'Parar de chover agora?', 'Sair de casa agora?', 'Quero saber dos cursos', 'não quero perder o próximo guia, quando sai?', 'Cancelar matrícula', 'Preciso cancelar a matrícula do meu filho no curso']) {
+for (const t of ['', '   ', 'Oi', 'Obrigado', 'Obrigado pelo guia', 'Como faço para sair de casa na enchente?', 'Parar de chover agora?', 'Sair de casa agora?', 'Quero saber dos cursos', 'não quero perder o próximo guia, quando sai?', 'Cancelar matrícula', 'Preciso cancelar a matrícula do meu filho no curso', 'Não quero continuar o curso', 'Continuar recebendo']) {
   ok(!pedeParaSair(t), `"${t}" não é pedido de saída`)
 }
 
