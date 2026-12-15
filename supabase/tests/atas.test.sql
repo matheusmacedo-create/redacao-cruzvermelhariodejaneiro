@@ -1,4 +1,4 @@
--- Testes das atas de reunião (supabase/migrations/20261215120000_cvrj_atas.sql).
+-- Testes das atas de reunião (supabase/migrations/20261215180000_cvrj_atas.sql).
 -- Só em banco local (supabase/tests/montar-banco-local.sh), numa transação desfeita no fim.
 -- Não precisa de pgTAP: cada conferência levanta erro se falhar, e o fim imprime "atas: ok".
 --

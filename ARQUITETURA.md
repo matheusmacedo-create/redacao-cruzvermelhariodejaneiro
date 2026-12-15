@@ -2751,7 +2751,7 @@ O livro de atas da filial, no grupo Expediente, ao lado dos Ofícios e no mesmo 
 (número do ano, texto congelado como JSON canônico com SHA-256) → assinatura com a senha → assinada. Cancelada guarda
 o motivo; recusar cancela.
 
-- **Banco** (`20261215120000_cvrj_atas.sql`): `atas` (a reunião em colunas: tipo, caráter, assunto, setor, data e
+- **Banco** (`20261215180000_cvrj_atas.sql`): `atas` (a reunião em colunas: tipo, caráter, assunto, setor, data e
   horas, modalidade, local; participantes, pauta, deliberações e encaminhamentos em `jsonb` com teto de itens e de
   bytes; relato; encerramento), `ata_numeracao` (por espaço e ano, separada da dos ofícios) e `ata_assinantes`.
   Gatilhos `private.ata_imutavel` e `private.ata_assinante_imutavel`: só transições válidas, nada muda depois da

@@ -6,7 +6,7 @@
  * Como nos ofícios (lib/oficios/documento.ts), depois de emitida a ata é
  * desenhada a partir do conteúdo canônico — o JSON exato cujo SHA-256 foi
  * assinado (formato `ata/1`, montado por `emitir_ata` na migração
- * 20261215120000_cvrj_atas.sql) — e não das colunas soltas.
+ * 20261215180000_cvrj_atas.sql) — e não das colunas soltas.
  */
 
 export const ESTADOS = {
