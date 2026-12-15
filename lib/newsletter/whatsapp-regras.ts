@@ -59,15 +59,11 @@ export function numerosDoInscrito(numero: string): string[] {
   return [...formas]
 }
 
-const SITE = 'https://cruzvermelhariodejaneiro.org'
-
 /** O que o número responde. Sempre dentro da janela de 24 h: quem recebe acabou de escrever. */
 export const FALAS_DA_NEWSLETTER = {
   apresentacao: [
     'Olá! Este é o WhatsApp da newsletter da Cruz Vermelha Brasileira Rio de Janeiro.',
-    'Por aqui chegam guias de prevenção e primeiros socorros e as campanhas da filial, no máximo 2 mensagens por mês.',
     'Para não receber mais por aqui, responda SAIR.',
-    `Para falar com a equipe, use o chat do site: ${SITE}`,
   ].join('\n\n'),
   saiu: [
     'Pronto: este número não recebe mais a newsletter da Cruz Vermelha Brasileira Rio de Janeiro pelo WhatsApp.',
