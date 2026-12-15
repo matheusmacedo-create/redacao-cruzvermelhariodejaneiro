@@ -840,8 +840,12 @@ enquanto ele só responde a quem escreve, dentro da janela de 24 h: SAIR (`pedeP
 de saída seguida só de palavras do assunto; "Parar de chover agora?" não conta) põe `whatsapp = null` em toda linha do
 espaço com aquele número, nas duas formas (`numerosDoInscrito`: a Meta às vezes entrega o celular sem o 9), e o aceite
 gravado fica como histórico. A gravação vem antes do registro e se repete a cada entrega da mesma mensagem; a resposta
-sai uma vez só, e não sai quando a contagem do teto falha. Qualquer outra mensagem recebe a apresentação. O registro
-fica em `whatsapp_mensagens` com o comando `newsletter_sair` ou `newsletter`. O cartão mostra o nome que aparece para
+sai uma vez só, e não sai quando a contagem do teto falha. Qualquer outra mensagem recebe a apresentação; para quem
+está na lista (`estado = 'confirmado'`) com aquele número, ela leva os botões “Continuar recebendo” e “Parar de
+receber” (`BOTOES_DA_NEWSLETTER`; o id de cada um é a frase que o número já entende, `continuar` e `sair`), e quem não
+está recebe sem botões. O registro fica em `whatsapp_mensagens` com o comando `newsletter_sair`,
+`newsletter_continuar` (`pedeParaContinuar`, só de quem está na lista) ou `newsletter`: é a medição de quem quer as
+mensagens. O cartão mostra o nome que aparece para
 quem recebe e avisa quando ele não é o da filial ou quando a Kapso não o informou: o aceite foi dado à Cruz Vermelha
 Brasileira Rio de Janeiro. Os envios da esteira pelo WhatsApp pedem modelo aprovado na Meta e ainda não existem.
 Conferência: `npx tsx scripts/conferir-newsletter-numero.ts`.

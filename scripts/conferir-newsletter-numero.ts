@@ -3,7 +3,8 @@
  * ele responde.
  * Rodar: npx tsx scripts/conferir-newsletter-numero.ts
  */
-import { FALAS_DA_NEWSLETTER, numerosDoInscrito, pedeParaSair } from '../lib/newsletter/whatsapp-regras'
+import { BOTOES_DA_NEWSLETTER, FALAS_DA_NEWSLETTER, numerosDoInscrito, pedeParaContinuar, pedeParaSair } from '../lib/newsletter/whatsapp-regras'
+import { LIMITES_DO_INTERATIVO, objetoInterativo } from '../lib/whatsapp/regras'
 
 let falhas = 0
 function ok(condicao: boolean, nome: string) {
@@ -21,6 +22,21 @@ for (const t of ['SAIR por favor', 'parar, obrigado', 'Sair da newsletter', 'Sai
 for (const t of ['', '   ', 'Oi', 'Obrigado', 'Obrigado pelo guia', 'Como faço para sair de casa na enchente?', 'Parar de chover agora?', 'Sair de casa agora?', 'Quero saber dos cursos', 'não quero perder o próximo guia, quando sai?', 'Cancelar matrícula', 'Preciso cancelar a matrícula do meu filho no curso']) {
   ok(!pedeParaSair(t), `"${t}" não é pedido de saída`)
 }
+
+// O "continuar recebendo".
+for (const t of ['continuar', 'Continuar recebendo', 'Quero continuar, obrigada', 'pode continuar']) {
+  ok(pedeParaContinuar(t) && !pedeParaSair(t), `"${t}" é pedido para continuar, e não de saída`)
+}
+for (const t of ['', 'Oi', 'continuar o curso', 'Quero continuar o curso de primeiros socorros', 'sair', 'não quero continuar']) {
+  ok(!pedeParaContinuar(t), `"${t}" não é pedido para continuar`)
+}
+
+// Os botões da apresentação: cabem na Meta, e o id de cada um é a frase que o número já entende.
+const botoes = BOTOES_DA_NEWSLETTER.tipo === 'botoes' ? BOTOES_DA_NEWSLETTER.botoes : []
+ok(botoes.length === 2 && botoes.every((b) => b.titulo.length <= LIMITES_DO_INTERATIVO.tituloDoBotao), 'dois botões, com o título no limite da Meta')
+ok(pedeParaContinuar(botoes[0]?.id ?? '') && pedeParaSair(botoes[1]?.id ?? ''), 'o toque em cada botão vale como a frase digitada')
+ok(objetoInterativo(FALAS_DA_NEWSLETTER.apresentacao, BOTOES_DA_NEWSLETTER) !== null, 'a apresentação com os botões é um interativo válido')
+ok(FALAS_DA_NEWSLETTER.continua.includes('responda SAIR'), 'a confirmação de que continua diz como sair')
 
 // As formas do número.
 ok(numerosDoInscrito('5521987654321').join() === '5521987654321', 'com o 9: a própria forma')
