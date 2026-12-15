@@ -287,6 +287,14 @@ const TERMOS: Termo[] = [
     veja: ['trilha-publica'],
   },
   {
+    id: 'ata',
+    termo: 'Ata',
+    definicao: 'O registro de uma reunião da filial: quem participou, a pauta, o que foi tratado, o que se decidiu e quem ficou de fazer o quê. Como o ofício, ganha o número do ano na emissão, e o texto congela; cada pessoa escolhida assina com a senha do Palácio Virtual. As atas têm numeração própria, separada da dos ofícios.',
+    areas: ['/atas'],
+    termos: ['ata de reunião', 'reunião', 'deliberação', 'encaminhamento', 'assembleia', 'livro de atas'],
+    veja: ['oficio'],
+  },
+  {
     id: 'chamado',
     termo: 'Chamado',
     definicao: 'Um pedido de um setor para outro, como TI, Manutenção ou Jurídico. Você abre, conversa com quem atende e confirma a solução. Cada chamado tem prioridade e dois prazos, o da 1ª resposta e o da solução, contados em horário de atendimento.',

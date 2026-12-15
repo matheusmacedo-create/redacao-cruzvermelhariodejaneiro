@@ -2737,6 +2737,42 @@ a equipe não lança nada.
 - **Tela**: aba "Estabelecimentos" em `/captacao` (o funil por origem, confirmar pela equipe,
   ocultar, tirar do mapa, corrigir o ponto, conferir as fotos dos cartazes, excluir).
 
+### 7.42 Atas de reunião (`/atas`, 15/12/2026)
+
+O livro de atas da filial, no grupo Expediente, ao lado dos Ofícios e no mesmo molde (§7.19): rascunho → emissão
+(número do ano, texto congelado como JSON canônico com SHA-256) → assinatura com a senha → assinada. Cancelada guarda
+o motivo; recusar cancela.
+
+- **Banco** (`20261215120000_cvrj_atas.sql`): `atas` (a reunião em colunas: tipo, caráter, assunto, setor, data e
+  horas, modalidade, local; participantes, pauta, deliberações e encaminhamentos em `jsonb` com teto de itens e de
+  bytes; relato; encerramento), `ata_numeracao` (por espaço e ano, separada da dos ofícios) e `ata_assinantes`.
+  Gatilhos `private.ata_imutavel` e `private.ata_assinante_imutavel`: só transições válidas, nada muda depois da
+  emissão, e só rascunho se apaga. RLS: membro lê; o `authenticated` só grava as colunas do rascunho (grant por
+  coluna), e só quem criou ou admin mexe no rascunho de outro. Tudo depois disso passa pelas funções `emitir_ata`,
+  `assinar_ata`, `recusar_assinatura_de_ata` e `cancelar_ata` (security definer).
+- **Emissão** confere o mínimo de uma ata (assunto, data que não esteja no futuro, local, ao menos um presente, no
+  máximo um "Presidiu" e um "Secretariou", relato ou ao menos uma deliberação) e 1 a 30 pessoas para assinar, todas
+  membros ativos com nome e CPF na Equipe, copiados para `ata_assinantes` como nos ofícios. O canônico (`ata/1`)
+  leva as listas limpas (itens vazios saem), as horas em HH:MM e quem assina; o `id` do usuário dos participantes não
+  entra (é só do editor). A tela confere o mesmo antes (`faltaParaEmitir`, `lib/atas/documento.ts`), e o banco
+  decide.
+- **Assinatura** é só com a senha (a conferência fica em `lib/atas/senha.ts`, `server-only`, a mesma dos ofícios),
+  contra o SHA-256 que a pessoa viu na tela. A última assinatura grava o manifesto
+  (`manifesto-de-assinaturas-da-ata/1`) e o seu hash.
+- **Tela e PDF.** `components/app/atas/folha.tsx` desenha a folha no timbrado (pré-visualização do rascunho e ata
+  emitida); `lib/atas/pdf.ts` faz o PDF com `lib/pdf/folha.ts`. O PDF é gerado a cada download
+  (`/api/atas/[id]/pdf`), com as assinaturas daquele momento; ao contrário do ofício, não é guardado nem precisa sair
+  igual byte a byte, porque não há assinatura no gov.br sobre ele.
+- **Avisos** pela categoria `oficios` (rótulo "Ofícios e atas" em `lib/notificacoes/regras.ts`): a categoria é uma
+  restrição do banco (`notifications_categoria_valida`), e uma categoria própria pediria migração sem ganho para quem
+  lê. A trilha é o `activity_log` (`ata_emitida`, `ata_assinada`…), como nas áreas sem trilha pública.
+- **Permissão**: `atas.gerenciar_de_outros` (admin) edita, emite, apaga e cancela atas de outras pessoas.
+- **Conferência**: `npx tsx scripts/conferir-atas.ts` (o módulo puro) e `supabase/tests/atas.test.sql` (RLS, grants,
+  validações, gatilhos, numeração, assinatura e cancelamento; roda no banco local de `supabase/tests/`).
+- **O que ficou de fora na primeira versão**: assinatura pelo gov.br, selo da filial, registro no Bitcoin, página
+  pública de conferência, acompanhamento dos encaminhamentos (prazo vencido, aviso ao responsável) e ata restrita a
+  um grupo. Toda ata é vista por toda a equipe do Palácio, como os ofícios.
+
 ## 8. Integrações externas
 
 ### 8.1 Upload-Post
