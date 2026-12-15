@@ -3,7 +3,10 @@
  * ele responde.
  * Rodar: npx tsx scripts/conferir-newsletter-numero.ts
  */
-import { BOTOES_DA_NEWSLETTER, FALAS_DA_NEWSLETTER, numerosDoInscrito, pedeParaContinuar, pedeParaSair } from '../lib/newsletter/whatsapp-regras'
+import {
+  BOTOES_DA_NEWSLETTER, BOTOES_DO_CONVITE, CONVITES_DA_NEWSLETTER, CONVITE_ATUAL, FALAS_DA_NEWSLETTER, aceiteDoToque, numerosDoInscrito, pedeParaContinuar,
+  pedeParaSair, tocouEmAgoraNao,
+} from '../lib/newsletter/whatsapp-regras'
 import { LIMITES_DO_INTERATIVO, objetoInterativo } from '../lib/whatsapp/regras'
 
 let falhas = 0
@@ -37,6 +40,24 @@ ok(botoes.length === 2 && botoes.every((b) => b.titulo.length <= LIMITES_DO_INTE
 ok(pedeParaContinuar(botoes[0]?.id ?? '') && pedeParaSair(botoes[1]?.id ?? ''), 'o toque em cada botão vale como a frase digitada')
 ok(objetoInterativo(FALAS_DA_NEWSLETTER.apresentacao, BOTOES_DA_NEWSLETTER) !== null, 'a apresentação com os botões é um interativo válido')
 ok(FALAS_DA_NEWSLETTER.continua.includes('responda SAIR'), 'a confirmação de que continua diz como sair')
+
+// O convite de quem não está na lista: o texto é a autorização, e só o toque no botão dele inscreve.
+const convite = CONVITES_DA_NEWSLETTER[CONVITE_ATUAL]
+ok(!!convite && convite.includes('Quero receber') && convite.includes('responda SAIR') && convite.includes('/privacidade/'),
+  'o convite diz o que o toque autoriza, como sair e onde está a política de privacidade')
+ok(/cursos/.test(convite) && /doa[cç][oõ]es/.test(convite), 'o convite avisa que vêm convites para cursos e doações (o que a esteira vai mandar)')
+ok(!/Cruz Vermelha RJ/.test(convite + Object.values(FALAS_DA_NEWSLETTER).join(' ')), 'nenhuma fala usa "Cruz Vermelha RJ"')
+const doConvite = BOTOES_DO_CONVITE.tipo === 'botoes' ? BOTOES_DO_CONVITE.botoes : []
+ok(doConvite[0]?.id === CONVITE_ATUAL && doConvite.every((b) => b.titulo.length <= LIMITES_DO_INTERATIVO.tituloDoBotao && b.id.length <= LIMITES_DO_INTERATIVO.id),
+  'o botão "Quero receber" leva a versão do convite, e os botões cabem na Meta')
+ok(objetoInterativo(convite, BOTOES_DO_CONVITE) !== null, 'o convite com os botões é um interativo válido')
+ok(aceiteDoToque({ texto: CONVITE_ATUAL, toque: true }) === convite, 'o toque em "Quero receber" devolve o texto que a pessoa leu')
+ok(aceiteDoToque({ texto: CONVITE_ATUAL, toque: false }) === null, 'digitar a versão do convite não inscreve: só o toque')
+ok(aceiteDoToque({ texto: 'quero receber', toque: false }) === null && aceiteDoToque({ texto: 'quero receber', toque: true }) === null, '"quero receber" digitado não inscreve: recebe o convite para ler antes')
+ok(aceiteDoToque({ texto: 'constructor', toque: true }) === null && aceiteDoToque({ texto: 'toString', toque: true }) === null, 'nome de propriedade do objeto não vale como versão')
+ok(tocouEmAgoraNao({ texto: 'agora-nao', toque: true }) && !tocouEmAgoraNao({ texto: 'agora-nao', toque: false }), '"Agora não" só pelo toque')
+ok(!pedeParaSair(CONVITE_ATUAL) && !pedeParaContinuar(CONVITE_ATUAL) && !pedeParaSair('agora-nao'), 'os ids do convite não valem como sair nem continuar')
+ok(FALAS_DA_NEWSLETTER.inscrito.includes('Salve este número') && FALAS_DA_NEWSLETTER.inscrito.includes('responda SAIR'), 'a confirmação da inscrição pede para salvar o número e diz como sair')
 
 // As formas do número.
 ok(numerosDoInscrito('5521987654321').join() === '5521987654321', 'com o 9: a própria forma')

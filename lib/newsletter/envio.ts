@@ -35,7 +35,7 @@ export type ResultadoDaRemessa = {
 
 type Inscrito = { email: string; nome: string; token_descadastro: string }
 
-/** Quem está confirmado — o único estado que recebe newsletter. */
+/** Quem está confirmado — o único estado que recebe newsletter — e tem e-mail (quem entrou pelo WhatsApp tem só o número). */
 export async function destinatarios(workspaceId: string): Promise<Inscrito[]> {
   const admin = createAdminClient()
   const { data, error } = await admin
@@ -43,6 +43,7 @@ export async function destinatarios(workspaceId: string): Promise<Inscrito[]> {
     .select('email, nome, token_descadastro')
     .eq('workspace_id', workspaceId)
     .eq('estado', 'confirmado')
+    .not('email', 'is', null)
     .order('created_at', { ascending: true })
     .limit(TETO_DE_DESTINATARIOS + 1)
   if (error) throw new Error(`Não foi possível ler a lista: ${error.message}`)

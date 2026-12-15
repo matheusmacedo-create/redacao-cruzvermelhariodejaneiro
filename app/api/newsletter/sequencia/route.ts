@@ -50,8 +50,9 @@ export async function GET(request: Request) {
 
     for (const l of linhas ?? []) {
       if (enviados >= TETO_POR_RODADA) break
-      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string; estado: string; token_descadastro: string; whatsapp: string | null } | null
-      if (!inscrito || inscrito.estado !== 'confirmado') continue
+      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string | null; estado: string; token_descadastro: string; whatsapp: string | null } | null
+      // A sequência é de e-mail: quem entrou pelo WhatsApp, só com o número, não recebe esta.
+      if (!inscrito || inscrito.estado !== 'confirmado' || !inscrito.email) continue
       const passo = passoVencido({ inicio: l.inicio as string, passo: l.passo as number })
       if (!passo) continue
       const token = inscrito.token_descadastro
@@ -66,7 +67,7 @@ export async function GET(request: Request) {
 
       try {
         const modelo = emailDaSequencia({ mensagem, urlDeSaida: urlDeSaida(token) })
-        await enviarEmail({ para: inscrito.email, assunto: modelo.assunto, html: modelo.html, texto: modelo.texto, urlDeSaidaEmUmClique: urlDeSaidaEmUmClique(token) })
+        await enviarEmail({ para: inscrito.email as string, assunto: modelo.assunto, html: modelo.html, texto: modelo.texto, urlDeSaidaEmUmClique: urlDeSaidaEmUmClique(token) })
         enviados++
       } catch (causa) {
         falhas++
