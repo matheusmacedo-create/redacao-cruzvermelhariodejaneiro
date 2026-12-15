@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, CheckCircle2, ExternalLink, Link2, Megaphone, PlayCircle, ShieldCheck, Unlink } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ExternalLink, Link2, MousePointerClick, PlayCircle, ShieldCheck, Unlink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { criarCampanhaDoGrants, desconectarGoogleAds, escolherContaDoAds, validarCampanhaDoGrants } from '@/app/actions/google-ads'
@@ -59,7 +59,7 @@ export function AdsDoGoogle({ conexao, clienteConfigurado, clienteProprio = fals
     <Card className="flex flex-col gap-4 p-5" id="google-ads" data-ajuda="configuracoes.google-ads">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 font-medium"><Megaphone className="size-4" aria-hidden="true" />7. Google Ads</p>
+          <p className="flex items-center gap-2 font-medium"><MousePointerClick className="size-4" aria-hidden="true" />7. Google Ads</p>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {!disponivel
               ? 'Falta aplicar a migração do Google Ads no banco; depois disso, o botão de conectar aparece aqui.'

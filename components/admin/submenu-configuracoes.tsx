@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { AlertTriangle, AudioLines, Globe, LayoutGrid, Mail, Megaphone, PlugZap, Smartphone } from 'lucide-react'
+import { AlertTriangle, AudioLines, Globe, LayoutGrid, Mail, MousePointerClick, PlugZap, Smartphone } from 'lucide-react'
 
 const ITENS = [
   { href: '/configuracoes', rotulo: 'Visão geral', icone: LayoutGrid },
@@ -11,7 +11,7 @@ const ITENS = [
   { href: '/configuracoes/whatsapp', rotulo: 'WhatsApp', icone: Smartphone },
   { href: '/configuracoes/voz', rotulo: 'Voz', icone: AudioLines },
   { href: '/configuracoes/site', rotulo: 'Site', icone: Globe },
-  { href: '/configuracoes/google-ads', rotulo: 'Google Ads', icone: Megaphone },
+  { href: '/configuracoes/google-ads', rotulo: 'Google Ads', icone: MousePointerClick },
   { href: '/configuracoes/zona-de-risco', rotulo: 'Zona de risco', icone: AlertTriangle },
 ] as const
 
