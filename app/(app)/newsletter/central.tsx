@@ -20,7 +20,8 @@ import type { WhatsappDaNewsletter } from '@/lib/newsletter/whatsapp-regras'
 
 export type Inscrito = {
   id: string
-  email: string
+  /** Null em quem se inscreveu pela conversa do WhatsApp (só o número). */
+  email: string | null
   nome: string
   estado: 'pendente' | 'confirmado' | 'descadastrado' | 'invalido'
   origem: string
@@ -34,6 +35,11 @@ export type Inscrito = {
 }
 
 /** O número como se lê: (21) 98765-4321. O que não estiver no formato gravado aparece como veio. */
+/** Como a pessoa aparece na lista: o nome; sem ele, o e-mail; sem os dois (inscrição pelo WhatsApp), o número. */
+function quem(i: { nome: string; email: string | null; whatsapp?: string | null }): string {
+  return i.nome || i.email || (i.whatsapp ? `WhatsApp ${whatsappLegivel(i.whatsapp)}` : '—')
+}
+
 function whatsappLegivel(numero: string): string {
   const m = /^55(\d{2})(\d{5})(\d{4})$/.exec(numero)
   return m ? `(${m[1]}) ${m[2]}-${m[3]}` : numero
@@ -145,7 +151,7 @@ export function Central({
     const digitos = termo.replace(/\D/g, '')
     return inscritos
       .filter((i) => filtro === 'todos' || i.estado === filtro)
-      .filter((i) => !termo || i.email.includes(termo) || i.nome.toLowerCase().includes(termo)
+      .filter((i) => !termo || (i.email ?? '').includes(termo) || i.nome.toLowerCase().includes(termo)
         || (digitos.length >= 3 && (i.whatsapp ?? '').includes(digitos)))
   }, [inscritos, filtro, busca])
 
@@ -984,7 +990,7 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando, seq
         ) : (
           <Button
             variant="ghost" className="size-11"
-            aria-label={`Apagar ${i.email}`}
+            aria-label={`Apagar ${quem(i)}`}
             onClick={() => setConfirmandoApagar(i.id)}
           >
             <Trash2 className="size-4" />
@@ -1002,8 +1008,8 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando, seq
       {lista.map((i) => (
         <li key={i.id} className="flex items-start gap-3 p-4">
           <div className="min-w-0 flex-1">
-            <p className="break-all text-base font-medium">{i.nome || i.email}</p>
-            {i.nome && <p className="break-all text-sm text-muted-foreground">{i.email}</p>}
+            <p className="break-all text-base font-medium">{quem(i)}</p>
+            {i.nome && i.email && <p className="break-all text-sm text-muted-foreground">{i.email}</p>}
             {i.whatsapp && <p className="text-sm tabular-nums text-muted-foreground">WhatsApp {whatsappLegivel(i.whatsapp)}</p>}
             <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className={cn('rounded-md px-2 py-0.5 font-medium', TOM[i.estado])}>{rotuloDoEstado(i.estado)}</span>
@@ -1034,7 +1040,7 @@ function Tabela({ lista, vazia, buscando, podeApagar, executar, processando, seq
             <tr key={i.id} className="border-b border-border last:border-0">
               <td className="px-4 py-3">
                 <p className="font-medium">{i.nome || '—'}</p>
-                <p className="break-all text-xs text-muted-foreground">{i.email}</p>
+                {i.email && <p className="break-all text-xs text-muted-foreground">{i.email}</p>}
                 {i.whatsapp && <p className="text-xs tabular-nums text-muted-foreground">WhatsApp {whatsappLegivel(i.whatsapp)}</p>}
               </td>
               <td className="px-4 py-3">

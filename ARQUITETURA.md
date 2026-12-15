@@ -842,10 +842,18 @@ espaço com aquele número, nas duas formas (`numerosDoInscrito`: a Meta às vez
 gravado fica como histórico. A gravação vem antes do registro e se repete a cada entrega da mesma mensagem; a resposta
 sai uma vez só, e não sai quando a contagem do teto falha. Qualquer outra mensagem recebe a apresentação; para quem
 está na lista (`estado = 'confirmado'`) com aquele número, ela leva os botões “Continuar recebendo” e “Parar de
-receber” (`BOTOES_DA_NEWSLETTER`; o id de cada um é a frase que o número já entende, `continuar` e `sair`), e quem não
-está recebe sem botões. O registro fica em `whatsapp_mensagens` com o comando `newsletter_sair`,
-`newsletter_continuar` (`pedeParaContinuar`, só de quem está na lista) ou `newsletter`: é a medição de quem quer as
-mensagens. O cartão mostra o nome que aparece para
+receber” (`BOTOES_DA_NEWSLETTER`; o id de cada um é a frase que o número já entende, `continuar` e `sair`). **Quem não
+está recebe o convite** (15/12/2026, `CONVITES_DA_NEWSLETTER`): o texto é a autorização, e o toque em “Quero receber”
+inscreve só com o número (`email` null, origem `whatsapp`, o texto do convite em `whatsapp_consentimento_texto`).
+Cada versão do convite tem o seu id de botão (`quero-receber-1`), e a antiga fica no código, porque o toque numa
+mensagem antiga grava o texto que a pessoa leu; só o toque inscreve, digitar "quero receber" devolve o convite. A
+inscrição é gravada antes do registro, e o índice único `newsletter_inscritos_so_whatsapp_idx` segura a entrega
+repetida. Desde a migração `20261215150000_cvrj_newsletter_so_whatsapp` toda linha tem e-mail, WhatsApp ou os dois, e
+o que manda e-mail (`destinatarios`, a sequência, os convites) pula quem não tem. O SAIR de quem tem só o número
+marca `descadastrado` e guarda o número; o de quem tem e-mail apaga só o número. O registro fica em
+`whatsapp_mensagens` com o comando `newsletter_sair`, `newsletter_continuar` (só de quem está na lista; o toque num
+“Quero receber” antigo também conta), `newsletter_aceite`, `newsletter_agora_nao` ou `newsletter`: é a medição de
+quem quer as mensagens. Mudou o texto do convite, muda a Política de Privacidade do site (seção "Newsletter"). O cartão mostra o nome que aparece para
 quem recebe e avisa quando ele não é o da filial ou quando a Kapso não o informou: o aceite foi dado à Cruz Vermelha
 Brasileira Rio de Janeiro. Os envios da esteira pelo WhatsApp pedem modelo aprovado na Meta e ainda não existem.
 Conferência: `npx tsx scripts/conferir-newsletter-numero.ts`.
