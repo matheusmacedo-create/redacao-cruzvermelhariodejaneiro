@@ -195,6 +195,7 @@ export const COISAS_DE_TODOS: CoisaQueDaParaFazer[] = [
   { area: '/calendario', quero: 'Ver a agenda da filial', como: 'No “Calendário” ficam as datas: publicações, prazos, ações do voluntariado, aniversários e feriados.' },
   { area: '/financeiro/compras', quero: 'Pedir uma compra para o meu setor', como: 'Em “Pedidos de compra”, faça o pedido e acompanhe até a compra chegar. Tudo fica no histórico do pedido.' },
   { area: '/oficios', quero: 'Escrever ou assinar um ofício', como: 'Em “Ofícios”, escreva o ofício e escolha quem assina. Quem foi escolhido recebe o aviso e assina ali mesmo.' },
+  { area: '/atas', quero: 'Registrar a ata de uma reunião', como: 'Em “Atas”, toque em “Nova ata” e anote quem participou, a pauta, o que foi tratado e o que se decidiu. Na emissão, ela ganha número e vai para assinatura.', tarefa: 'escrever-ata' },
   { area: '/pessoas', quero: 'Achar o contato de alguém da equipe', como: 'No “Diretório”, procure pelo nome: aparecem o cargo, o setor e o contato de trabalho.' },
   { area: '/perfil', quero: 'Trocar a minha foto ou a minha senha', como: 'Toque na sua foto (ou nas suas iniciais), no alto à direita, e depois em “Meu perfil”.' },
 ]
@@ -221,6 +222,7 @@ export const COISAS_DO_SETOR: Record<string, CoisaQueDaParaFazer[]> = {
   Diretoria: [
     { area: '/financeiro/compras', quero: 'Aprovar as compras acima do limite da Diretoria', como: 'Em “Pedidos de compra”, as compras acima do limite da Diretoria esperam a aprovação dela.' },
     { area: '/oficios', quero: 'Assinar os ofícios da filial', como: 'Quem foi escolhido para assinar recebe o aviso no sino e assina em “Ofícios”.' },
+    { area: '/atas', quero: 'Assinar as atas das reuniões', como: 'Quem foi escolhido para assinar recebe o aviso no sino e assina em “Atas”, com a senha do Palácio Virtual.', tarefa: 'assinar-ata' },
   ],
   'Educação e Saúde': [
     { area: '/escola', quero: 'Ver como vai a Escola', como: 'Na “Visão geral” da Escola estão as vendas do mês, o financeiro, o marketing e o que pede atenção.' },

@@ -2,7 +2,7 @@ import type { GuiaDaArea } from '../tipos'
 
 /**
  * A ajuda do expediente da filial, no grupo Expediente do menu: Ofícios
- * (/oficios, com /oficios/[id]), Chamados (/chamados, com /chamados/novo,
+ * (/oficios, com /oficios/[id]), Atas (/atas, com /atas/[id]), Chamados (/chamados, com /chamados/novo,
  * /chamados/[id] e /chamados/configurar) e Pedidos de compra
  * (/financeiro/compras, com /novo, /[id] e /[id]/editar) e Portaria (/portaria).
  *
@@ -11,6 +11,9 @@ import type { GuiaDaArea } from '../tipos'
  *   documento), app/actions/oficios.ts, lib/oficios/documento.ts e
  *   lib/oficios/pdf.ts, a página pública app/verificar/[codigo] e as funções
  *   emitir/assinar/recusar/cancelar das migrações *_cvrj_oficios*.sql;
+ * - Atas: app/(app)/atas, components/app/atas/** (editor, painel, folha),
+ *   app/actions/atas.ts, lib/atas/documento.ts e lib/atas/pdf.ts e as funções
+ *   emitir/assinar/recusar/cancelar da migração *_cvrj_atas.sql;
  * - Chamados: app/(app)/chamados, components/app/chamados/**,
  *   app/actions/chamados.ts, lib/chamados/regras.ts e servidor.ts,
  *   app/api/chamados/rotina e docs/CHAMADOS.md;
@@ -19,11 +22,11 @@ import type { GuiaDaArea } from '../tipos'
  *   lib/compras/regras.ts e servidor.ts e as funções compras_* das migrações
  *   *_cvrj_compras*.sql; o pedido de proposta ao fornecedor em
  *   lib/compras/convites*.ts, app/cotacao/[token] e docs/compras-cotacao-automatica.md.
- * Quem pode o quê: lib/permissoes.ts (oficios.gerenciar_de_outros,
+ * Quem pode o quê: lib/permissoes.ts (oficios.gerenciar_de_outros, atas.gerenciar_de_outros,
  * chamados.configurar, chamados.ver_todos) e os níveis do Financeiro em
  * lib/financeiro/regras.ts.
  *
- * Os alvos `oficios.*`, `chamados.*` e `compras.*` são marcados com
+ * Os alvos `oficios.*`, `atas.*`, `chamados.*` e `compras.*` são marcados com
  * `data-ajuda` nessas telas. Mudou a tela ou a regra, muda aqui no mesmo PR
  * (docs/AJUDA.md).
  */
@@ -345,6 +348,272 @@ const OFICIOS: GuiaDaArea = {
     },
   ],
   relacionadas: ['/correio'],
+}
+
+// ---------------------------------------------------------------- Atas
+
+const ATAS: GuiaDaArea = {
+  href: '/atas',
+  paraQueServe: 'O livro de atas da filial. Você registra a reunião (quem participou, a pauta, o que foi tratado, o que se decidiu e quem ficou de fazer o quê), escolhe quem assina e emite: na emissão a ata ganha o número do ano e o texto congela. Cada pessoa assina com a própria senha do Palácio Virtual.',
+  quemUsa: 'Toda a equipe do Palácio Virtual vê o livro e pode criar atas. Editar, emitir, apagar o rascunho e cancelar é de quem criou a ata ou de um administrador; assinar é de quem foi escolhido na emissão.',
+  naPratica: {
+    titulo: 'A reunião de dezembro da Diretoria, registrada e assinada',
+    passos: [
+      'Durante a reunião, o secretário abre “Nova ata” no celular e vai anotando quem chegou, a pauta e o que se decide.',
+      'No fim, confere a folha em “Pré-visualizar”: as deliberações numeradas e cada encaminhamento com responsável e prazo.',
+      'Toca em “Emitir para assinatura” e escolhe quem assina: a presidente e ele mesmo, que já vêm marcados.',
+      'A ata vira a 012/2026 e o texto congela. A presidente recebe o aviso no sino e assina com a senha do Palácio.',
+      'Com a última assinatura, a ata fica “Assinada”, e qualquer pessoa da equipe baixa o PDF no papel timbrado.',
+    ],
+    resultado: 'Toda reunião fica registrada com número, assinaturas e um código que prova que o texto não mudou.',
+  },
+  tour: [
+    {
+      titulo: 'O livro de atas',
+      texto: 'Todas as atas de reunião da filial, numeradas por ano. Emitida não se apaga: cancelada continua na lista, com o número que usou e o motivo.',
+    },
+    {
+      alvo: 'atas.nova',
+      titulo: 'Registrar uma reunião',
+      texto: 'O botão “Nova ata” abre um rascunho com a data de hoje e você na lista de presentes. Ele só ganha número na emissão.',
+      lado: 'bottom',
+    },
+    {
+      alvo: 'atas.esperando',
+      titulo: 'Esperando a sua assinatura',
+      texto: 'Quando alguém pede a sua assinatura, a ata aparece neste quadro, com “Assinar →”.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'atas.filtros',
+      titulo: 'Filtrar e buscar',
+      texto: 'Veja só um estado (“Rascunho”, “Em assinatura”, “Assinada”, “Cancelada”) ou busque por número, assunto ou data.',
+      lado: 'bottom',
+    },
+    {
+      alvo: 'atas.lista',
+      titulo: 'A lista',
+      texto: 'Cada cartão traz o número, o estado, o assunto, o tipo de reunião, a data e quantas pessoas já assinaram. Tocar no cartão abre a ata.',
+    },
+  ],
+  telas: [
+    {
+      caminho: '/atas/[id]',
+      rotulo: 'Ata',
+      tour: [
+        {
+          titulo: 'Uma ata',
+          texto: 'Enquanto é rascunho, você escreve e vê a folha como vai sair. Depois de emitida, o texto fica congelado, e o painel ao lado mostra as assinaturas e o PDF.',
+        },
+        {
+          alvo: 'atas.formulario',
+          titulo: 'O rascunho',
+          texto: 'Preencha a reunião, a pauta, o relato, as deliberações e os encaminhamentos; a folha mostra como vai sair (em telas menores, na aba “Pré-visualizar”). O rascunho salva sozinho logo depois que você para de digitar.',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'atas.participantes',
+          titulo: 'Quem participou',
+          texto: 'Inclua as pessoas pelo “Adicionar da equipe…” ou por “Adicionar outra pessoa”, para quem não usa o Palácio. Em “Na reunião”, marque quem presidiu e quem secretariou.',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'atas.emitir',
+          titulo: 'Emitir para assinatura',
+          texto: 'O botão “Emitir para assinatura” pede quem assina. Na emissão a ata ganha o número do ano e o texto congela.',
+          lado: 'bottom',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'atas.assinar',
+          titulo: 'A sua assinatura',
+          texto: 'Quando a ata espera a sua assinatura, este cartão traz “Assinar”, com a sua senha do Palácio Virtual, e “Recusar”.',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'atas.assinaturas',
+          titulo: 'Quem assina',
+          texto: 'A lista segue a ordem da folha e mostra quem já assinou, quem recusou e quem ainda falta.',
+          seAusente: 'pular',
+        },
+        {
+          alvo: 'atas.integridade',
+          titulo: 'PDF e integridade',
+          texto: 'O quadro “PDF e integridade” traz “Baixar PDF da ata” e o código que identifica o texto assinado. Quando todas as pessoas assinam, aparece também o código do protocolo de assinaturas.',
+          seAusente: 'pular',
+        },
+      ],
+    },
+  ],
+  tarefas: [
+    {
+      id: 'escrever-ata',
+      titulo: 'Escrever uma ata de reunião',
+      exemplo: 'A “Reunião Ordinária da Diretoria” de 12 de dezembro, sobre a Operação Verão: cinco pessoas na lista, três itens de pauta, duas deliberações e dois encaminhamentos.',
+      passos: [
+        'Em “Atas”, toque em “Nova ata”.',
+        'Em “A reunião”, escolha o “Tipo de reunião” e o “Caráter”, escreva o “Assunto da reunião” e confira a “Data da reunião”, “Começou às”, “Terminou às”, “Como foi” e o “Local”.',
+        'Em “Quem participou”, inclua as pessoas pelo “Adicionar da equipe…” ou por “Adicionar outra pessoa”. Em “Presença”, marque “Presente”, “Convidado” ou “Ausente”; em “Na reunião”, marque quem “Presidiu” e quem “Secretariou”.',
+        'Em “Pauta”, toque em “Adicionar item da pauta” para cada assunto.',
+        'Em “O que foi tratado”, escreva o “Relato da reunião”, deixando uma linha em branco entre os parágrafos.',
+        'Em “Deliberações”, toque em “Adicionar deliberação” para cada decisão. Em “Encaminhamentos”, toque em “Adicionar encaminhamento” e preencha “O que fazer”, “Responsável” e “Prazo”.',
+        'Confira a folha. Em telas menores, ela fica na aba “Pré-visualizar”. Espere aparecer “Rascunho salvo às…”.',
+      ],
+      dica: 'Dá para escrever durante a reunião, no celular: o rascunho salva sozinho. No “Relato da reunião”, linhas que começam com “-”, “•”, “1)” ou “a)” viram itens de lista, e uma linha curta em maiúsculas vira título.',
+    },
+    {
+      id: 'emitir-ata',
+      titulo: 'Emitir uma ata para assinatura',
+      exemplo: 'Ao tocar em “Emitir e enviar para assinatura”, a ata vira a 012/2026 e o texto não muda mais; a presidente e o secretário recebem o pedido de assinatura no sino.',
+      quem: 'Quem criou o rascunho, ou um administrador',
+      passos: [
+        'Abra o rascunho e toque em “Emitir para assinatura”.',
+        'Confira quem já vem marcado: quem presidiu e quem secretariou, se são da equipe. Para chamar todos os presentes, toque em “Incluir os presentes da equipe”.',
+        'Em “Adicionar pessoa”, inclua mais alguém, até 30 pessoas. A ordem da lista é a ordem dos nomes na folha; use as setas para mudar e “Tirar” para remover.',
+        'Confira o cargo de cada pessoa. Embaixo da assinatura saem o nome completo, o CPF (mascarado), o cargo e o setor do cadastro da Equipe.',
+        'Toque em “Emitir e enviar para assinatura”. Quem assina recebe um aviso.',
+      ],
+      dica: 'Confira o texto antes: depois da emissão ele não muda mais. Para corrigir, só cancelando e fazendo outra com “Duplicar como rascunho”. Quem aparece com “falta nome e CPF na Equipe” só pode assinar depois de completar o cadastro em Recursos humanos.',
+    },
+    {
+      id: 'assinar-ata',
+      titulo: 'Assinar uma ata',
+      passos: [
+        'Abra a ata pelo aviso, ou pelo quadro “Esperando a sua assinatura” em “Atas”.',
+        'Leia a folha inteira.',
+        'Toque em “Assinar”.',
+        'Marque “Li a ata e concordo com o texto identificado pelo código acima.”',
+        'Digite “Sua senha do Palácio Virtual” e toque em “Assinar”.',
+      ],
+      dica: 'A assinatura fica registrada com data, hora, o código do texto e o seu acesso. Assinar uma ata pede só a senha do Palácio Virtual: não há assinatura pelo gov.br nas atas.',
+    },
+    {
+      id: 'recusar-assinatura-de-ata',
+      titulo: 'Recusar a assinatura de uma ata',
+      passos: [
+        'Abra a ata e, no cartão “Esta ata espera a sua assinatura.”, toque em “Recusar”.',
+        'Em “Motivo”, explique por que não vai assinar.',
+        'Toque em “Recusar e cancelar”.',
+      ],
+      dica: 'Recusar cancela a ata: o número fica registrado como cancelado, e quem criou recebe o aviso com o seu motivo. Se o problema é um erro no texto, quem criou refaz com “Duplicar como rascunho”.',
+    },
+    {
+      id: 'baixar-pdf-da-ata',
+      titulo: 'Baixar o PDF da ata',
+      passos: [
+        'Abra a ata emitida.',
+        'No quadro “PDF e integridade”, toque em “Baixar PDF da ata”.',
+      ],
+      dica: 'O PDF sai no papel timbrado, com as assinaturas como estão naquela hora: baixado antes da última assinatura, ele mostra quem ainda falta. Para o arquivo definitivo, baixe depois que a ata ficar “Assinada”.',
+    },
+    {
+      id: 'cancelar-ata',
+      titulo: 'Cancelar uma ata emitida',
+      quem: 'Quem criou a ata, ou um administrador',
+      passos: [
+        'Abra a ata e toque em “Cancelar ata”.',
+        'Em “Motivo”, escreva por que está cancelando.',
+        'Toque em “Cancelar ata” na janela para confirmar.',
+      ],
+      dica: 'A ata continua guardada, com o número, as assinaturas que já tinha e o motivo. Quem assina recebe o aviso.',
+    },
+    {
+      id: 'duplicar-ata',
+      titulo: 'Refazer uma ata a partir de outra',
+      passos: [
+        'Abra a ata que vai servir de base (por exemplo, uma cancelada, ou a da reunião do mês passado).',
+        'Toque em “Duplicar como rascunho”.',
+        'Um rascunho novo abre com o mesmo texto. Corrija e emita de novo.',
+      ],
+      dica: 'O rascunho novo é seu e recebe outro número quando for emitido. As pessoas da lista vêm sem o vínculo com a equipe: para escolhê-las de novo como quem assina, inclua-as pelo “Adicionar da equipe…”.',
+    },
+    {
+      id: 'apagar-rascunho-de-ata',
+      titulo: 'Apagar um rascunho de ata',
+      quem: 'Quem criou o rascunho, ou um administrador',
+      passos: [
+        'Em “Atas”, use o filtro “Rascunho” e abra o rascunho.',
+        'Toque em “Apagar”.',
+        'Confirme em “Apagar rascunho”.',
+      ],
+      dica: 'Só rascunho se apaga: ele ainda não tem número e não deixa rastro no livro de atas.',
+    },
+  ],
+  perguntas: [
+    {
+      id: 'quando-a-ata-ganha-numero',
+      pergunta: 'Quando a ata ganha número?',
+      resposta: 'Na emissão. O rascunho fica “sem número”; ao tocar em “Emitir e enviar para assinatura”, a ata recebe o próximo número do ano (001/2026, 002/2026…) e o texto congela. A numeração das atas é separada da dos ofícios e recomeça a cada ano.',
+      termos: ['numeração', 'número da ata', 'sequência', 'sem número'],
+    },
+    {
+      id: 'estados-da-ata',
+      pergunta: 'O que significa cada estado?',
+      resposta: '“Rascunho”: ainda sem número, dá para editar. “Em assinatura”: emitida, com o texto congelado, esperando as assinaturas. “Assinada”: todas as pessoas assinaram. “Cancelada”: alguém cancelou ou recusou assinar; o número continua registrado, com o motivo.',
+      termos: ['status', 'situação', 'em assinatura'],
+    },
+    {
+      id: 'emitir-ata-desligado',
+      pergunta: 'Por que o botão “Emitir e enviar para assinatura” não funciona?',
+      resposta: 'Ele fica desligado até a ata ter assunto, data da reunião (que não pode ser no futuro), local, ao menos uma pessoa presente e o relato ou uma deliberação, e até você escolher ao menos uma pessoa para assinar. O aviso “Antes de emitir, preencha…” diz o que falta.',
+      termos: ['não emite', 'botão cinza', 'Antes de emitir, preencha', 'data no futuro'],
+    },
+    {
+      id: 'corrigir-ata-emitida',
+      pergunta: 'Dá para corrigir uma ata depois de emitida?',
+      resposta: 'Não. Depois da emissão o texto fica congelado: é ele que as pessoas assinam, e qualquer mudança alteraria o código do texto. Para corrigir, cancele com o motivo e use “Duplicar como rascunho” para fazer uma nova.',
+      termos: ['editar', 'alterar', 'erro', 'mudar texto', 'retificar'],
+    },
+    {
+      id: 'quem-pode-assinar-a-ata',
+      pergunta: 'Quem pode assinar a ata?',
+      resposta: 'Qualquer pessoa da equipe do Palácio Virtual com nome completo e CPF no cadastro da Equipe (Recursos humanos), presente ou não na reunião. Quem não tem a ficha completa aparece como “falta nome e CPF na Equipe” e não pode ser escolhido. Convidados de fora, que não usam o Palácio, entram na lista de participantes, mas não assinam.',
+      termos: ['falta nome e CPF na Equipe', 'assinante', 'convidado assina', 'CPF', 'Falta completar'],
+    },
+    {
+      id: 'presidiu-e-secretariou',
+      pergunta: 'Para que servem “Presidiu” e “Secretariou”?',
+      resposta: 'Eles saem no alto da folha, em “Presidida por” e “Secretariada por”, e essas duas pessoas já vêm marcadas para assinar na emissão, se são da equipe e têm a ficha completa. Cada função vale para uma pessoa só: marcar outra tira a marca da anterior.',
+      termos: ['presidente', 'secretário', 'mesa', 'quem presidiu'],
+    },
+    {
+      id: 'ata-sem-relato',
+      pergunta: 'Preciso escrever o relato da reunião inteiro?',
+      resposta: 'Não. A ata precisa ter o “Relato da reunião” ou ao menos uma deliberação. Uma reunião curta pode ser registrada só com a lista de presença, a pauta e as decisões.',
+      termos: ['ata resumida', 'só deliberações', 'relato'],
+    },
+    {
+      id: 'aviso-de-assinatura-de-ata',
+      pergunta: 'Como fico sabendo que tenho uma ata para assinar?',
+      resposta: 'Chega um aviso no sino (e por e-mail e no WhatsApp confirmado, conforme as suas preferências de notificação, na categoria “Ofícios e atas”), e a ata aparece em “Esperando a sua assinatura”, no alto de “Atas”. A assinatura é sempre no Palácio, com a sua senha.',
+      termos: ['notificação', 'e-mail', 'pendente', 'whatsapp'],
+    },
+    {
+      id: 'senha-para-assinar-ata',
+      pergunta: 'Qual senha eu uso para assinar?',
+      resposta: 'A mesma com que você entra no Palácio Virtual. Se errar, aparece “Senha incorreta. A assinatura não foi registrada.” e nada muda.',
+      termos: ['senha incorreta', 'senha errada'],
+    },
+    {
+      id: 'codigo-da-ata',
+      pergunta: 'O que é o código SHA-256 da ata?',
+      resposta: 'É uma espécie de impressão digital do texto emitido: qualquer mudança, até uma vírgula, dá outro código. Ele é gravado na emissão, cada pessoa assina aquele código, e ele sai no quadro “PDF e integridade” e no pé do PDF. Quando a última pessoa assina, o Palácio grava também o código do protocolo de assinaturas, que junta o texto, quem assinou e quando.',
+      termos: ['hash', 'integridade', 'autenticidade', 'manifesto', 'protocolo'],
+    },
+    {
+      id: 'ata-e-oficio',
+      pergunta: 'Qual a diferença entre ata e ofício?',
+      resposta: 'O ofício é uma correspondência que a filial envia a alguém de fora. A ata é o registro de uma reunião, para a própria filial. Cada um tem o seu livro e a sua numeração. As atas não têm a página pública de conferência, o registro no Bitcoin nem a assinatura pelo gov.br dos ofícios.',
+      termos: ['ofício', 'diferença', 'documento oficial'],
+    },
+    {
+      id: 'quem-ve-atas',
+      pergunta: 'Quem vê as atas?',
+      resposta: 'Toda a equipe do Palácio Virtual vê o livro de atas, inclusive os rascunhos. Não há ata restrita: assunto sigiloso não deve ir para a ata no Palácio. Fora do Palácio Virtual, só vê a ata quem recebe o PDF.',
+      termos: ['privacidade', 'acesso', 'visibilidade', 'sigilo', 'confidencial'],
+    },
+  ],
+  relacionadas: ['/oficios'],
 }
 
 // ---------------------------------------------------------------- Chamados
@@ -1420,4 +1689,4 @@ const PORTARIA: GuiaDaArea = {
   relacionadas: ['/chamados'],
 }
 
-export const guias: GuiaDaArea[] = [OFICIOS, CHAMADOS, COMPRAS, PORTARIA]
+export const guias: GuiaDaArea[] = [OFICIOS, ATAS, CHAMADOS, COMPRAS, PORTARIA]
