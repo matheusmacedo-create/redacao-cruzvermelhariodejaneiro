@@ -31,7 +31,8 @@ ok(numerosDoInscrito('12053412375').length === 0 && numerosDoInscrito('').length
 // O que o número responde.
 const a = FALAS_DA_NEWSLETTER.apresentacao
 ok(a.includes('Cruz Vermelha Brasileira Rio de Janeiro') && !/Cruz Vermelha RJ/.test(a), 'a apresentação usa o nome inteiro da filial')
-ok(a.includes('responda SAIR') && !/mensagens por m[eê]s/.test(a), 'a apresentação diz só como sair, sem prometer quantas mensagens')
+ok(a.includes('responda SAIR') && !/mensagens por m[eê]s/.test(a), 'a apresentação diz como sair, sem prometer quantas mensagens')
+ok(a.includes('Salve este número nos seus contatos') && !/para receber/.test(a), 'a apresentação pede para salvar o número, sem prometer que isso muda a entrega')
 ok(FALAS_DA_NEWSLETTER.saiu.includes('e-mail') && FALAS_DA_NEWSLETTER.indisponivel.includes('SAIR'), 'a confirmação fala do e-mail; a falha diz como tentar de novo')
 ok(Object.values(FALAS_DA_NEWSLETTER).every((t) => t.length <= 1024), 'cada resposta cabe numa mensagem')
 

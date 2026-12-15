@@ -63,6 +63,7 @@ export function numerosDoInscrito(numero: string): string[] {
 export const FALAS_DA_NEWSLETTER = {
   apresentacao: [
     'Olá! Este é o WhatsApp da newsletter da Cruz Vermelha Brasileira Rio de Janeiro.',
+    'Salve este número nos seus contatos para reconhecer as nossas mensagens.',
     'Para não receber mais por aqui, responda SAIR.',
   ].join('\n\n'),
   saiu: [
