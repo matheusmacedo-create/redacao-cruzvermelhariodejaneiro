@@ -13,6 +13,8 @@
  *   continua sem mandar nada a quem já confirmou (lib/newsletter/decisao.ts);
  * - a trava do arquivo: sem o PDF respondendo no site, a página sai sem a caixa.
  */
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { montarPaginaDoArtigo } from '../lib/site/artigo-html'
 import { problemasDaPagina } from '../lib/site/guarda-da-pagina'
 import { slugValido } from '../lib/site/slug'
@@ -269,6 +271,23 @@ ok(boasVindas.assunto.includes('está feita') && boasVindas.html.includes('Olá,
 ok([boasVindas.html, boasVindas.texto].every((t) => t.includes(t === boasVindas.html ? escapado(urlDeSaida) : urlDeSaida) && !t.includes('newsletter/confirmar') && !/[Cc]onfirme|Falta um passo/.test(t)),
   'boas-vindas: tem o link de saída no corpo e não pede confirmação nenhuma (HTML e texto)')
 ok(emailDeBoasVindas({ nome: '', urlDeSaida }).html.includes('Olá!'), 'boas-vindas sem nome: "Olá!"')
+// Desde 16/12/2026 as boas-vindas são a primeira oferta: convidam a doar, com o que a página /doe/ cumpre.
+const urlDeDoar = 'https://cruzvermelhariodejaneiro.org/doe/?utm_source=newsletter&utm_medium=email&utm_campaign=boas-vindas'
+ok(boasVindas.html.includes(`href="${escapado(urlDeDoar)}"`) && boasVindas.html.includes('>Quero doar</a>') && boasVindas.texto.includes(`Quero doar:\n${urlDeDoar}`),
+  'boas-vindas: o botão "Quero doar" leva à página de doação com a UTM das boas-vindas (HTML e texto)')
+ok([boasVindas.html, boasVindas.texto].every((t) => t.includes('a partir de R$ 5, uma vez só ou todo mês') && t.includes('A newsletter é gratuita')),
+  'boas-vindas: diz que a newsletter é gratuita e que dá para doar a partir de R$ 5, uma vez só ou todo mês (HTML e texto)')
+ok([boasVindas.assunto, boasVindas.html, boasVindas.texto].every((t) => !t.includes('Cruz Vermelha RJ') && !t.includes('Cruz Vermelha do Rio')) && boasVindas.assunto.includes('Cruz Vermelha Brasileira Rio de Janeiro'),
+  'boas-vindas: o nome é sempre o completo, no assunto e no corpo')
+// As fotos: JPG servidos pelo Palácio, cada um com texto alternativo, e todos existem em public/images/email.
+const fotosDoEmail = [...boasVindas.html.matchAll(/<img src="https:\/\/palacio\.cruzvermelhariodejaneiro\.org\/images\/email\/([^"]+)"[^>]*alt="([^"]*)"/g)]
+ok(fotosDoEmail.length === 5 && fotosDoEmail.every(([, arquivo, alt]) => arquivo.endsWith('.jpg') && alt.length > 20 && existsSync(join(process.cwd(), 'public/images/email', arquivo))),
+  'boas-vindas: 5 fotos em JPG, servidas pelo Palácio, com texto alternativo, e os arquivos estão em public/images/email')
+ok(!/<img(?![^>]*\balt=)[^>]*>/.test(boasVindas.html), 'boas-vindas: nenhuma imagem sem texto alternativo')
+// A moldura é fluida: até 600 px, e menos no celular. A largura fixa de 600 só vale para o Outlook (comentário condicional).
+const semMso = boasVindas.html.replace(/<!--\[if mso\]>[\s\S]*?<!\[endif\]-->/g, '')
+ok(!semMso.includes('width="600" cellpadding') && semMso.includes('max-width:600px') && boasVindas.html.includes('<!--[if mso]><table role="presentation" width="600"'),
+  'moldura fluida: sem tabela fixa de 600 px fora do Outlook, com max-width de 600')
 
 // A mensagem de quem já está na lista: o botão é o arquivo, e nada nela fala em confirmar.
 const msgInscrito = emailDoMaterial({ material: kit, urlBaixar: kit.arquivo, urlDeSaida, jaInscrito: true })
