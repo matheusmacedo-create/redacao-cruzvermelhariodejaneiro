@@ -4059,10 +4059,13 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   pedido que veio junto ("chamado: aluno desmaiou na sala 3") precisa continuar. Os padrões são estreitos: "socorro"
   só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), "emergência" sem as expressões fixas
   ("curso", "contato", "saída de emergência") e em mensagem curta ou com urgência, os relatos só até 60 palavras e
-  nunca em mensagem sobre conteúdo (matéria, post, legenda, campanha, simulado; "vídeo", "arte" e "notícia" só com o
-  assunto junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"); "a impressora
-  engasgou" (o objeto colado ao verbo, não em outra frase da mensagem), "afogado em trabalho", "extintor de incêndio"
-  e "vou morrer de calor" não contam, e o alarme de incêndio só conta tocando ("disparou sem motivo" não). Legenda de foto não é lida (a coleta). Os
+  nunca em mensagem sobre conteúdo (matéria, post, legenda, roteiro; "vídeo", "arte" e "notícia" só com o assunto
+  junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
+  só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
+  emergência acontece: "desmaiou na palestra" vale); "a impressora engasgou" (o objeto colado ao verbo, não em outra
+  frase da mensagem), "afogado em trabalho" (afogado em qualquer coisa que não seja água), "atropelou o prazo",
+  "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam, e o alarme de incêndio só conta
+  tocando ("disparou sem motivo" não). Legenda de foto não é lida (a coleta). Os
   números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em
   `scripts/conferir-whatsapp.ts`.
 - **"Digitando…" (16/12/2026)** (`mostrarDigitando`, em `servidor.ts` e `kapso.ts`): antes de cada turno do
@@ -4199,8 +4202,8 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   relógio, estimativa e a lista de concluídas, para o trabalho de ~1 min por matéria não parecer travado.
 - **WhatsApp** (§8.5): quem falou com o assistente por **áudio**, ou escreveu pedindo a resposta em
   áudio (16/12/2026: "me explica por áudio", "responde em áudio", "manda um áudio", "quero ouvir";
-  `pedeRespostaEmAudio`, que não conta quem só fala DE áudio, recusa ("não precisa responder em áudio") ou
-  anuncia que vai mandar um), recebe a resposta por escrito,
+  `pedeRespostaEmAudio`, que não conta quem só fala DE áudio, recusa ("não precisa responder em áudio"), anuncia
+  o que vai fazer ("vou falar por áudio depois") ou quer ouvir outra coisa ("posso ouvir sua proposta")), recebe a resposta por escrito,
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
   `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca
   de um minuto), em vez do começo; o teto de áudios por dia é o mesmo. Nos dois casos a situação do

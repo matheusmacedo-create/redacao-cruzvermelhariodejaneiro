@@ -13,7 +13,7 @@ import { normalizar } from './regras'
  *  - "emergência" vale em mensagem curta ou com urgência ("é emergência, rápido"), tirando antes as expressões
  *    fixas ("curso de emergência", "contato de emergência", "saída de emergência");
  *  - os relatos (desmaiou, parou de respirar, engasgado, convulsão, sangrando, afogado, incêndio, tiro) valem,
- *    menos quando a mensagem é sobre produzir conteúdo (matéria, post, legenda, campanha, simulado);
+ *    menos quando a mensagem é sobre produzir conteúdo (matéria, post, legenda, "campanha do…", "simulado de…");
  *  - o risco de suicídio, em primeira pessoa, vale sempre: um aviso a mais custa pouco; um a menos, não.
  *
  * Puro: quem decide se manda (uma vez a cada JANELA_DA_EMERGENCIA_MIN por número) é o bot (bot.ts).
@@ -28,8 +28,8 @@ export const JANELA_DA_EMERGENCIA_MIN = 10
 const PALAVRAS_DO_PEDIDO = 60
 
 const VIDA: RegExp[] = [
-  // "vou morrer de calor", "quero morrer de vergonha": o jeito de falar não é pedido.
-  /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar|morrer(?! (de|com|disso|rindo)\b)|tirar (a )?minha (propria )?vida|acabar com (a )?minha vida)\b/,
+  // "vou morrer de calor", "quero morrer de vergonha", "vou me matar de rir": o jeito de falar não é pedido.
+  /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar(?! de (rir|tanto|trabalhar|estudar|correr|cansaco|vergonha)\b)|morrer(?! (de|com|disso|rindo)\b)|tirar (a )?minha (propria )?vida|acabar com (a )?minha vida)\b/,
   /\b(quero|vou|pensando em|penso em|pensei em|tentar|tentei) (cometer )?suicid/,
   /\bnao (quero|aguento) mais viver\b/,
   /\bme matar hoje\b/,
@@ -37,7 +37,7 @@ const VIDA: RegExp[] = [
 
 /** Os relatos fortes: valem em mensagem de qualquer tamanho (menos as de conteúdo). */
 const FORTES: RegExp[] = [
-  /\bnao (esta|ta|tah|consegue|consigo) (mais )?respir/,
+  /\bnao (esta |ta |tah |consegue |consigo )?(mais )?respir(a|ando|ar)\b/,
   /\bparou de respirar\b/,
   /\b(parada cardiaca|parada cardiorrespiratoria)\b/,
   /\b(esfaquead[oa]|baleado|baleada|levou um tiro|levou uns tiros)\b/,
@@ -57,15 +57,17 @@ const ENGASGO_DE_OBJETO = new RegExp(`\\b${OBJETOS}( \\S+){0,2} engasg|\\bengasg
 const RELATOS: { r: RegExp; menos?: RegExp }[] = [
   { r: /\bdesmai(ou|ado|ada|ando)\b/ },
   { r: /\b(desacordad[oa]|inconscient[e]?)\b/ },
-  { r: /\b(infart(ando|ou)|tendo um infarto|ataque cardiaco)\b/ },
+  { r: /\b(infart(ando|ou|ado|ada)|(tendo|teve|sofreu|sofrendo) (um )?(infarto|ataque cardiaco)|ataque cardiaco)\b/ },
   { r: /\bengasg(ou|ado|ada|ando)\b/, menos: ENGASGO_DE_OBJETO },
   { r: /\bconvuls(ao|ionando|ionou)\b/ },
   { r: /\b(sangrando muito|muito sangue|hemorragia)\b/ },
-  // "estou afogado em trabalho" é cansaço; "criança afogada na piscina", não.
-  { r: /\bafog(ado|ada|ando|ou)\b/, menos: /\bafogad[oa]s? (em|de|com) (trabalho|servico|tarefas|demandas|e ?mails|mensagens|papel|papelada|coisas|contas|dividas|problemas|reunioes)\b/ },
+  // "estou afogado em trabalho" (ou em pedidos, em dívidas) é cansaço; "criança afogada na piscina", não. Afogado
+  // "em/de/com" só é socorro quando o que vem é água.
+  { r: /\bafog(ado|ada|ando|ou)\b/, menos: /\bafogad[oa]s? (em|de|com) (?!(a |uma |um )?(agua|piscina|rio|mar|lago|lagoa|represa|cachoeira|praia|banheira|balde)\b)/ },
   { r: /\b(incendio|pegando fogo|fogo aqui)\b/ },
   { r: /\b(envenenad[oa]|engoliu (veneno|remedio|agua sanitaria|produto de limpeza))\b/ },
-  { r: /\b(atropelad[oa]|atropelou)\b/ },
+  // "atropelou o prazo", "atropelado pelas demandas": o jeito de falar.
+  { r: /\b(atropelad[oa]|atropelou)\b/, menos: /\b(atropelou (o |a |os |as )?(prazo|prazos|processo|processos|fila|etapa|etapas|cronograma|planejamento|conversa|regra|regras|tudo|pauta|reuniao)|atropelad[oa]s? (pel[oa]s?|por) (demanda|demandas|prazo|prazos|trabalho|tarefas|reunioes|eventos|mudancas|pedidos|noticias))\b/ },
   { r: /\bacidente\b.*\b(agora|aqui|grave|ferid[oa]s?|machucad[oa]s?|presa nas ferragens|preso nas ferragens)\b/ },
   { r: /\b(ferid[oa]s?|machucad[oa]s?)\b.*\bacidente\b/ },
 ]
@@ -81,9 +83,12 @@ const SOCORRO: RegExp[] = [
 /**
  * As mensagens sobre produzir conteúdo ("post sobre criança engasgada", "matéria do simulado de incêndio"). "Vídeo",
  * "arte" e "notícia" sozinhos não bastam: quem pede socorro também diz "vou mandar um vídeo" ou "tenho uma notícia
- * ruim". Eles só contam com o assunto ou o destino junto ("vídeo sobre…", "arte para o Instagram").
+ * ruim". Eles só contam com o assunto ou o destino junto ("vídeo sobre…", "arte para o Instagram"). Os eventos
+ * (campanha, palestra, simulado, desengasgo) também, porque é neles que a emergência acontece ("desmaiou na
+ * palestra"): contam com o assunto junto ("simulado de incêndio", "campanha do desengasgo") ou dito como treino ("é
+ * o simulado").
  */
-const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|campanha|desengasgo|simulado|simulacao|palestra|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b/
+const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b|\b(campanha|campanhas|palestra|palestras|simulado|simulados|simulacao|desengasgo) (sobre|de|do|da|dos|das|contra)\b|\b(e|eh|e so|so|era|foi) (o |um |uma |a )?(simulado|simulacao|treino|treinamento)\b/
 
 /** As expressões fixas com "emergência" que não são pedido de socorro. */
 const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de |da |do |das |dos |na |no |em |para |pra )?emergencias?\b/g

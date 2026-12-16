@@ -188,20 +188,28 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 
 /**
  * O verbo do pedido, perto do "em áudio": "responde em áudio", "me explica isso por áudio", "pode mandar num áudio".
- * O áudio seguido de "da/do/de/que" é um áudio que já existe ("fala no áudio da matéria"), não o pedido.
+ * O áudio seguido de "da/do/de/que" é um áudio que já existe ("fala no áudio da matéria"), não o pedido. "Em voz
+ * alta" só vale com "lê" ("lê em voz alta pra mim"): "o professor fala em voz alta" é só o jeito de falar.
  */
-const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b(\s+\S+){0,6}?\s+(em|por|num|numa|no|via|com um|com uma) (um |uma )?(audio|mensagem de voz|voz)\b(?! (da|do|de|das|dos|que)\b)/g
+const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b(\s+\S+){0,6}?\s+(em|por|num|numa|no|via|com um|com uma) (um |uma )?(audio|mensagem de voz|voz(?! alta))\b(?! (da|do|de|das|dos|que)\b)|\b(le|leia|ler)( isso| pra mim| para mim)? em voz alta\b/g
 
 /** "Manda um áudio", "pode me mandar um áudio", "grava um audiozinho". */
 const MANDA_UM_AUDIO = /\b(manda|mande|mandar|grava|grave|gravar|envia|envie|enviar)( me)? (um |uma )?(audio|audiozinho|mensagem de voz)\b(?! (da|do|de|das|dos|que)\b)/g
 
-const QUERO_OUVIR = /\b(quero|queria|prefiro|posso) ouvir\b/g
+/**
+ * "Quero ouvir", "prefiro ouvir em vez de ler": vale com a frase acabando ali ou com o que se ouve sendo a resposta.
+ * "Posso ouvir sua proposta", "quero ouvir o podcast", não. A pausa (o "." de comPausas) marca onde a frase acaba.
+ */
+const QUERO_OUVIR = /\b(quero|queria|prefiro|posso) ouvir(?= \.| *$| (a resposta|isso|em vez de ler|ao inves de ler|no lugar de ler|a explicacao|explicando|voce explicando|vc explicando|por audio|em audio)\b)/g
+
+/** O texto sem acento, com a pontuação de pausa virando " . " (o resto da pontuação vira espaço). */
+const comPausas = (t: string) => semAcento(t.replace(/[.!?,;:]+/g, ' zzpausazz ')).replace(/zzpausazz/g, '.')
 
 /** O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir". */
 const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto))?( de)?( me| te| lhe)? $/
 
-/** Quem anuncia que vai mandar não está pedindo: "vou te mandar um áudio", "já vou responder em áudio". */
-const ANUNCIO_ANTES = /\b(vou|vamos|vai|vao|ja|acabei de|acabou de)( te| lhe| me| lhes)? $/
+/** Quem anuncia o que vai fazer não está pedindo: "vou te mandar um áudio", "já vou responder em áudio", "vou falar por áudio depois". */
+const ANUNCIO_ANTES = /\b(vou|vamos|ja|acabei de|acabou de)( te| lhe| me| lhes)? $/
 
 /**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
@@ -211,13 +219,13 @@ const ANUNCIO_ANTES = /\b(vou|vamos|vai|vao|ja|acabei de|acabou de)( te| lhe| me
  * resto (a voz ligada, o assistente, o teto do dia).
  */
 export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
-  const t = semAcento(String(texto ?? '').slice(0, 4096))
-  if (!t) return false
+  // Com as pausas, o "não" de outra frase não desfaz o pedido: "Não. Me explica por áudio" vale.
+  const t = comPausas(String(texto ?? '').slice(0, 4096))
+  if (!t.replace(/\./g, '').trim()) return false
   for (const padrao of [PEDIDO_DE_AUDIO, MANDA_UM_AUDIO, QUERO_OUVIR]) {
     for (const m of t.matchAll(padrao)) {
       const antes = t.slice(0, m.index)
-      if (NEGADO_ANTES.test(antes)) continue
-      if (/^(mand|envi|grav|respond)/.test(m[0]) && ANUNCIO_ANTES.test(antes)) continue
+      if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes)) continue
       return true
     }
   }
