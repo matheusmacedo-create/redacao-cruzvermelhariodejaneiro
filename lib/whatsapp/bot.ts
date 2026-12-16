@@ -5,7 +5,7 @@ import { ORIGEM_DO_SITE } from '@/lib/site/sitemap'
 import { agoraEmBrasilia, somarDias } from '@/lib/agenda/datas'
 import { claudeConfigurado, reescreverComClaude } from '@/lib/ia/anthropic'
 import { type Papel } from '@/lib/permissoes'
-import { codigoConfere, registrar, type ConfigDoWhatsapp } from './servidor'
+import { codigoConfere, mostrarDigitando, registrar, type ConfigDoWhatsapp } from './servidor'
 import { entregar } from './fila'
 import { ehAdministracao, gerenciaUsuarios, pedirDesativacao, respostaDaAdministracao } from './admin'
 import {
@@ -46,12 +46,14 @@ import {
   type Interativo, type ItemDoDia, type MensagemRecebida, type QuemNoMenu,
 } from './regras'
 import { responderComAssistente } from './assistente'
+import { JANELA_DA_EMERGENCIA_MIN, TEXTO_DA_EMERGENCIA, comandoDaEmergencia, lerEmergencia, type Emergencia } from './emergencia'
 import { ASSISTENTE_INDISPONIVEL, disponibilidadeDoAssistente } from './assistente/uso'
 import { cancelarPlano, confirmarPlano, guardarPlanoDoChat, planoAberto, type AbertoDaPessoa } from './assistente/plano'
 import { esperarAVez, esquecer, lembrarLista, soltarVez } from './assistente/memoria'
 import { LIMITES, TEXTOS_FIXOS, TEXTO_DA_ROTA, comandoDaRota, lerRespostaAoPlano, rotaDaMensagem, textoDoEcoDoAudio, type AvisoCitado, type Rota } from './assistente/regras'
 import type { TipoDeItem } from './assistente/marcadores'
 import { responderEmAudio } from '@/lib/voz/whatsapp'
+import { pedeRespostaEmAudio } from '@/lib/voz/regras'
 
 type Admin = ReturnType<typeof createAdminClient>
 
@@ -146,8 +148,21 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
       return
     }
 
-    // "Não fui eu" citando o aviso de segurança (ou até 24 h depois dele) e a conferência que vem em seguida: pelo número.
     const donoDoNumero = (conta?.user_id as string | undefined) ?? null
+
+    // A emergência (lib/whatsapp/emergencia.ts): quem pede socorro, por texto ou áudio, recebe na hora os telefones que
+    // resolvem (192, 193 e 190, ou o CVV), antes de qualquer bot ou modelo e uma vez a cada 10 min por número. Quem não é
+    // da equipe fica só com isso (a apresentação do bot logo depois seria fria); quem é segue o caminho de sempre, porque
+    // o "chamado: aluno desmaiou na sala 3" ainda precisa abrir o chamado.
+    const emergencia = !m.toque && (!m.midia || m.midia.categoria === 'audio') ? lerEmergencia(m.midia ? m.transcricao : m.texto) : null
+    if (emergencia && !donoDoNumero) {
+      const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: comandoDaEmergencia(emergencia), enviadaEm: m.enviadaEm })
+      if (nova) await avisarDaEmergencia(admin, workspaceId, config, numero, null, emergencia)
+      return
+    }
+    if (emergencia) await avisarDaEmergencia(admin, workspaceId, config, numero, donoDoNumero, emergencia)
+
+    // "Não fui eu" citando o aviso de segurança (ou até 24 h depois dele) e a conferência que vem em seguida: pelo número.
     const protecao = m.midia ? null : await conversaDeProtecao(admin, workspaceId, numero, m, donoDoNumero)
     if (protecao) {
       const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: donoDoNumero, mensagemId: m.id, comando: protecao.comando, enviadaEm: m.enviadaEm })
@@ -447,11 +462,20 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
     const doAssistente = (texto: string) => responder(texto, { categoria: 'assistente', semFila: true })
     // O prazo do turno do assistente: 40 s, ou menos no fim do lote da rota (que tem 300 s para tudo).
     const prazo = Math.min(Date.now() + LIMITES.prazoMs, (opcoes.prazoDoLote ?? Number.POSITIVE_INFINITY) - 20_000)
-    // Quem falou por áudio recebe a resposta também falada, se a voz da instituição estiver ligada para o WhatsApp.
-    const emAudio = doAudio ? (texto: string) => responderEmAudio({ admin, workspaceId, config, numero, userId: pessoa.id, texto, prazo }) : null
-    const assistente = (extra: { escolha?: string } = {}) => responderComAssistente({
-      admin, workspaceId, pessoa, m, base, prazo, ia, aberto, responder: (texto, x) => responder(texto, x), eco: ecoDoAudio, emAudio, ...extra,
-    })
+    // Quem falou por áudio, ou escreveu pedindo a resposta em áudio ("me explica por áudio"), recebe a resposta também
+    // falada, se a voz da instituição estiver ligada para o WhatsApp. Pedido por escrito, o áudio vai mais longe.
+    const pediuAudio = !doAudio && !m.midia && pedeRespostaEmAudio(m.texto)
+    const emAudio = doAudio || pediuAudio
+      ? (texto: string) => responderEmAudio({ admin, workspaceId, config, numero, userId: pessoa.id, texto, prazo, pedido: pediuAudio })
+      : null
+    const assistente = async (extra: { escolha?: string } = {}) => {
+      // A mensagem fica lida e a pessoa vê "digitando…" enquanto o modelo pensa (de 5 a 30 s). Antes do turno, e
+      // esperado: chegando depois da resposta, o "digitando…" ficaria na tela uns 25 s sem nada vir.
+      if (m.id) await mostrarDigitando(config, m.id)
+      await responderComAssistente({
+        admin, workspaceId, pessoa, m, base, prazo, ia, aberto, responder: (texto, x) => responder(texto, x), eco: ecoDoAudio, emAudio, ...extra,
+      })
+    }
 
     // A resposta ao plano ou à pergunta do assistente (o código lê; o modelo nunca).
     if (rota === 'ia_escolha' && respostaAoPlano?.tipo === 'escolha') {
@@ -789,6 +813,19 @@ async function citouOMenu(admin: Admin, workspaceId: string, userId: string, cit
   const { data } = await admin.from('whatsapp_mensagens').select('id').eq('workspace_id', workspaceId).eq('direcao', 'saida')
     .eq('mensagem_id', citada).eq('user_id', userId).eq('comando', 'menu').limit(1).maybeSingle()
   return Boolean(data)
+}
+
+/**
+ * Os telefones da emergência (emergencia.ts), sem fila e fora do teto de respostas, uma vez a cada
+ * JANELA_DA_EMERGENCIA_MIN por número e por tipo: a pessoa nervosa escreve várias vezes. Sem conseguir contar, manda.
+ */
+async function avisarDaEmergencia(admin: Admin, workspaceId: string, config: ConfigDoWhatsapp, numero: string, userId: string | null, qual: Emergencia): Promise<void> {
+  const comando = comandoDaEmergencia(qual)
+  const desde = new Date(Date.now() - JANELA_DA_EMERGENCIA_MIN * 60_000).toISOString()
+  const { count, error } = await admin.from('whatsapp_mensagens').select('id', { count: 'exact', head: true })
+    .eq('workspace_id', workspaceId).eq('direcao', 'saida').eq('situacao', 'enviada').eq('numero', numero).eq('comando', comando).gte('criado_em', desde)
+  if (!error && (count ?? 0) > 0) return
+  await entregar(admin, workspaceId, { numero, texto: TEXTO_DA_EMERGENCIA[qual], tipo: 'bot', userId, comando }, { config, semFila: true })
 }
 
 /** O teto de respostas por número na janela: um robô do outro lado não vira enxurrada. */

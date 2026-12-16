@@ -3,13 +3,15 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { enviarAudio, registrar, subirAudio, type ConfigDoWhatsapp } from '@/lib/whatsapp/servidor'
 import { inicioDoDiaEmBrasilia } from '@/lib/whatsapp/assistente/regras'
 import { falar, vozPara } from './elevenlabs'
-import { MODELO_DO_WHATSAPP, audioNoTeto, ehMp3, ehOgg, textoParaFalarNoWhatsapp } from './regras'
+import { MODELO_DO_WHATSAPP, TETO_DO_AUDIO_PEDIDO, audioNoTeto, ehMp3, ehOgg, textoParaFalarNoWhatsapp } from './regras'
 
 type Admin = ReturnType<typeof createAdminClient>
 
 /**
- * A resposta do assistente também em áudio (ARQUITETURA §8.7), para quem falou com ele por áudio: quem escolhe falar
- * costuma preferir ouvir (está dirigindo, enxerga mal, lê com dificuldade).
+ * A resposta do assistente também em áudio (ARQUITETURA §8.7), para quem falou com ele por áudio — quem escolhe falar
+ * costuma preferir ouvir (está dirigindo, enxerga mal, lê com dificuldade) — ou escreveu pedindo ("me explica por
+ * áudio", regras.ts, pedeRespostaEmAudio). Pedido, o áudio é a explicação e vai mais longe (TETO_DO_AUDIO_PEDIDO);
+ * sem pedido, é o começo da resposta (TETO_DO_WHATSAPP).
  *
  * Sempre DEPOIS do texto, que já saiu e vale sozinho: o áudio é a mesma resposta, sem os links (textoParaFalarNoWhatsapp).
  * Só com a voz ligada para o WhatsApp em Configurações › Voz. Plano, pergunta, recibo, link de confirmação e texto fixo
@@ -43,10 +45,12 @@ export async function responderEmAudio(p: {
   texto: string
   /** A hora-limite do turno (ms). */
   prazo: number
+  /** A pessoa pediu a resposta em áudio, por escrito: a fala vai até TETO_DO_AUDIO_PEDIDO. */
+  pedido?: boolean
 }): Promise<boolean> {
   try {
     if (!p.config || p.prazo - Date.now() < TEMPO_MINIMO_DO_AUDIO_MS) return false
-    const falavel = textoParaFalarNoWhatsapp(p.texto)
+    const falavel = textoParaFalarNoWhatsapp(p.texto, p.pedido ? { teto: TETO_DO_AUDIO_PEDIDO } : {})
     if (!falavel) return false
     const ligada = await vozPara(p.workspaceId, 'whatsapp')
     if (!ligada) return false

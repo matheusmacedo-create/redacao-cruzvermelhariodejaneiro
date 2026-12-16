@@ -4048,6 +4048,26 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   falhou, a linha entra com `status = erro`. `rotinaDaColeta` (rotina diária e fim de cada webhook) fecha o lote
   esquecido e retoma arquivo e linha pendentes. Interno: nada disso publica, e o log leva só o final do telefone.
   O que foi guardado só entra no acervo pela triagem, com uma pessoa decidindo (§7.10, "Triagem da coleta").
+- **Emergência antes de tudo (16/12/2026)** (`lib/whatsapp/emergencia.ts`, puro; o envio em `bot.ts`,
+  `avisarDaEmergencia`): texto ou transcrição de áudio que pede socorro (alguém desmaiou, não respira, se engasgou,
+  convulsão, sangramento, afogamento, incêndio, acidente agora, assalto, tiro) recebe na hora, sem fila e fora do teto
+  de respostas, os telefones 192, 193 e 190; quem fala em tirar a própria vida (em primeira pessoa) recebe o CVV, 188.
+  Vem logo depois do código de ida, antes do "Não fui eu", do autocadastro, da coleta, do bot e do assistente: o número
+  não é acompanhado o tempo todo e não chama socorro. Um aviso a cada 10 min por número e por tipo
+  (`whatsapp_mensagens.comando` = `emergencia` ou `emergencia_vida`, na saída; sem conseguir contar, manda). Quem não é
+  da equipe fica só com isso (a entrada é registrada com a mesma marca); quem é segue o caminho de sempre, porque o
+  pedido que veio junto ("chamado: aluno desmaiou na sala 3") precisa continuar. Os padrões são estreitos: "socorro"
+  só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), "emergência" sem as expressões fixas
+  ("curso", "contato", "saída de emergência") e em mensagem curta ou com urgência, os relatos só até 60 palavras e
+  nunca em mensagem sobre conteúdo (matéria, post, legenda, campanha, simulado); "a impressora engasgou", "afogado em
+  trabalho", "extintor de incêndio" e "vou morrer de calor" não contam. Legenda de foto não é lida (a coleta). Os
+  números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em
+  `scripts/conferir-whatsapp.ts`.
+- **"Digitando…" (16/12/2026)** (`mostrarDigitando`, em `servidor.ts` e `kapso.ts`): antes de cada turno do
+  assistente, a mensagem recebida é marcada como lida e a pessoa vê "digitando…" (a mesma rota do envio, com `status:
+  "read"` e `typing_indicator`, sem `to`; some com a resposta ou depois de uns 25 s). Esperado antes do turno, com 3 s
+  de tempo: chegando depois da resposta, ficaria na tela sem nada vir. Melhor esforço; não é mensagem e não é
+  registrado.
 - **Baileys é não oficial:** o WhatsApp pode bloquear número que pareça spam. Por isso só mandamos para
   quem confirmou o número, com teto por link. Use um chip só do Palácio.
 
@@ -4175,12 +4195,17 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   narra as que não têm, **uma matéria por rodada** (`maximoPorRodada: 1`, rodada de até 250 s), e
   devolve `itens` (cada matéria com o desfecho) e `proximoTitulo`: a tela mostra barra, matéria da vez,
   relógio, estimativa e a lista de concluídas, para o trabalho de ~1 min por matéria não parecer travado.
-- **WhatsApp** (§8.5): quem falou com o assistente por **áudio** recebe a resposta por escrito,
+- **WhatsApp** (§8.5): quem falou com o assistente por **áudio**, ou escreveu pedindo a resposta em
+  áudio (16/12/2026: "me explica por áudio", "responde em áudio", "manda um áudio", "quero ouvir";
+  `pedeRespostaEmAudio`, que não conta quem só fala DE áudio), recebe a resposta por escrito,
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
-  `emAudio` pelo `bot.ts`). Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
+  `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca
+  de um minuto), em vez do começo; o teto de áudios por dia é o mesmo. Nos dois casos a situação do
+  turno avisa o modelo ("Resposta em áudio: sim", fora do sistema congelado: o cache não muda), para
+  ele não dizer que não manda áudio e escrever na ordem em que se fala. Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
   recibo, link de confirmação e texto fixo nunca. O texto falado sai sem link, marcação nem emoji
   (`textoParaFalarNoWhatsapp`), não sai abaixo de 60 caracteres nem se for quase só número (código,
-  protocolo), e é **só o começo** da resposta: até 350 caracteres, em fim de frase, com “O restante está
+  protocolo), e, sem o pedido por escrito, é **só o começo** da resposta: até 350 caracteres, em fim de frase, com “O restante está
   na mensagem escrita.” (`encurtarParaFalar`). No WhatsApp o modelo é sempre o `eleven_flash_v2_5`
   (`MODELO_DO_WHATSAPP`: metade do crédito, mais rápido; a matéria fica no de narração), e há teto de
   15 áudios por pessoa e 150 no espaço por dia, contados em `whatsapp_mensagens` (`comando = 'voz'`)

@@ -126,6 +126,11 @@ export type SituacaoDaMensagem = {
   confirmacaoNoPalacio: boolean
   /** A escrita pelo assistente (whatsapp_ia_config.escrita, com o número recente). */
   escrita: boolean
+  /**
+   * A resposta comum também sai falada (a pessoa mandou áudio ou pediu o áudio por escrito; lib/voz/whatsapp.ts). Fica
+   * na situação, fora do sistema congelado: o cache do prefixo não muda.
+   */
+  emAudio?: boolean
 }
 
 /** "sáb, 18/10/2026, 14:32" em Brasília. */
@@ -149,6 +154,9 @@ export function textoDaSituacao(s: SituacaoDaMensagem): string {
         ? 'Pode agir pelo WhatsApp: não — votos, mensagens e comentários dela terminam com confirmação no Palácio.'
         : 'Pode agir pelo WhatsApp: não — votos, mensagens e comentários dela são feitos pelo Palácio (o sistema manda o link); abrir chamado, responder à portaria e marcar avisos como lidos valem por aqui.',
     `Confirmação no Palácio: ${s.confirmacaoNoPalacio ? 'disponível' : 'indisponível'}. Escrita pelo assistente: ${s.escrita ? 'ligada' : 'desligada'}.`,
+    ...(s.emAudio
+      ? ['Resposta em áudio: sim — o sistema lê a sua resposta em voz alta depois do texto. Não diga que não manda áudio. Comece pelo mais importante, em frases curtas e na ordem em que se fala; deixe links e códigos para o fim.']
+      : []),
   ].join('\n')
 }
 

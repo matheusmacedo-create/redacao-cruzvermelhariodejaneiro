@@ -267,6 +267,22 @@ export async function enviarAudioKapso(config: ConfigDaKapso, numero: string, mi
   return paraEnvio(r, null)
 }
 
+/** O "digitando…" é cortesia: se a Kapso não responder logo, a resposta de verdade não espera por ele. */
+const TEMPO_DO_DIGITANDO_MS = 3_000
+
+/**
+ * Marca a mensagem recebida como lida (os dois tiques azuis) e mostra "digitando…" para a pessoa, até a próxima
+ * mensagem do Palácio ou uns 25 s, o que vier antes (docs.kapso.ai, "Mark as read"; a mesma rota do envio, sem `to`).
+ * Melhor esforço: true se a Kapso aceitou; nunca lança.
+ */
+export async function mostrarDigitandoKapso(config: ConfigDaKapso, mensagemId: string): Promise<boolean> {
+  if (!mensagemId || mensagemId.length > 128) return false
+  const r = await chamar(config, 'POST', `${META}/${numeroNaUrl(config)}/messages`, {
+    messaging_product: 'whatsapp', status: 'read', message_id: mensagemId, typing_indicator: { type: 'text' },
+  }, TEMPO_DO_DIGITANDO_MS)
+  return r.ok
+}
+
 /** Apaga da Meta uma mídia que o Palácio subiu. Melhor esforço: true se a Kapso confirmou; nunca lança. */
 export async function apagarMidiaKapso(config: ConfigDaKapso, midiaId: string): Promise<boolean> {
   if (!idDeMidiaValido(midiaId)) return false

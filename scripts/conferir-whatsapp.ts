@@ -38,6 +38,7 @@ import {
 import { lerRespostaDaVisita, respostaClaraDaVisita } from '../lib/portaria/regras'
 import { interativoDaFicha, lerBotaoDaFicha, modeloDaFichaForaDaJanela, montagemDaFicha as montagemDaFichaReal, textoDaFicha, type FichaDaVisita } from '../lib/whatsapp/portaria-regras'
 import { URGENCIA } from '../lib/chamados/regras'
+import { TEXTO_DA_EMERGENCIA, comandoDaEmergencia, lerEmergencia } from '../lib/whatsapp/emergencia'
 import { corpoParaWhatsapp, emailDeAviso, ofereceNaoFuiEu as avisoOfereceNaoFuiEu } from '../lib/contas/emails'
 import { buscarDuvida, palavrasDaDuvida, pedidoDaDuvida } from '../lib/whatsapp/duvidas'
 import { ehFimDaColeta, nomeDoArquivoRecebido, opcoesDeAutorizacao, tituloProvisorio } from '../lib/whatsapp/envio-regras'
@@ -1592,6 +1593,23 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
     for (const parte of ['*portaria*', '*financeiro*', '*presença*', '*veículos*', '*estoque*', '*status*', '*colaborador:*', 'Escreva do seu jeito']) contem(tudo, parte, `passeio completo: ${parte}`)
     igual(tudo.length < 3500, true, `passeio completo cabe numa mensagem (${tudo.length})`)
   }
+  // A regra de emergência (lib/whatsapp/emergencia.ts, 16/12/2026): o pedido de socorro vale; a rotina da equipe, não.
+  {
+    const socorro = ['socorro', 'SOCORRO!!!', 'socorro, me ajuda', 'preciso de socorro aqui na sede', 'Emergência!', 'é uma emergência, venham rápido', 'meu pai desmaiou',
+      'ele não está respirando', 'a criança parou de respirar', 'minha filha engasgou com uma bala', 'tá tendo uma convulsão aqui', 'está sangrando muito',
+      'tem uma criança afogada na piscina', 'a casa está pegando fogo', 'acidente agora na avenida, tem ferido', 'estou sendo assaltado', 'meu filho engoliu remédio']
+    for (const t of socorro) igual(lerEmergencia(t), 'socorro', `emergência: "${t}"`)
+    for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
+    const rotina = ['Maria do Socorro da Silva', 'Nossa Senhora do Perpétuo Socorro', 'curso de primeiros socorros', 'quero fazer o curso de emergência',
+      'qual o telefone de emergência da sede?', 'contato de emergência: minha mãe', 'a saída de emergência está trancada', 'chamado: extintor de incêndio vencido no 2º andar',
+      'a impressora engasgou de novo', 'estou afogado em trabalho hoje', 'vou morrer de calor nessa sala', 'post sobre criança engasgada para a campanha do desengasgo',
+      'matéria do simulado de incêndio', 'legenda: ela desmaiou durante o treinamento de 2019', 'plano de emergência da filial', 'urgente: preciso do relatório', 'bom dia', '']
+    for (const t of rotina) igual(lerEmergencia(t), null, `não é emergência: "${t}"`)
+    for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
+    contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
+    igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')
+  }
+
   if (falhas) { console.log(`\n${falhas} falha(s).`); process.exit(1) }
 
   console.log('WhatsApp: tudo certo.')

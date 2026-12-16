@@ -1422,7 +1422,7 @@ const PERFIL: GuiaDaArea = {
 
 const VOZ: GuiaDaArea = {
   href: '/configuracoes/voz',
-  paraQueServe: 'Voz dá à filial uma voz própria, pela ElevenLabs. Com ela ligada, as matérias publicadas no site ganham o “Ouça esta matéria”, e o assistente do WhatsApp responde também em áudio a quem falou com ele por áudio. Os dois usos começam desligados e ligam separados.',
+  paraQueServe: 'Voz dá à filial uma voz própria, pela ElevenLabs. Com ela ligada, as matérias publicadas no site ganham o “Ouça esta matéria”, e o assistente do WhatsApp responde também em áudio a quem falou com ele por áudio ou escreveu pedindo o áudio. Os dois usos começam desligados e ligam separados.',
   quemUsa: 'Só administradores abrem esta aba. Quem publica matérias não precisa fazer nada: com a narração ligada, o áudio sai junto com a página.',
   naPratica: {
     titulo: 'A matéria que também se ouve',
@@ -1454,7 +1454,7 @@ const VOZ: GuiaDaArea = {
     {
       alvo: 'voz.whatsapp',
       titulo: 'Áudio no WhatsApp',
-      texto: 'Ligado, quem fala com o assistente por áudio recebe a resposta por escrito e, logo depois, a mesma resposta falada. Links, códigos e planos ficam só no texto.',
+      texto: 'Ligado, quem fala com o assistente por áudio, ou escreve pedindo “me explica por áudio”, recebe a resposta por escrito e, logo depois, falada. Links, códigos e planos ficam só no texto.',
       seAusente: 'pular',
     },
   ],

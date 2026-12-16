@@ -1,7 +1,7 @@
 // Confere as regras puras da voz da instituição (lib/voz) e o "Ouça esta matéria" da página. Sem rede e sem banco.
 // Uso: npx tsx scripts/conferir-voz.ts
 import {
-  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_WHATSAPP, audioNoTeto, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
+  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_AUDIO_PEDIDO, TETO_DO_WHATSAPP, audioNoTeto, pedeRespostaEmAudio, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
 } from '../lib/voz/regras'
 import { nomeDoAudio } from '../lib/voz/nome-do-audio'
 import { montarPaginaDoArtigo } from '../lib/site/artigo-html'
@@ -106,6 +106,20 @@ const semAudio = montarPaginaDoArtigo(base)
 conferir(!semAudio.includes('<audio') && !semAudio.includes('news-ouvir') && !semAudio.includes('playbackRate'), 'sem narração, nada de player, CSS nem script dele')
 const malicioso = montarPaginaDoArtigo({ ...base, audio: { nome: '"><script>alert(1)</script>.mp3' } })
 conferir(!malicioso.includes('<audio') && !malicioso.includes('alert(1)'), 'nome fora do padrão não entra na página')
+
+// O áudio pedido por escrito (16/12/2026): o pedido explícito vale; falar DE áudio, não.
+for (const t of ['responde em áudio', 'me explica por áudio como abrir um chamado', 'pode mandar num áudio?', 'manda um áudio', 'quero ouvir',
+  'o que tenho hoje? responde em áudio', 'me fala por mensagem de voz', 'grava um audiozinho explicando']) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
+for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', 'a Ana mandou por áudio o pedido de ontem', 'quais são meus avisos?', 'áudio', '']) {
+  conferir(!pedeRespostaEmAudio(t), `não pede áudio: "${t}"`)
+}
+{
+  const longa = 'Você tem três avisos hoje. O primeiro é a aprovação da matéria sobre a campanha de vacinação. O segundo é um chamado da TI sobre a impressora. O terceiro é a reunião de coordenação às três da tarde. '.repeat(5)
+  const resumo = textoParaFalarNoWhatsapp(longa)
+  const pedida = textoParaFalarNoWhatsapp(longa, { teto: TETO_DO_AUDIO_PEDIDO })
+  conferir(resumo !== null && resumo.length <= TETO_DO_WHATSAPP, `sem pedido, o áudio é o começo (${resumo?.length})`)
+  conferir(pedida !== null && pedida.length <= TETO_DO_AUDIO_PEDIDO && pedida.length > TETO_DO_WHATSAPP * 2 && pedida.endsWith(FECHO_DO_AUDIO_CORTADO), `pedido, o áudio vai mais longe (${pedida?.length})`)
+}
 
 console.log(erros ? `${erros} erro(s) em ${casos} casos` : `ok: ${casos} casos`)
 process.exit(erros ? 1 : 0)

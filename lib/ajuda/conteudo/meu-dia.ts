@@ -1,5 +1,5 @@
 import type { GuiaDaArea, Pergunta } from '../tipos'
-import { AVISOS_NO_WHATSAPP, EMAIL_DE_AVISO_NAO_CHEGOU, ESCOLHER_OS_EMAILS, WHATSAPP_AUDIO, WHATSAPP_DO_SEU_JEITO, WHATSAPP_PLANO_E_CONFIRMO, WHATSAPP_PLANO_NO_PALACIO } from './geral'
+import { AVISOS_NO_WHATSAPP, EMAIL_DE_AVISO_NAO_CHEGOU, ESCOLHER_OS_EMAILS, WHATSAPP_AUDIO, WHATSAPP_DO_SEU_JEITO, WHATSAPP_EMERGENCIA, WHATSAPP_PLANO_E_CONFIRMO, WHATSAPP_PLANO_NO_PALACIO } from './geral'
 
 /**
  * A ajuda do grupo sem título do menu — o que é do dia de cada pessoa:
@@ -680,6 +680,7 @@ const NOTIFICACOES: GuiaDaArea = {
     { id: 'whatsapp-plano-e-confirmo', ...WHATSAPP_PLANO_E_CONFIRMO },
     { id: 'whatsapp-plano-no-palacio', ...WHATSAPP_PLANO_NO_PALACIO },
     { id: 'whatsapp-audio', ...WHATSAPP_AUDIO },
+    { id: 'whatsapp-emergencia', ...WHATSAPP_EMERGENCIA },
     { id: 'resumo-diario', ...RESUMO_DIARIO },
     {
       id: 'so-no-sino',

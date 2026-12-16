@@ -1,0 +1,124 @@
+import { normalizar } from './regras'
+
+/**
+ * A regra de emergência do WhatsApp do Palácio (ARQUITETURA §8.5, 16/12/2026). Quem escreve ao número pedindo
+ * socorro (alguém desmaiou, não respira, se engasgou, um incêndio, um acidente agora) ou dizendo que quer tirar a
+ * própria vida recebe, ANTES de qualquer bot ou modelo, os telefones que resolvem: 192, 193 e 190, ou o CVV (188).
+ * Este número não é acompanhado o tempo todo e não chama socorro, e a pessoa precisa saber disso na hora.
+ *
+ * Só texto e a transcrição do áudio (a legenda da foto da coleta, não: "acidente de 1998" é a história da foto). Os
+ * padrões são estreitos de propósito, porque a equipe escreve sobre primeiros socorros o dia inteiro:
+ *  - "socorro" sozinho não basta: é nome ("Maria do Socorro", que o autocadastro pede) e é assunto ("primeiros
+ *    socorros"). Vale a mensagem que é só "socorro", ou com pedido de ajuda junto ("socorro, me ajuda");
+ *  - "emergência" vale em mensagem curta ou com urgência ("é emergência, rápido"), tirando antes as expressões
+ *    fixas ("curso de emergência", "contato de emergência", "saída de emergência");
+ *  - os relatos (desmaiou, parou de respirar, engasgado, convulsão, sangrando, afogado, incêndio, tiro) valem,
+ *    menos quando a mensagem é sobre produzir conteúdo (matéria, post, legenda, campanha, simulado);
+ *  - o risco de suicídio, em primeira pessoa, vale sempre: um aviso a mais custa pouco; um a menos, não.
+ *
+ * Puro: quem decide se manda (uma vez a cada JANELA_DA_EMERGENCIA_MIN por número) é o bot (bot.ts).
+ */
+
+export type Emergencia = 'socorro' | 'vida'
+
+/** O mesmo número não recebe o aviso de novo antes disso (a pessoa pode escrever várias vezes, nervosa). */
+export const JANELA_DA_EMERGENCIA_MIN = 10
+
+/** Acima disso, a mensagem parece relato ou texto, não pedido de socorro; só os padrões fortes valem. */
+const PALAVRAS_DO_PEDIDO = 60
+
+const VIDA: RegExp[] = [
+  // "vou morrer de calor", "quero morrer de vergonha": o jeito de falar não é pedido.
+  /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar|morrer(?! (de|com|disso|rindo)\b)|tirar (a )?minha (propria )?vida|acabar com (a )?minha vida)\b/,
+  /\b(quero|vou|pensando em|penso em|pensei em|tentar|tentei) (cometer )?suicid/,
+  /\bnao (quero|aguento) mais viver\b/,
+  /\bme matar hoje\b/,
+]
+
+/** Os relatos fortes: valem em mensagem de qualquer tamanho (menos as de conteúdo). */
+const FORTES: RegExp[] = [
+  /\bnao (esta|ta|tah|consegue|consigo) (mais )?respir/,
+  /\bparou de respirar\b/,
+  /\b(parada cardiaca|parada cardiorrespiratoria)\b/,
+  /\b(esfaquead[oa]|baleado|baleada|levou um tiro|levou uns tiros)\b/,
+  /\b(estou|to|tou|estamos) sendo (assaltad|agredid|ameacad|sequestrad)/,
+]
+
+/** As coisas que também "engasgam" ("a impressora engasgou o papel"). */
+const OBJETOS = /\b(impressora|impressoras|papel|maquina|motor|carro|computador|sistema|site|servidor|tela|celular|aplicativo|app|planilha|internet|wifi|scanner|copiadora)\b/
+
+/** Os relatos de emergência, em mensagem de até PALAVRAS_DO_PEDIDO palavras; `menos`: quando o mesmo verbo não é socorro. */
+const RELATOS: { r: RegExp; menos?: RegExp }[] = [
+  { r: /\bdesmai(ou|ado|ada|ando)\b/ },
+  { r: /\b(desacordad[oa]|inconscient[e]?)\b/ },
+  { r: /\b(infart(ando|ou)|tendo um infarto|ataque cardiaco)\b/ },
+  { r: /\bengasg(ou|ado|ada|ando)\b/, menos: OBJETOS },
+  { r: /\bconvuls(ao|ionando|ionou)\b/ },
+  { r: /\b(sangrando muito|muito sangue|hemorragia)\b/ },
+  // "estou afogado em trabalho" é cansaço; "criança afogada na piscina", não.
+  { r: /\bafog(ado|ada|ando|ou)\b/, menos: /\bafogad[oa]s? (em|de|com) (trabalho|servico|tarefas|demandas|e ?mails|mensagens|papel|papelada|coisas|contas|dividas|problemas|reunioes)\b/ },
+  { r: /\b(incendio|pegando fogo|fogo aqui)\b/ },
+  { r: /\b(envenenad[oa]|engoliu (veneno|remedio|agua sanitaria|produto de limpeza))\b/ },
+  { r: /\b(atropelad[oa]|atropelou)\b/ },
+  { r: /\bacidente\b.*\b(agora|aqui|grave|ferid[oa]s?|machucad[oa]s?|presa nas ferragens|preso nas ferragens)\b/ },
+  { r: /\b(ferid[oa]s?|machucad[oa]s?)\b.*\bacidente\b/ },
+]
+
+/** "socorro" como pedido: a mensagem só com ele, ou com ajuda/urgência junto. */
+const SOCORRO: RegExp[] = [
+  /^(socorr+o+ ?)+$/,
+  /\b(preciso de|precisamos de|pede|chama|chamem|chame|manda|mandem) (um )?socorro\b/,
+  /\bsocorr+o+ (por favor|pfv|pf|me ajud|ajud|rapido|urgente|alguem)/,
+  /\b(me ajud\w*|ajud\w*|por favor) socorr+o+\b/,
+]
+
+/** As mensagens sobre produzir conteúdo ("post sobre criança engasgada", "matéria do simulado de incêndio"). */
+const CONTEUDO = /\b(materia|materias|noticia|noticias|post|posts|legenda|arte|video|videos|reels|cartaz|folder|apostila|campanha|desengasgo|simulado|simulacao|palestra|roteiro|pauta|newsletter)\b/
+
+/** As expressões fixas com "emergência" que não são pedido de socorro. */
+const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de )?emergencias?\b/g
+
+/** As expressões fixas com "incêndio" que são equipamento, rotina ou chamado de manutenção ("extintor de incêndio vencido"). */
+const INCENDIO_FIXO = /\b(extintor|extintores|alarme|alarmes|brigada|brigadas|prevencao|combate|seguro|risco|riscos|rota|plano|porta|portas|sistema|sensor|sensores|detector|detectores|hidrante|hidrantes|treinamento) (de |contra |a )?incendios?\b/g
+
+const URGENCIA = /\b(agora|rapido|urgente|ajuda|socorro|por favor|pfv|pelo amor de deus|corre|correndo)\b/
+
+/** A mensagem (texto ou transcrição do áudio) é um pedido de socorro? null: siga o caminho de sempre. */
+export function lerEmergencia(texto: string | null | undefined): Emergencia | null {
+  const t = normalizar(String(texto ?? '').slice(0, 2000))
+  if (!t) return null
+  if (VIDA.some((r) => r.test(t))) return 'vida'
+  const conteudo = CONTEUDO.test(t)
+  if (!conteudo && FORTES.some((r) => r.test(t))) return 'socorro'
+  if (conteudo) return null
+  const palavras = t.split(' ').length
+  if (palavras > PALAVRAS_DO_PEDIDO) return null
+  const semFixas = t.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  if (SOCORRO.some((r) => r.test(semFixas)) || RELATOS.some((x) => x.r.test(semFixas) && !x.menos?.test(semFixas))) return 'socorro'
+  if (/\bemergencias?\b/.test(semFixas) && (palavras <= 15 || URGENCIA.test(semFixas))) return 'socorro'
+  return null
+}
+
+/** O texto que sai na hora, sem fila e sem modelo. Curto, com os números em negrito: quem lê está nervoso. */
+export const TEXTO_DA_EMERGENCIA: Record<Emergencia, string> = {
+  socorro: [
+    '🚨 *Se é uma emergência, ligue agora:*',
+    '',
+    '*192* — SAMU (ambulância)',
+    '*193* — Bombeiros',
+    '*190* — Polícia Militar',
+    '',
+    'Este WhatsApp não é acompanhado o tempo todo e não chama socorro. Ligue para um desses números.',
+  ].join('\n'),
+  vida: [
+    'Você não está só. Se está pensando em tirar a própria vida, ligue agora para o *CVV, no 188*: a ligação é de graça e eles atendem 24 horas. Também dá para conversar pelo site cvv.org.br.',
+    '',
+    'Em perigo imediato, ligue *192* (SAMU).',
+  ].join('\n'),
+}
+
+/**
+ * A marca no registro (whatsapp_mensagens.comando), na entrada e na saída. Uma por tipo: quem recebeu os telefones do
+ * socorro e logo depois fala em tirar a própria vida recebe também o do CVV, sem esperar a janela.
+ */
+export const comandoDaEmergencia = (qual: Emergencia): string => (qual === 'vida' ? 'emergencia_vida' : 'emergencia')

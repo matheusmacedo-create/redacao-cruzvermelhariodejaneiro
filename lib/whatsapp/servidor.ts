@@ -10,7 +10,7 @@ import {
 import { modeloDaSituacao, type MontagemDoModelo, type ModeloNaMeta, type SituacaoDoModelo } from './modelos'
 import {
   TETO_DA_IMAGEM_NA_META, apagarMidiaKapso, baixarMidiaKapso, enviarAudioKapso, enviarModeloKapso, subirAudioKapso, enviarTextoKapso, ligarWebhookKapso, modelosDaMetaKapso, numeroIdValido,
-  perfilConectadoKapso, situacaoDaConexaoKapso, situacaoDoWebhookKapso, subirMidiaKapso, type ConfigDaKapso,
+  mostrarDigitandoKapso, perfilConectadoKapso, situacaoDaConexaoKapso, situacaoDoWebhookKapso, subirMidiaKapso, type ConfigDaKapso,
 } from './kapso'
 
 /**
@@ -150,6 +150,12 @@ export const subirAudio = (config: ConfigDoWhatsapp, conteudo: Uint8Array, mime:
 /** Manda um áudio já subido, só dentro da janela de 24 h; `voz`: como mensagem de voz (kapso.ts, enviarAudioKapso). Sem registro: quem chama registra. */
 export const enviarAudio = (config: ConfigDoWhatsapp, numero: string, midiaId: string, voz: boolean): Promise<Envio> =>
   enviarAudioKapso(config, numero, midiaId, voz)
+
+/**
+ * A mensagem recebida fica lida e a pessoa vê "digitando…" enquanto a resposta é preparada (kapso.ts,
+ * mostrarDigitandoKapso). Melhor esforço, com tempo curto; nunca lança. Sem registro: não é mensagem.
+ */
+export const mostrarDigitando = (config: ConfigDoWhatsapp, mensagemId: string): Promise<boolean> => mostrarDigitandoKapso(config, mensagemId)
 
 /** Apaga da Meta a mídia que o Palácio subiu, depois de usada. Melhor esforço; nunca lança. */
 export const apagarMidia = (config: ConfigDoWhatsapp, midiaId: string): Promise<boolean> => apagarMidiaKapso(config, midiaId)
