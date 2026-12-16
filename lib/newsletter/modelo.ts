@@ -1,4 +1,5 @@
 import { escapar } from '@/lib/site/artigo-html'
+import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import type { Material } from '@/lib/newsletter/materiais'
 
 /**
@@ -29,6 +30,15 @@ const VERMELHO = '#cc0000'
 const TINTA = '#1a202c'
 const SUAVE = '#718096'
 const LINHA = '#e2e8f0'
+/** O fundo da caixa de doação: o vermelho da marca bem claro, com a cor do texto escrita por extenso. */
+const ROSADO = '#fdf2f2'
+
+/**
+ * As fotos dos e-mails ficam no próprio Palácio (public/images/email), que as serve sem login: o proxy.ts deixa
+ * /images/ passar. São JPG, e não WebP, porque o Outlook do Windows não abre WebP. Sobem junto com o código, sem
+ * depender de publicar o site.
+ */
+const FOTOS = `${ENDERECO_DO_PALACIO}/images/email`
 
 export type Modelo = { assunto: string; html: string; texto: string }
 
@@ -36,7 +46,21 @@ export type Modelo = { assunto: string; html: string; texto: string }
 const MOTIVO_PADRAO = 'Você recebe esta mensagem porque se inscreveu para receber as nossas notícias.'
 
 /** Envolve o conteúdo no cabeçalho e rodapé comuns. `motivo` troca a frase do rodapé (texto puro, escapado aqui). */
-function moldura(opcoes: { miolo: string; urlDeSaida: string; preheader: string; motivo?: string }): string {
+function moldura(opcoes: {
+  miolo: string
+  urlDeSaida: string
+  preheader: string
+  motivo?: string
+  /** Uma foto de ponta a ponta do cartão, logo abaixo do logotipo, com legenda curta (texto puro, escapado aqui). */
+  topo?: { src: string; alt: string; largura: number; altura: number; legenda?: string }
+}): string {
+  const topo = opcoes.topo
+    ? `
+    <tr><td style="padding:24px 0 0;">
+      <img src="${escapar(opcoes.topo.src)}" width="${opcoes.topo.largura}" height="${opcoes.topo.altura}" alt="${escapar(opcoes.topo.alt)}" style="display:block;width:100%;max-width:${opcoes.topo.largura}px;height:auto;border:0;">
+    </td></tr>${opcoes.topo.legenda ? `
+    <tr><td style="padding:8px 32px 0;font-family:Arial,Helvetica,sans-serif;color:${SUAVE};font-size:13px;line-height:1.5;">${escapar(opcoes.topo.legenda)}</td></tr>` : ''}`
+    : ''
   return `<!doctype html>
 <html lang="pt-BR"><head>
 <meta charset="utf-8">
@@ -51,11 +75,15 @@ function moldura(opcoes: { miolo: string; urlDeSaida: string; preheader: string;
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${escapar(opcoes.preheader)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f7f8fa;">
 <tr><td align="center" style="padding:24px 12px;">
-  <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:100%;background:#ffffff;border:1px solid ${LINHA};border-radius:8px;">
+  <!-- Largura fluida: até 600 px, e menos no celular. Com width="600" fixo, o celular encolhe a mensagem inteira
+       para caber e a letra fica miúda. O Outlook do Windows ignora max-width; para ele, a tabela fantasma de 600. -->
+  <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid ${LINHA};border-radius:8px;">
 
     <tr><td style="padding:28px 32px 0;border-top:4px solid ${VERMELHO};border-radius:8px 8px 0 0;">
       <img src="${LOGO}" width="132" alt="Cruz Vermelha Brasileira — Rio de Janeiro" style="height:auto;display:block;border:0;">
     </td></tr>
+${topo}
 
     <tr><td style="padding:24px 32px 8px;font-family:Arial,Helvetica,sans-serif;color:${TINTA};font-size:16px;line-height:1.6;">
 ${opcoes.miolo}
@@ -69,6 +97,7 @@ ${opcoes.miolo}
     </td></tr>
 
   </table>
+  <!--[if mso]></td></tr></table><![endif]-->
 </td></tr>
 </table>
 </body></html>`
@@ -141,17 +170,71 @@ export function emailDaSequencia(dados: {
  * (app/api/newsletter/inscrever). Esta mensagem diz que a inscrição valeu, o que a pessoa vai receber e, logo no
  * corpo, como sair. A saída à mostra é o que sobrou de defesa para quem foi inscrito por outra pessoa: ela precisa de
  * um caminho que não seja o botão de spam.
+ *
+ * Desde 16/12/2026 ela também é a primeira oferta do funil de venda da newsletter: depois de dizer que a newsletter é
+ * gratuita e o que chega por ela, convida a doar, e o botão é "Quero doar". O que ela promete vem da página /doe/:
+ * valor a partir de R$ 5, uma vez só ou todo mês, por PIX ou cartão. Mudou a página, muda este texto.
+ *
+ * As fotos são reais, as mesmas da home do site, com as descrições de lá. Sem imagem (o Outlook bloqueia até o clique),
+ * a mensagem continua inteira: cada foto tem texto alternativo e nenhuma frase depende dela.
  */
 export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): Modelo {
   const ola = dados.nome ? `Olá, ${escapar(dados.nome.split(' ')[0])}!` : 'Olá!'
+  const urlDeDoar = `${SITE}/doe/?utm_source=newsletter&utm_medium=email&utm_campaign=boas-vindas`
+  const novidades = 'Você pediu, no nosso site, para receber as novidades da Cruz Vermelha Brasileira Rio de Janeiro. A partir de agora elas chegam neste e-mail. A newsletter é gratuita, e vai continuar assim.'
+  const assuntos: { foto: string; alt: string; titulo: string; texto: string }[] = [
+    {
+      foto: 'boas-vindas-primeiros-socorros.jpg',
+      alt: 'Instrutor demonstrando a manobra de Heimlich em uma aluna durante a aula',
+      titulo: 'Primeiros socorros e prevenção',
+      texto: 'O que fazer no engasgo, na queimadura e na chuva forte.',
+    },
+    {
+      foto: 'boas-vindas-noticias.jpg',
+      alt: 'Voluntário da filial, de colete vermelho, fala ao microfone numa capacitação na sede',
+      titulo: 'Notícias da filial',
+      texto: 'As ações e os voluntários da Cruz Vermelha Brasileira Rio de Janeiro.',
+    },
+    {
+      foto: 'boas-vindas-cursos.jpg',
+      alt: 'Instrutor de colete vermelho dá aula com um manequim de treino',
+      titulo: 'Campanhas e cursos',
+      texto: 'As campanhas da filial e as turmas dos cursos da escola.',
+    },
+  ]
+  const convite = 'É a filial, com voluntários e com o apoio de quem doa. Se quiser ajudar desde já, dá para doar a partir de R$ 5, uma vez só ou todo mês, por PIX ou cartão.'
+
+  // Cada assunto numa linha: foto quadrada de 88 px à esquerda, texto à direita. Cabe em 390 px sem empilhar.
+  const linhas = assuntos.map((a) => `
+      <tr>
+        <td width="88" valign="top" style="width:88px;padding:0 0 16px;">
+          <img src="${FOTOS}/${a.foto}" width="88" height="88" alt="${escapar(a.alt)}" style="display:block;width:88px;height:88px;border:0;border-radius:6px;">
+        </td>
+        <td valign="top" style="padding:0 0 16px 16px;font-family:Arial,Helvetica,sans-serif;color:${TINTA};">
+          <p style="margin:0 0 4px;font-size:17px;line-height:1.3;font-weight:bold;color:#0f1318;">${escapar(a.titulo)}</p>
+          <p style="margin:0;font-size:16px;line-height:1.5;color:${TINTA};">${escapar(a.texto)}</p>
+        </td>
+      </tr>`).join('')
 
   const miolo = `
       <p style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${VERMELHO};">Inscrição feita</p>
       <h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.25;color:#0f1318;">Que bom ter você por perto</h1>
       <p style="margin:0 0 16px;">${ola}</p>
-      <p style="margin:0 0 16px;">Você pediu, no nosso site, para receber as novidades da Cruz Vermelha do Rio de Janeiro. A partir de agora elas chegam neste e-mail: notícias, campanhas e informações sobre cursos.</p>
-      <p style="margin:0 0 16px;">Não precisa fazer mais nada.</p>
-      ${botao(SITE, 'Visitar o site')}
+      <p style="margin:0 0 24px;">${escapar(novidades)}</p>
+      <p style="margin:0 0 16px;font-size:19px;line-height:1.3;font-weight:bold;color:#0f1318;">O que chega por aqui</p>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">${linhas}
+      </table>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${ROSADO}" style="width:100%;margin:16px 0 24px;background:${ROSADO};border-radius:8px;">
+        <tr><td style="padding:0;">
+          <img src="${FOTOS}/boas-vindas-doacao.jpg" width="536" height="268" alt="Três voluntárias da filial, de colete e camiseta com a cruz vermelha, sorrindo num corredor do Palácio da Cruz Vermelha" style="display:block;width:100%;max-width:536px;height:auto;border:0;border-radius:8px 8px 0 0;">
+        </td></tr>
+        <tr><td style="padding:20px 20px 4px;font-family:Arial,Helvetica,sans-serif;color:${TINTA};font-size:16px;line-height:1.6;">
+          <p style="margin:0 0 4px;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${VERMELHO};">Faça parte</p>
+          <p style="margin:0 0 12px;font-size:22px;line-height:1.25;font-weight:bold;color:#0f1318;">Quem mantém esse trabalho</p>
+          <p style="margin:0;color:${TINTA};">${escapar(convite)}</p>
+          ${botao(urlDeDoar, 'Quero doar')}
+        </td></tr>
+      </table>
       <p style="margin:0;font-size:14px;color:${SUAVE};"><strong>Não foi você, ou mudou de ideia?</strong> <a href="${escapar(dados.urlDeSaida)}" style="color:${VERMELHO};font-weight:bold;">Saia da lista aqui</a> e nada mais é enviado.</p>`
 
   const texto = [
@@ -159,11 +242,16 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
     '',
     dados.nome ? `Olá, ${dados.nome.split(' ')[0]}!` : 'Olá!',
     '',
-    'Você pediu, no nosso site, para receber as novidades da Cruz Vermelha do Rio',
-    'de Janeiro. A partir de agora elas chegam neste e-mail: notícias, campanhas e',
-    'informações sobre cursos.',
+    novidades,
     '',
-    'Não precisa fazer mais nada.',
+    'O QUE CHEGA POR AQUI',
+    ...assuntos.map((a) => `- ${a.titulo}: ${a.texto}`),
+    '',
+    'QUEM MANTÉM ESSE TRABALHO',
+    convite,
+    '',
+    'Quero doar:',
+    urlDeDoar,
     '',
     'Não foi você, ou mudou de ideia? Saia da lista neste endereço e nada mais é',
     'enviado:',
@@ -175,12 +263,19 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
   ].join('\n')
 
   return {
-    assunto: 'Sua inscrição na newsletter da Cruz Vermelha RJ está feita',
+    assunto: 'Sua inscrição na newsletter da Cruz Vermelha Brasileira Rio de Janeiro está feita',
     html: moldura({
       miolo,
       urlDeSaida: dados.urlDeSaida,
       preheader: 'Você passa a receber as nossas novidades neste e-mail.',
       motivo: 'Você recebe esta mensagem porque pediram a nossa newsletter no site com este endereço de e-mail.',
+      topo: {
+        src: `${FOTOS}/boas-vindas-topo.jpg`,
+        alt: 'Voluntários da Cruz Vermelha Brasileira Rio de Janeiro, de camiseta branca e coletes vermelhos, reunidos no auditório da sede, sob a grande cruz vermelha da parede',
+        largura: 600,
+        altura: 280,
+        legenda: 'Voluntários da filial no auditório da sede, o Palácio da Cruz Vermelha.',
+      },
     }),
     texto,
   }
