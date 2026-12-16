@@ -4055,7 +4055,8 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   Vem logo depois do código de ida, antes do "Não fui eu", do autocadastro, da coleta, do bot e do assistente: o número
   não é acompanhado o tempo todo e não chama socorro. Um aviso a cada 10 min por número e por tipo
   (`whatsapp_mensagens.comando` = `emergencia` ou `emergencia_vida`, na saída; sem conseguir contar, manda). Quem não é
-  da equipe fica só com isso (a entrada é registrada com a mesma marca); quem é segue o caminho de sempre, porque o
+  da equipe fica só com isso (a entrada é registrada com a mesma marca; numa reentrega da mesma mensagem o aviso é
+  conferido de novo, para o caso de o envio anterior ter falhado); quem é segue o caminho de sempre, porque o
   pedido que veio junto ("chamado: aluno desmaiou na sala 3") precisa continuar. Os padrões são estreitos: "socorro"
   só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), "emergência" sem as expressões fixas
   ("curso", "contato", "saída de emergência") e em mensagem curta ou com urgência, os relatos só até 60 palavras e
@@ -4063,7 +4064,8 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
   só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
   emergência acontece: "desmaiou na palestra" vale); "a impressora engasgou" (o objeto colado ao verbo, não em outra
-  frase da mensagem), "afogado em trabalho" (afogado em qualquer coisa que não seja água), "atropelou o prazo",
+  frase da mensagem, nem depois de uma pausa), "afogado em trabalho" (afogado em qualquer coisa que não seja água; a
+  exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
   "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam, e o alarme de incêndio só conta
   tocando ("disparou sem motivo" não). Legenda de foto não é lida (a coleta). Os
   números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em

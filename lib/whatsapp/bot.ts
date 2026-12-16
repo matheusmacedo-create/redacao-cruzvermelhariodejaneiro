@@ -156,8 +156,10 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
     // o "chamado: aluno desmaiou na sala 3" ainda precisa abrir o chamado.
     const emergencia = !m.toque && (!m.midia || m.midia.categoria === 'audio') ? lerEmergencia(m.midia ? m.transcricao : m.texto) : null
     if (emergencia && !donoDoNumero) {
-      const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: comandoDaEmergencia(emergencia), enviadaEm: m.enviadaEm })
-      if (nova) await avisarDaEmergencia(admin, workspaceId, config, numero, null, emergencia)
+      // A entrada fica registrada uma vez só, mas o aviso é conferido de novo mesmo numa reentrega da mesma mensagem:
+      // o envio anterior pode ter falhado, e avisarDaEmergencia só deixa de mandar se já saiu um na janela.
+      await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: comandoDaEmergencia(emergencia), enviadaEm: m.enviadaEm })
+      await avisarDaEmergencia(admin, workspaceId, config, numero, null, emergencia)
       return
     }
     if (emergencia) await avisarDaEmergencia(admin, workspaceId, config, numero, donoDoNumero, emergencia)

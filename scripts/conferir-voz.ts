@@ -112,10 +112,11 @@ for (const t of ['responde em áudio', 'me explica por áudio como abrir um cham
   'o que tenho hoje? responde em áudio', 'me fala por mensagem de voz', 'grava um audiozinho explicando',
   // Revisão do PR 465: o infinitivo pedido, a negação de outra frase e o pedido no fim de uma mensagem longa.
   'pode me mandar um áudio?', 'pode enviar um áudio explicando', 'Não entendi. Me explica por áudio?',
-  'prefiro ouvir em vez de ler', 'quero ouvir, pode ser?', 'lê em voz alta pra mim', 'Não. Me explica por áudio', `${'Bom dia, tudo certo por aí? '.repeat(45)}responde em áudio`]) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
+  'prefiro ouvir em vez de ler', 'quero ouvir, pode ser?', 'lê em voz alta pra mim', 'Não. Me explica por áudio', 'já manda em áudio', 'me explica isso no áudio', `${'Bom dia, tudo certo por aí? '.repeat(45)}responde em áudio`]) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
 for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', 'a Ana mandou por áudio o pedido de ontem', 'quais são meus avisos?', 'áudio', '',
   'não precisa responder em áudio', 'não precisa me mandar um áudio', 'não quero ouvir', 'nem manda áudio, só escreve', 'o locutor fala no áudio da matéria', 'vou te mandar um áudio agora', 'já vou responder em áudio',
-  'vou falar por áudio depois', 'posso ouvir sua proposta amanhã', 'quero ouvir o podcast da Cruz Vermelha', 'o professor fala em voz alta']) {
+  'vou falar por áudio depois', 'posso ouvir sua proposta amanhã', 'quero ouvir o podcast da Cruz Vermelha', 'o professor fala em voz alta',
+  'Não quero que você me mande um áudio', 'me conta o que o cara falou no áudio ontem', 'me explica. A Ana falou no áudio ontem', 'acabei de mandar um áudio']) {
   conferir(!pedeRespostaEmAudio(t), `não pede áudio: "${t}"`)
 }
 {

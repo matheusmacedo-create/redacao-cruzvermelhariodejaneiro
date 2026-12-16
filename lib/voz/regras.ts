@@ -189,9 +189,11 @@ const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, 
 /**
  * O verbo do pedido, perto do "em áudio": "responde em áudio", "me explica isso por áudio", "pode mandar num áudio".
  * O áudio seguido de "da/do/de/que" é um áudio que já existe ("fala no áudio da matéria"), não o pedido. "Em voz
- * alta" só vale com "lê" ("lê em voz alta pra mim"): "o professor fala em voz alta" é só o jeito de falar.
+ * alta" só vale com "lê" ("lê em voz alta pra mim"): "o professor fala em voz alta" é só o jeito de falar. Entre o
+ * verbo e o áudio não há pausa (o "." de comPausas), e o "no áudio" vem logo depois ("me explica isso no áudio"):
+ * longe do verbo, é o áudio de alguém ("me conta o que o cara falou no áudio ontem").
  */
-const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b(\s+\S+){0,6}?\s+(em|por|num|numa|no|via|com um|com uma) (um |uma )?(audio|mensagem de voz|voz(?! alta))\b(?! (da|do|de|das|dos|que)\b)|\b(le|leia|ler)( isso| pra mim| para mim)? em voz alta\b/g
+const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b((\s+[^\s.]+){0,6}?\s+(em|por|num|numa|via|com um|com uma)|(\s+[^\s.]+){0,2}?\s+no) (um |uma )?(audio|mensagem de voz|voz(?! alta))\b(?! (da|do|de|das|dos|que)\b)|\b(le|leia|ler)( isso| pra mim| para mim)? em voz alta\b/g
 
 /** "Manda um áudio", "pode me mandar um áudio", "grava um audiozinho". */
 const MANDA_UM_AUDIO = /\b(manda|mande|mandar|grava|grave|gravar|envia|envie|enviar)( me)? (um |uma )?(audio|audiozinho|mensagem de voz)\b(?! (da|do|de|das|dos|que)\b)/g
@@ -205,11 +207,17 @@ const QUERO_OUVIR = /\b(quero|queria|prefiro|posso) ouvir(?= \.| *$| (a resposta
 /** O texto sem acento, com a pontuação de pausa virando " . " (o resto da pontuação vira espaço). */
 const comPausas = (t: string) => semAcento(t.replace(/[.!?,;:]+/g, ' zzpausazz ')).replace(/zzpausazz/g, '.')
 
-/** O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir". */
-const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto))?( de)?( me| te| lhe)? $/
+/**
+ * O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir",
+ * "não quero que você me mande um áudio".
+ */
+const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto))?( de)?( que)?( voce| vc| o senhor| a senhora)?( me| te| lhe)? $/
 
-/** Quem anuncia o que vai fazer não está pedindo: "vou te mandar um áudio", "já vou responder em áudio", "vou falar por áudio depois". */
-const ANUNCIO_ANTES = /\b(vou|vamos|ja|acabei de|acabou de)( te| lhe| me| lhes)? $/
+/**
+ * Quem anuncia o que vai fazer (ou já fez) não está pedindo: "vou te mandar um áudio", "já vou responder em áudio",
+ * "acabei de mandar um áudio". "Já manda em áudio" e "vamos, responde em áudio" são pedido.
+ */
+const ANUNCIO_ANTES = /\b(ja )?(vou|acabei de|acabou de)( te| lhe| me| lhes)? $/
 
 /**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica

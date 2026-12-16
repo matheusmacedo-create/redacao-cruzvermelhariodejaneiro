@@ -1603,7 +1603,10 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
       'o alarme de incêndio está tocando no 3º andar', 'o alarme de incêndio disparou e tem fumaça', 'meu filho engasgou com papel',
       // Segunda revisão: "não respira", o infarto dito de outro jeito e a emergência durante um evento (campanha, palestra).
       'minha mãe não respira', 'ele sofreu um infarto agora', 'meu pai teve um infarto', 'uma pessoa desmaiou na palestra',
-      'alguém engasgou durante a campanha', 'a criança engasgou, como faço a manobra de desengasgo?', 'a criança se afogou na piscina', 'o menino foi atropelado na frente da sede']
+      'alguém engasgou durante a campanha', 'a criança engasgou, como faço a manobra de desengasgo?', 'a criança se afogou na piscina', 'o menino foi atropelado na frente da sede',
+      // Terceira revisão: o uso figurado numa parte da mensagem não apaga o relato de verdade na outra.
+      'a impressora travou, bebê engasgou', 'a impressora travou e o bebê engasgou', 'estou afogado em trabalho, criança afogada na piscina',
+      'estou afogado em trabalho e tem uma criança afogada na piscina', 'atropelou o prazo de novo, mas agora um carro atropelou uma pessoa aqui']
     for (const t of socorro) igual(lerEmergencia(t), 'socorro', `emergência: "${t}"`)
     for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
     const rotina = ['Maria do Socorro da Silva', 'Nossa Senhora do Perpétuo Socorro', 'curso de primeiros socorros', 'quero fazer o curso de emergência',

@@ -50,10 +50,15 @@ const OBJETOS = '(impressora|impressoras|papel|maquina|motor|carro|computador|si
 /**
  * O objeto colado ao verbo: antes dele ("a impressora tá engasgando") ou como objeto direto ("engasgou o papel"). Em
  * outro ponto da mensagem não conta: "engasgou com o pão, liga no celular" é socorro, e "engasgou com papel" também.
+ * As palavras do meio não passam de uma pausa: "a impressora travou, bebê engasgou" é socorro.
  */
-const ENGASGO_DE_OBJETO = new RegExp(`\\b${OBJETOS}( \\S+){0,2} engasg|\\bengasg\\w* (o|a|os|as) ${OBJETOS}\\b`)
+const ENGASGO_DE_OBJETO = new RegExp(`\\b${OBJETOS}( [a-z0-9]+){0,2} engasg|\\bengasg\\w* (o|a|os|as) ${OBJETOS}\\b`)
 
-/** Os relatos de emergência, em mensagem de até PALAVRAS_DO_PEDIDO palavras; `menos`: quando o mesmo verbo não é socorro. */
+/**
+ * Os relatos de emergência, em mensagem de até PALAVRAS_DO_PEDIDO palavras; `menos`: quando o mesmo verbo não é
+ * socorro. O `menos` vale para cada vez que o relato aparece, não para a mensagem toda: "estou afogado em trabalho e
+ * tem uma criança afogada na piscina" é socorro (relatado, abaixo).
+ */
 const RELATOS: { r: RegExp; menos?: RegExp }[] = [
   { r: /\bdesmai(ou|ado|ada|ando)\b/ },
   { r: /\b(desacordad[oa]|inconscient[e]?)\b/ },
@@ -113,9 +118,24 @@ export function lerEmergencia(texto: string | null | undefined): Emergencia | nu
   const palavras = t.split(' ').length
   if (palavras > PALAVRAS_DO_PEDIDO) return null
   const semFixas = t.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
-  if (SOCORRO.some((r) => r.test(semFixas)) || RELATOS.some((x) => x.r.test(semFixas) && !x.menos?.test(semFixas))) return 'socorro'
+  const comPausasSemFixas = comPausas(String(texto ?? '').slice(0, 2000)).replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  if (SOCORRO.some((r) => r.test(semFixas)) || RELATOS.some((x) => relatado(x, comPausasSemFixas))) return 'socorro'
   if (/\bemergencias?\b/.test(semFixas) && (palavras <= 15 || URGENCIA.test(semFixas))) return 'socorro'
   return null
+}
+
+/** O texto normalizado, com a pontuação de pausa virando "." (o `menos` do engasgo não atravessa a pausa). */
+const comPausas = (texto: string) => normalizar(texto.replace(/[.!?,;:]+/g, ' zzpausazz ')).replace(/\bzzpausazz\b/g, '.')
+
+/** O relato aparece em algum ponto em que o `menos` não o cobre? */
+function relatado(x: { r: RegExp; menos?: RegExp }, texto: string): boolean {
+  if (!x.menos) return x.r.test(texto)
+  const excecoes = [...texto.matchAll(new RegExp(x.menos.source, 'g'))].map((e) => [e.index, e.index + e[0].length])
+  for (const m of texto.matchAll(new RegExp(x.r.source, 'g'))) {
+    const [ini, fim] = [m.index, m.index + m[0].length]
+    if (!excecoes.some(([a, b]) => a < fim && ini < b)) return true
+  }
+  return false
 }
 
 /** O texto que sai na hora, sem fila e sem modelo. Curto, com os números em negrito: quem lê está nervoso. */
