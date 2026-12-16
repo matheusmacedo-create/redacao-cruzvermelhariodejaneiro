@@ -415,8 +415,9 @@ export async function POST(request: NextRequest) {
           urlDeSaida: urlDeSaida(gravado.token_descadastro as string),
           entraDireto: true,
           urlDaLista,
+          comWhatsapp: Boolean(whatsapp),
         })
-      : emailDeBoasVindas({ nome, urlDeSaida: urlDeSaida(gravado.token_descadastro as string) })
+      : emailDeBoasVindas({ nome, urlDeSaida: urlDeSaida(gravado.token_descadastro as string), comWhatsapp: Boolean(whatsapp) })
     await enviarEmail({
       para: email,
       assunto: modelo.assunto,

@@ -1,6 +1,7 @@
 import { escapar } from '@/lib/site/artigo-html'
 import { ENDERECO_DO_PALACIO } from '@/lib/dominio'
 import type { Material } from '@/lib/newsletter/materiais'
+import { CONVERSA_DA_NEWSLETTER, NUMERO_DA_NEWSLETTER } from '@/lib/newsletter/numero-whatsapp'
 
 /**
  * Os modelos de e-mail da newsletter.
@@ -120,7 +121,7 @@ function botao(url: string, rotulo: string): string {
 export function emailDaSequencia(dados: {
   mensagem: {
     assunto: string; chamada: string; olho: string; titulo: string; paragrafos: string[]
-    lista?: [string, string][]; botao: { rotulo: string; url: string }
+    lista?: [string, string][]; depois?: string[]; botao: { rotulo: string; url: string }
     rodape?: { texto: string; rotulo: string; url: string }
     /** A pergunta da primeira mensagem (a da região, ou a do guia do 192): vem antes do botão. */
     pergunta?: string
@@ -129,8 +130,9 @@ export function emailDaSequencia(dados: {
 }): Modelo {
   const m = dados.mensagem
   const lista = m.lista?.length
-    ? `<ul style="margin:0 0 16px;padding:0 0 0 20px;">${m.lista.map(([forte, resto]) => `<li style="margin:0 0 8px;"><strong>${escapar(forte)}</strong> ${escapar(resto)}</li>`).join('')}</ul>`
+    ? `<ul style="margin:0 0 16px;padding:0 0 0 20px;">${m.lista.map(([forte, resto]) => `<li style="margin:0 0 8px;"><strong>${escapar(forte)}</strong>${resto ? ` ${escapar(resto)}` : ''}</li>`).join('')}</ul>`
     : ''
+  const depois = (m.depois ?? []).map((p) => `<p style="margin:0 0 16px;">${escapar(p)}</p>`).join('\n      ')
   const pergunta = m.pergunta ? `<p style="margin:0 0 4px;font-size:18px;font-weight:bold;color:#0f1318;">${escapar(m.pergunta)}</p>` : ''
   const rodape = m.rodape
     ? `<p style="margin:0;font-size:14px;color:${SUAVE};">${escapar(m.rodape.texto)} <a href="${escapar(m.rodape.url)}" style="color:${VERMELHO};font-weight:bold;">${escapar(m.rodape.rotulo)}</a>.</p>`
@@ -139,7 +141,7 @@ export function emailDaSequencia(dados: {
       <p style="margin:0 0 4px;font-family:Arial,Helvetica,sans-serif;font-size:12px;font-weight:bold;letter-spacing:1.5px;text-transform:uppercase;color:${VERMELHO};">${escapar(m.olho)}</p>
       <h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.25;color:#0f1318;">${escapar(m.titulo)}</h1>
       ${m.paragrafos.map((p) => `<p style="margin:0 0 16px;">${escapar(p)}</p>`).join('\n      ')}
-      ${lista}${pergunta}
+      ${lista}${depois}${pergunta}
       ${botao(m.botao.url, m.botao.rotulo)}
       ${rodape}`
 
@@ -147,8 +149,9 @@ export function emailDaSequencia(dados: {
     m.titulo.toUpperCase(),
     '',
     ...m.paragrafos.flatMap((p) => [p, '']),
-    ...(m.lista ?? []).map(([forte, resto]) => `- ${forte} ${resto}`),
+    ...(m.lista ?? []).map(([forte, resto]) => `- ${forte}${resto ? ` ${resto}` : ''}`),
     ...(m.lista?.length ? [''] : []),
+    ...(m.depois ?? []).flatMap((p) => [p, '']),
     ...(m.pergunta ? [m.pergunta] : []),
     `${m.botao.rotulo}:`,
     m.botao.url,
@@ -164,6 +167,64 @@ export function emailDaSequencia(dados: {
 }
 
 /**
+ * "Salve estes números no celular hoje" (16/12/2026): a ajuda que a boas-vindas entrega antes de convidar a doar. Os
+ * três números de emergência, do guia /quando-ligar-192/, e o WhatsApp da newsletter (lib/newsletter/numero-whatsapp),
+ * com o aviso de que ele não atende emergência: quem salva um número da Cruz Vermelha pode achar que ali tem socorro.
+ *
+ * A última frase muda com o celular. Quem deixou o número com o aceite lê que as mensagens vêm dali; quem não deixou
+ * é convidado a mandar um oi, e a conversa oferece o botão "Quero receber" (lib/newsletter/whatsapp-regras.ts).
+ * Os números são links tel: e o WhatsApp abre a conversa: no celular, um toque basta.
+ */
+function nossoNumero(comWhatsapp: boolean, abertura: string): { html: string; texto: string[] } {
+  const depois = ', com o nome Cruz Vermelha Brasileira Rio de Janeiro. Ele não atende emergência: em emergência, ligue 192 ou 193.'
+  const fim = comWhatsapp
+    ? 'É deste número que chegam as nossas mensagens pelo WhatsApp.'
+    : 'Quer receber também por lá? Mande um oi e toque em “Quero receber”.'
+  return {
+    html: `<p style="margin:0 0 12px;">${escapar(abertura)} <strong style="white-space:nowrap;">${escapar(NUMERO_DA_NEWSLETTER.naTela)}</strong>${escapar(depois)}</p>
+          <p style="margin:0;">${escapar(fim)} <a href="${escapar(CONVERSA_DA_NEWSLETTER)}" style="display:inline-block;padding:8px 0;color:${VERMELHO};font-weight:bold;">Abrir a conversa no WhatsApp</a></p>`,
+    texto: [`${abertura} ${NUMERO_DA_NEWSLETTER.naTela}${depois}`, fim, `Abrir a conversa no WhatsApp: ${CONVERSA_DA_NEWSLETTER}`],
+  }
+}
+
+function blocoDosNumeros(comWhatsapp: boolean): { html: string; texto: string[] } {
+  const emergencia: [string, string, string][] = [
+    ['192', 'SAMU:', 'quando a vida de alguém está em risco agora.'],
+    ['193', 'Bombeiros:', 'incêndio, salvamento e socorro.'],
+    ['199', 'Defesa Civil:', 'risco de deslizamento, alagamento e outros desastres.'],
+  ]
+  const susto = 'Na hora do susto, ninguém lembra de número. Para emergência:'
+  const nosso = nossoNumero(comWhatsapp, 'E salve também o WhatsApp da newsletter,')
+  const linhas = emergencia.map(([n, servico, quando]) => `
+          <tr>
+            <td width="64" valign="top" style="width:64px;padding:0 0 10px;">
+              <a href="tel:${n}" style="font-size:24px;line-height:1.2;font-weight:bold;color:${VERMELHO};text-decoration:none;">${n}</a>
+            </td>
+            <td valign="top" style="padding:3px 0 10px 8px;font-size:16px;line-height:1.5;color:${TINTA};"><strong>${escapar(servico)}</strong> ${escapar(quando)}</td>
+          </tr>`).join('')
+  const html = `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;margin:0 0 24px;border:2px solid ${LINHA};border-radius:8px;">
+        <tr><td style="padding:20px;font-family:Arial,Helvetica,sans-serif;color:${TINTA};font-size:16px;line-height:1.6;">
+          <p style="margin:0 0 8px;font-size:19px;line-height:1.3;font-weight:bold;color:#0f1318;">Salve estes números no celular hoje</p>
+          <p style="margin:0 0 12px;">${escapar(susto)}</p>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">${linhas}
+          </table>
+          <div style="margin:6px 0 0;padding:12px 0 0;border-top:1px solid ${LINHA};">
+          ${nosso.html}
+          </div>
+        </td></tr>
+      </table>`
+  const texto = [
+    'SALVE ESTES NÚMEROS NO CELULAR HOJE',
+    susto,
+    ...emergencia.map(([n, servico, quando]) => `- ${n}, ${servico} ${quando}`),
+    '',
+    ...nosso.texto,
+  ]
+  return { html, texto }
+}
+
+/**
  * As boas-vindas: a primeira mensagem de quem se inscreveu (19/11/2026).
  *
  * Desde essa data não há mais o clique de confirmação: quem deixa o e-mail e marca o aceite entra na lista na hora
@@ -171,14 +232,21 @@ export function emailDaSequencia(dados: {
  * corpo, como sair. A saída à mostra é o que sobrou de defesa para quem foi inscrito por outra pessoa: ela precisa de
  * um caminho que não seja o botão de spam.
  *
- * Desde 16/12/2026 ela também é a primeira oferta do funil de venda da newsletter: depois de dizer que a newsletter é
- * gratuita e o que chega por ela, convida a doar, e o botão é "Quero doar". O que ela promete vem da página /doe/:
- * valor a partir de R$ 5, uma vez só ou todo mês, por PIX ou cartão. Mudou a página, muda este texto.
+ * Desde 16/12/2026 ela também é a primeira oferta do funil de venda da newsletter, e dá antes de pedir: depois de
+ * dizer que a newsletter é gratuita, entrega os números de emergência e o WhatsApp da newsletter para salvar
+ * (blocoDosNumeros), mostra o que chega por ela e só então convida a doar, e o botão é "Quero doar". O que ela promete
+ * vem da página /doe/: valor a partir de R$ 5, uma vez só ou todo mês, por PIX ou cartão. Mudou a página, muda este
+ * texto.
  *
  * As fotos são reais, as mesmas da home do site, com as descrições de lá. Sem imagem (o Outlook bloqueia até o clique),
  * a mensagem continua inteira: cada foto tem texto alternativo e nenhuma frase depende dela.
  */
-export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): Modelo {
+export function emailDeBoasVindas(dados: {
+  nome: string
+  urlDeSaida: string
+  /** A pessoa deixou o celular com o aceite: as mensagens pelo WhatsApp vão chegar daquele número. */
+  comWhatsapp?: boolean
+}): Modelo {
   const ola = dados.nome ? `Olá, ${escapar(dados.nome.split(' ')[0])}!` : 'Olá!'
   const urlDeDoar = `${SITE}/doe/?utm_source=newsletter&utm_medium=email&utm_campaign=boas-vindas`
   const novidades = 'Você pediu, no nosso site, para receber as novidades da Cruz Vermelha Brasileira Rio de Janeiro. A partir de agora elas chegam neste e-mail. A newsletter é gratuita, e vai continuar assim.'
@@ -203,6 +271,7 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
     },
   ]
   const convite = 'É a filial, com voluntários e com o apoio de quem doa. Se quiser ajudar desde já, dá para doar a partir de R$ 5, uma vez só ou todo mês, por PIX ou cartão.'
+  const numeros = blocoDosNumeros(Boolean(dados.comWhatsapp))
 
   // Cada assunto numa linha: foto quadrada de 88 px à esquerda, texto à direita. Cabe em 390 px sem empilhar.
   const linhas = assuntos.map((a) => `
@@ -221,6 +290,7 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
       <h1 style="margin:0 0 16px;font-family:Arial,Helvetica,sans-serif;font-size:26px;line-height:1.25;color:#0f1318;">Que bom ter você por perto</h1>
       <p style="margin:0 0 16px;">${ola}</p>
       <p style="margin:0 0 24px;">${escapar(novidades)}</p>
+      ${numeros.html}
       <p style="margin:0 0 16px;font-size:19px;line-height:1.3;font-weight:bold;color:#0f1318;">O que chega por aqui</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;">${linhas}
       </table>
@@ -244,6 +314,8 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
     '',
     novidades,
     '',
+    ...numeros.texto,
+    '',
     'O QUE CHEGA POR AQUI',
     ...assuntos.map((a) => `- ${a.titulo}: ${a.texto}`),
     '',
@@ -263,11 +335,11 @@ export function emailDeBoasVindas(dados: { nome: string; urlDeSaida: string }): 
   ].join('\n')
 
   return {
-    assunto: 'Sua inscrição na newsletter da Cruz Vermelha Brasileira Rio de Janeiro está feita',
+    assunto: 'Inscrição feita: salve estes números',
     html: moldura({
       miolo,
       urlDeSaida: dados.urlDeSaida,
-      preheader: 'Você passa a receber as nossas novidades neste e-mail.',
+      preheader: '192, 193, 199 e o nosso WhatsApp. E o que chega por aqui.',
       motivo: 'Você recebe esta mensagem porque pediram a nossa newsletter no site com este endereço de e-mail.',
       topo: {
         src: `${FOTOS}/boas-vindas-topo.jpg`,
@@ -369,8 +441,13 @@ export function emailDoMaterial(dados: {
   entraDireto?: boolean
   /** O endereço da lista do kit montada para a família (materiais.ts, `urlDaListaDaFamilia`), quando o pedido trouxe uma. */
   urlDaLista?: string | null
+  /** Com `entraDireto`: a pessoa deixou o celular com o aceite (muda a última frase do pedido para salvar o WhatsApp). */
+  comWhatsapp?: boolean
 }): Modelo {
   const m = dados.material
+  // Quem acabou de entrar na lista por este pedido não recebe a boas-vindas: o pedido para salvar o WhatsApp da
+  // newsletter vem aqui, depois do material, sem tirar o lugar do botão (16/12/2026).
+  const numero = dados.entraDireto && !dados.jaInscrito ? nossoNumero(Boolean(dados.comWhatsapp), 'Salve no celular o WhatsApp da newsletter,') : null
   const lista = dados.urlDaLista
     ? `<p style="margin:0 0 16px;">A lista que você montou para a sua casa fica guardada neste endereço. Abra quando quiser conferir o que falta: <a href="${escapar(dados.urlDaLista)}" style="color:${VERMELHO};font-weight:bold;">abrir a lista da minha família</a>.</p>`
     : ''
@@ -390,7 +467,10 @@ export function emailDoMaterial(dados: {
       <p style="margin:0 0 16px;">Olá!</p>
       <p style="margin:0 0 16px;">Você pediu ${escapar(m.nome)} no nosso site. ${escapar(m.email.descricao)}</p>
       ${botao(dados.urlBaixar, m.email.botao)}
-      <p style="margin:0 0 16px;">${escapar(oQueOBotaoFaz)}</p>${lista}
+      <p style="margin:0 0 16px;">${escapar(oQueOBotaoFaz)}</p>${lista}${numero ? `
+      <div style="margin:0 0 16px;padding:16px;border:2px solid ${LINHA};border-radius:8px;">
+          ${numero.html}
+      </div>` : ''}
       <p style="margin:0 0 16px;font-size:14px;color:${SUAVE};">${escapar(m.email.convite)} Veja o <a href="${escapar(m.guia)}" style="color:${VERMELHO};font-weight:bold;">${escapar(m.rotuloDoGuia)}</a>, no nosso site.</p>
       <p style="margin:0 0 16px;font-size:14px;color:${SUAVE};">Se o botão não funcionar, copie e cole este endereço no navegador:<br>
         <span style="word-break:break-all;color:${SUAVE};">${escapar(dados.urlBaixar)}</span></p>
@@ -407,6 +487,7 @@ export function emailDoMaterial(dados: {
     dados.urlBaixar,
     '',
     ...(dados.urlDaLista ? ['A lista que você montou para a sua casa fica guardada neste endereço:', dados.urlDaLista, ''] : []),
+    ...(numero ? [...numero.texto, ''] : []),
     ...(dados.jaInscrito
       ? ['Você já recebe as nossas notícias, então não há nada a confirmar: o endereço', `acima abre ${m.email.objeto} direto.`]
       : dados.entraDireto ? [`O endereço acima abre ${m.email.objeto} direto.`, '', aviso]

@@ -550,7 +550,7 @@ export async function definirSequenciaDeBoasVindas(ligar: boolean): Promise<Resu
     if (error) throw new Error('Não foi possível gravar agora. Tente de novo.')
     revalidatePath('/newsletter')
     return { recado: ligar === true
-      ? 'Sequência ligada. Quem se inscrever a partir de agora recebe as quatro mensagens.'
+      ? 'Sequência ligada. Quem se inscrever a partir de agora recebe os dez e-mails.'
       : 'Sequência desligada. Nenhuma mensagem dela sai até ser ligada de novo.' }
   } catch (causa) {
     return { erro: causa instanceof Error ? causa.message : 'Não foi possível concluir.' }

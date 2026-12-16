@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'node:crypto'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { urlBase, urlDeSaida, urlDeSaidaEmUmClique } from '@/lib/newsletter/contexto'
+import { urlDeSaida, urlDeSaidaEmUmClique } from '@/lib/newsletter/contexto'
 import { emailDaSequencia } from '@/lib/newsletter/modelo'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
-import { mensagemDaSequencia, passoVencido, regiaoDoDdd, TOTAL_DE_PASSOS, type Regiao } from '@/lib/newsletter/sequencia'
+import { mensagemDaSequencia, passoVencido, ULTIMO_PASSO } from '@/lib/newsletter/sequencia'
 import { carregarVoluntarios, ehVoluntario } from '@/lib/newsletter/voluntarios'
 
 export const runtime = 'nodejs'
@@ -17,11 +17,12 @@ const TETO_POR_RODADA = 150
  * Rotina diária (vercel.json): a sequência de boas-vindas da newsletter (lib/newsletter/sequencia.ts).
  *
  * Para cada espaço com a sequência LIGADA, acha quem tem uma mensagem vencida e envia a próxima, uma por pessoa por
- * rodada. Protegida por CRON_SECRET, como as outras rotinas.
+ * rodada. Protegida por CRON_SECRET, como as outras rotinas. Quem vem da sequência antiga (passos 1 a 4) continua na
+ * nova sem receber de novo o que já leu: o módulo diz qual mensagem mandar e qual passo gravar (ponte).
  *
  * O passo é marcado ANTES de enviar, e a marca leva a regra junto (só grava se o passo ainda é o que foi lido): duas
- * rodadas que se cruzem não mandam a mesma mensagem duas vezes. Se o envio falhar, a marca volta e a pessoa entra na
- * rodada de amanhã.
+ * rodadas que se cruzem não mandam a mesma mensagem duas vezes. Se o envio falhar, a marca volta (o passo e a data do
+ * último envio, que conta no intervalo) e a pessoa entra na rodada de amanhã.
  *
  * Só recebe quem está 'confirmado': quem saiu da lista ou teve o endereço devolvido para de receber na hora, sem
  * ninguém mexer aqui.
@@ -30,9 +31,7 @@ const TETO_POR_RODADA = 150
  * voluntariado terá um fluxo próprio. A linha fica onde parou, sem envio. Se o cadastro de voluntários não puder ser
  * lido, o espaço fica sem envio nessa rodada: um dia de atraso custa menos que vender a um voluntário.
  *
- * A região que escolhe a versão é a que a pessoa respondeu ou, sem resposta, a do DDD do WhatsApp (regiaoDoDdd,
- * 14/12/2026). Calculada aqui a cada rodada, e não gravada: a resposta continua sendo a única coisa que a linha
- * guarda, e quem responder depois passa a valer na rodada seguinte.
+ * Desde 16/12/2026 a mensagem é a mesma para todos: a região não escolhe mais a versão.
  */
 export async function GET(request: Request) {
   const segredo = process.env.CRON_SECRET
@@ -52,8 +51,8 @@ export async function GET(request: Request) {
     const voluntarios = await carregarVoluntarios(admin, workspace_id)
     if (!voluntarios) { falhas++; continue }
     const { data: linhas } = await admin.from('newsletter_sequencia')
-      .select('inscrito_id, inicio, passo, regiao, newsletter_inscritos(email, estado, token_descadastro, whatsapp, origem)')
-      .eq('workspace_id', workspace_id).lt('passo', TOTAL_DE_PASSOS)
+      .select('inscrito_id, inicio, passo, enviado_em, newsletter_inscritos(email, estado, token_descadastro, whatsapp, origem)')
+      .eq('workspace_id', workspace_id).lt('passo', ULTIMO_PASSO)
       .order('inicio', { ascending: true }).limit(2000)
 
     for (const l of linhas ?? []) {
@@ -61,16 +60,15 @@ export async function GET(request: Request) {
       const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string | null; estado: string; token_descadastro: string; whatsapp: string | null; origem: string | null } | null
       // A sequência é de e-mail: quem entrou pelo WhatsApp, só com o número, não recebe esta.
       if (!inscrito || inscrito.estado !== 'confirmado' || !inscrito.email) continue
-      const passo = passoVencido({ inicio: l.inicio as string, passo: l.passo as number })
-      if (!passo) continue
+      const vencida = passoVencido({ inicio: l.inicio as string, passo: l.passo as number, enviadoEm: l.enviado_em as string | null })
+      if (!vencida) continue
       if (ehVoluntario(inscrito, voluntarios)) { voluntariosPulados++; continue }
       const token = inscrito.token_descadastro
-      const regiao = (l.regiao as Regiao | null) ?? regiaoDoDdd(inscrito.whatsapp)
-      const mensagem = mensagemDaSequencia(passo, { regiao, urlDaRegiao: `${urlBase()}/newsletter/regiao?t=${token}` })
+      const mensagem = mensagemDaSequencia(vencida.passo)
       if (!mensagem) continue
 
       const { data: marcado } = await admin.from('newsletter_sequencia')
-        .update({ passo, enviado_em: new Date().toISOString() })
+        .update({ passo: vencida.gravar, enviado_em: new Date().toISOString() })
         .eq('inscrito_id', l.inscrito_id).eq('passo', l.passo).select('inscrito_id').maybeSingle()
       if (!marcado) continue
 
@@ -81,7 +79,7 @@ export async function GET(request: Request) {
       } catch (causa) {
         falhas++
         console.error('[newsletter] mensagem da sequência não saiu:', semChave(causa instanceof Error ? causa.message : String(causa)))
-        await admin.from('newsletter_sequencia').update({ passo: l.passo }).eq('inscrito_id', l.inscrito_id).eq('passo', passo)
+        await admin.from('newsletter_sequencia').update({ passo: l.passo, enviado_em: l.enviado_em }).eq('inscrito_id', l.inscrito_id).eq('passo', vencida.gravar)
       }
     }
   }

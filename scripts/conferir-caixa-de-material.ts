@@ -267,7 +267,7 @@ ok([msgDireto.html, msgDireto.texto].every((t) => t.includes('Como você autoriz
   'entrada direta: a mensagem diz que as notícias passam a chegar e como sair, e não fala em confirmar (HTML e texto)')
 ok(msgDireto.html.includes('Sair da lista') && msgDireto.texto.includes(`Sair da lista: ${urlDeSaida}`), 'entrada direta: leva o link de saída')
 const boasVindas = emailDeBoasVindas({ nome: 'Maria <b>Silva</b>', urlDeSaida })
-ok(boasVindas.assunto.includes('está feita') && boasVindas.html.includes('Olá, Maria!') && !boasVindas.html.includes('<b>Silva'), 'boas-vindas: assunto diz que a inscrição está feita, e o nome entra escapado, só o primeiro')
+ok(boasVindas.assunto === 'Inscrição feita: salve estes números' && boasVindas.html.includes('Olá, Maria!') && !boasVindas.html.includes('<b>Silva'), 'boas-vindas: assunto diz que a inscrição está feita e pede para salvar os números (16/12/2026), e o nome entra escapado, só o primeiro')
 ok([boasVindas.html, boasVindas.texto].every((t) => t.includes(t === boasVindas.html ? escapado(urlDeSaida) : urlDeSaida) && !t.includes('newsletter/confirmar') && !/[Cc]onfirme|Falta um passo/.test(t)),
   'boas-vindas: tem o link de saída no corpo e não pede confirmação nenhuma (HTML e texto)')
 ok(emailDeBoasVindas({ nome: '', urlDeSaida }).html.includes('Olá!'), 'boas-vindas sem nome: "Olá!"')
@@ -277,8 +277,8 @@ ok(boasVindas.html.includes(`href="${escapado(urlDeDoar)}"`) && boasVindas.html.
   'boas-vindas: o botão "Quero doar" leva à página de doação com a UTM das boas-vindas (HTML e texto)')
 ok([boasVindas.html, boasVindas.texto].every((t) => t.includes('a partir de R$ 5, uma vez só ou todo mês') && t.includes('A newsletter é gratuita')),
   'boas-vindas: diz que a newsletter é gratuita e que dá para doar a partir de R$ 5, uma vez só ou todo mês (HTML e texto)')
-ok([boasVindas.assunto, boasVindas.html, boasVindas.texto].every((t) => !t.includes('Cruz Vermelha RJ') && !t.includes('Cruz Vermelha do Rio')) && boasVindas.assunto.includes('Cruz Vermelha Brasileira Rio de Janeiro'),
-  'boas-vindas: o nome é sempre o completo, no assunto e no corpo')
+ok([boasVindas.assunto, boasVindas.html, boasVindas.texto].every((t) => !t.includes('Cruz Vermelha RJ') && !t.includes('Cruz Vermelha do Rio')) && [boasVindas.html, boasVindas.texto].every((t) => t.includes('Cruz Vermelha Brasileira Rio de Janeiro')),
+  'boas-vindas: o nome é sempre o completo, no corpo e no texto; o assunto curto não usa abreviação')
 // As fotos: JPG servidos pelo Palácio, cada um com texto alternativo, e todos existem em public/images/email.
 const fotosDoEmail = [...boasVindas.html.matchAll(/<img src="https:\/\/palacio\.cruzvermelhariodejaneiro\.org\/images\/email\/([^"]+)"[^>]*alt="([^"]*)"/g)]
 ok(fotosDoEmail.length === 5 && fotosDoEmail.every(([, arquivo, alt]) => arquivo.endsWith('.jpg') && alt.length > 20 && existsSync(join(process.cwd(), 'public/images/email', arquivo))),
