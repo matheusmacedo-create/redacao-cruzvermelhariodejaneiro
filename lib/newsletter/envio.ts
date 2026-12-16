@@ -4,6 +4,7 @@ import { emailDaNewsletter } from '@/lib/newsletter/modelo'
 import { urlDeSaida, urlDeSaidaEmUmClique } from '@/lib/newsletter/contexto'
 import { enviarLote, emLotes, emailConfigurado, semChave, type Mensagem } from '@/lib/newsletter/resend'
 import { problemaDeLinkPerigoso } from '@/lib/apis-publicas/servidor'
+import { carregarVoluntarios, ehVoluntario } from '@/lib/newsletter/voluntarios'
 
 /**
  * A remessa de uma edição para a lista.
@@ -33,21 +34,32 @@ export type ResultadoDaRemessa = {
   erro?: string
 }
 
-type Inscrito = { email: string; nome: string; token_descadastro: string }
+type Inscrito = { email: string; nome: string; token_descadastro: string; origem: string | null; whatsapp: string | null }
 
-/** Quem está confirmado — o único estado que recebe newsletter — e tem e-mail (quem entrou pelo WhatsApp tem só o número). */
-export async function destinatarios(workspaceId: string): Promise<Inscrito[]> {
+/**
+ * Quem está confirmado — o único estado que recebe newsletter — e tem e-mail (quem entrou pelo WhatsApp tem só o
+ * número), menos os voluntários (lib/newsletter/voluntarios.ts, 16/12/2026), que ficam fora de toda a newsletter.
+ * `voluntarios` diz quantos ficaram de fora. Se o cadastro de voluntários não puder ser lido, recusa: mandar a
+ * edição a quem saiu dela não tem volta.
+ */
+export async function destinatarios(workspaceId: string): Promise<{ lista: Inscrito[]; voluntarios: number }> {
   const admin = createAdminClient()
-  const { data, error } = await admin
-    .from('newsletter_inscritos')
-    .select('email, nome, token_descadastro')
-    .eq('workspace_id', workspaceId)
-    .eq('estado', 'confirmado')
-    .not('email', 'is', null)
-    .order('created_at', { ascending: true })
-    .limit(TETO_DE_DESTINATARIOS + 1)
+  const [{ data, error }, cadastro] = await Promise.all([
+    admin
+      .from('newsletter_inscritos')
+      .select('email, nome, token_descadastro, origem, whatsapp')
+      .eq('workspace_id', workspaceId)
+      .eq('estado', 'confirmado')
+      .not('email', 'is', null)
+      .order('created_at', { ascending: true })
+      .limit(TETO_DE_DESTINATARIOS + 1),
+    carregarVoluntarios(admin, workspaceId),
+  ])
   if (error) throw new Error(`Não foi possível ler a lista: ${error.message}`)
-  return (data ?? []) as Inscrito[]
+  if (!cadastro) throw new Error('Não foi possível ler o cadastro de voluntários, que fica fora das edições. Tente de novo em alguns minutos.')
+  const todos = (data ?? []) as Inscrito[]
+  const lista = todos.filter((i) => !ehVoluntario(i, cadastro))
+  return { lista, voluntarios: todos.length - lista.length }
 }
 
 export type Edicao = {
@@ -110,7 +122,7 @@ export async function enviarEdicao(
 
   let lista: Inscrito[]
   try {
-    lista = await destinatarios(workspaceId)
+    lista = (await destinatarios(workspaceId)).lista
   } catch (causa) {
     return { enviados: 0, destinatarios: 0, agendada: false, erro: semChave(causa instanceof Error ? causa.message : String(causa)) }
   }

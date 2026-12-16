@@ -12,6 +12,7 @@ import { materialPorId, urlDaListaDaFamilia } from '@/lib/newsletter/materiais'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
 import { decidirInscricao, LIMITE_POR_IP, HORAS_ENTRE_ENTREGAS, type InscritoExistente } from '@/lib/newsletter/decisao'
 import { origemDaVisita } from '@/lib/newsletter/origem-da-visita'
+import { carregarVoluntarios, ehVoluntario, listaDeVoluntarios } from '@/lib/newsletter/voluntarios'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -378,6 +379,14 @@ export async function POST(request: NextRequest) {
   if (error || !gravado) {
     console.error('[newsletter] falha ao gravar a inscrição:', error?.message)
     return responder(false, 'Não foi possível concluir a inscrição agora. Tente mais tarde.', 500)
+  }
+
+  // Voluntário fica fora de toda a newsletter (lib/newsletter/voluntarios.ts, 16/12/2026): não recebe as boas-vindas
+  // nem entra na sequência; o voluntariado vai ter um fluxo próprio. A inscrição e o aceite ficam gravados, e o
+  // material pedido numa matéria ainda vai, porque foi pedido. Sem conseguir ler o cadastro, vale só a origem.
+  if (!material) {
+    const cadastro = await carregarVoluntarios(admin, espaco.id)
+    if (ehVoluntario({ origem: linha.origem, email, whatsapp }, cadastro ?? listaDeVoluntarios([]))) return responder(true, recado)
   }
 
   // Sequência de boas-vindas (lib/newsletter/sequencia.ts): quem acabou de entrar na lista entra nela, se estiver

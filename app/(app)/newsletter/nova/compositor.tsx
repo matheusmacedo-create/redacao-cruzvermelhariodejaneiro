@@ -29,8 +29,10 @@ const CAMPO = 'w-full rounded-lg border border-border bg-background px-3.5 text-
 
 type Aviso = { tom: 'ok' | 'erro'; texto: string }
 
-export function Compositor({ destinatarios, teto, remetente, envioConfigurado, podeEnviar, emailDeQuemEscreve }: {
+export function Compositor({ destinatarios, voluntarios, teto, remetente, envioConfigurado, podeEnviar, emailDeQuemEscreve }: {
   destinatarios: number
+  /** Voluntários confirmados que ficam de fora da edição (lib/newsletter/voluntarios.ts). */
+  voluntarios: number
   teto: number
   remetente: string
   envioConfigurado: boolean
@@ -144,7 +146,7 @@ export function Compositor({ destinatarios, teto, remetente, envioConfigurado, p
     <div className="space-y-5 pb-4">
       {/* Para quem e de onde: o que a pessoa precisa saber antes de escrever. */}
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-xl bg-muted px-4 py-3 text-sm">
-        <p><span className="text-muted-foreground">Vai para </span><strong>{destinatarios} pessoa{destinatarios === 1 ? '' : 's'}</strong><span className="text-muted-foreground"> da lista</span></p>
+        <p><span className="text-muted-foreground">Vai para </span><strong>{destinatarios} pessoa{destinatarios === 1 ? '' : 's'}</strong><span className="text-muted-foreground"> da lista{voluntarios > 0 && `, sem ${voluntarios === 1 ? 'o voluntário' : `os ${voluntarios} voluntários`}`}</span></p>
         <p className="min-w-0 break-words text-muted-foreground">Sai de {remetente}</p>
       </div>
 

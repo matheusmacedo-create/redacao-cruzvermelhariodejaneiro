@@ -19,6 +19,9 @@
  *     pergunta. Quem não tem nenhum dos dois recebe a versão de fora, com uma linha para quem é do Rio: mandar o
  *     curso presencial a quem mora no Acre ensina a pessoa a ignorar as próximas.
  *
+ * Voluntário não recebe esta sequência (16/12/2026), como não recebe nada da newsletter: o voluntariado terá um fluxo
+ * próprio. Quem é voluntário, e como se reconhece, está em lib/newsletter/voluntarios.ts; a rotina pula essas pessoas.
+ *
  * Módulo puro: a rotina (app/api/newsletter/sequencia) só decide quem recebe o quê e envia. Conferido em
  * scripts/conferir-newsletter-sequencia.ts.
  */
@@ -235,7 +238,7 @@ export function rodadaSeguinte(instante: number): number {
 export type NoFunil = { inicio: string; passo: number; enviado_em: string | null; regiao: Regiao | null; regiaoPeloDdd?: Regiao | null }
 
 export type EtapaNoFunil = {
-  /** fora: não entrou na sequência. fila: entrou, nada saiu ainda. andamento: recebeu parte. concluiu: recebeu as 4. parada: não recebe mais (saiu da lista ou endereço inválido). */
+  /** fora: não entrou na sequência (ou é voluntário e nada saiu). fila: entrou, nada saiu ainda. andamento: recebeu parte. concluiu: recebeu as 4. parada: não recebe mais (saiu da lista, endereço inválido ou é voluntário). */
   tipo: 'fora' | 'fila' | 'andamento' | 'concluiu' | 'parada'
   /** Quantas mensagens já saíram (0 a 4). */
   recebidas: number
@@ -260,6 +263,8 @@ export function etapaNoFunil(dados: {
   ligada: boolean
   /** A inscrição é anterior ao dia em que a sequência foi ligada (ou ela nunca foi). */
   entrouAntes: boolean
+  /** É voluntário (lib/newsletter/voluntarios.ts, 16/12/2026): a rotina não manda a sequência, que leva à venda. */
+  voluntario?: boolean
 }): EtapaNoFunil {
   const { funil, estado, ligada } = dados
   const ddd = funil?.regiaoPeloDdd ?? null
@@ -269,12 +274,18 @@ export function etapaNoFunil(dados: {
   // Sem linha, ou com a linha que a página da pergunta cria para quem respondeu sem estar na sequência (passo 4,
   // nenhum envio): a pessoa não recebe as mensagens automáticas.
   if (!funil || (recebidas >= TOTAL_DE_PASSOS && !funil.enviado_em)) {
-    const detalhe = dados.entrouAntes ? 'Entrou antes de a sequência ser ligada' : 'Não recebe as mensagens automáticas'
+    const detalhe = dados.voluntario ? 'Voluntário: terá um fluxo próprio'
+      : dados.entrouAntes ? 'Entrou antes de a sequência ser ligada' : 'Não recebe as mensagens automáticas'
     return { tipo: 'fora', recebidas: 0, rotulo: 'Fora da sequência', detalhe, proximaEm: null, regiao }
   }
   const regiaoDita = recebidas >= 1 && !regiao ? 'Não respondeu onde mora' : regiao
   if (recebidas >= TOTAL_DE_PASSOS) {
     return { tipo: 'concluiu', recebidas, rotulo: `Concluiu: ${TOTAL_DE_PASSOS} de ${TOTAL_DE_PASSOS}`, detalhe: '', proximaEm: null, regiao: regiaoDita }
+  }
+  // Voluntário que ainda não recebeu nada não está na fila: está fora. Quem já recebeu parte parou ali.
+  if (dados.voluntario) {
+    if (recebidas === 0) return { tipo: 'fora', recebidas: 0, rotulo: 'Fora da sequência', detalhe: 'Voluntário: terá um fluxo próprio', proximaEm: null, regiao }
+    return { tipo: 'parada', recebidas, rotulo: `Recebeu ${recebidas} de ${TOTAL_DE_PASSOS}`, detalhe: 'Parada: voluntário, terá um fluxo próprio', proximaEm: null, regiao: regiaoDita }
   }
   const rotulo = recebidas === 0 ? 'Na fila' : `Recebeu ${recebidas} de ${TOTAL_DE_PASSOS}`
   if (estado !== 'confirmado') {
