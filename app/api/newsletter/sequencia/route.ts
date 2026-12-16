@@ -4,6 +4,7 @@ import { urlBase, urlDeSaida, urlDeSaidaEmUmClique } from '@/lib/newsletter/cont
 import { emailDaSequencia } from '@/lib/newsletter/modelo'
 import { enviarEmail, emailConfigurado, semChave } from '@/lib/newsletter/resend'
 import { mensagemDaSequencia, passoVencido, regiaoDoDdd, TOTAL_DE_PASSOS, type Regiao } from '@/lib/newsletter/sequencia'
+import { carregarVoluntarios, ehVoluntario } from '@/lib/newsletter/voluntarios'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -25,6 +26,10 @@ const TETO_POR_RODADA = 150
  * Só recebe quem está 'confirmado': quem saiu da lista ou teve o endereço devolvido para de receber na hora, sem
  * ninguém mexer aqui.
  *
+ * Voluntário não recebe (lib/newsletter/voluntarios.ts, 16/12/2026): a sequência leva a curso pago e a doação, e o
+ * voluntariado terá um fluxo próprio. A linha fica onde parou, sem envio. Se o cadastro de voluntários não puder ser
+ * lido, o espaço fica sem envio nessa rodada: um dia de atraso custa menos que vender a um voluntário.
+ *
  * A região que escolhe a versão é a que a pessoa respondeu ou, sem resposta, a do DDD do WhatsApp (regiaoDoDdd,
  * 14/12/2026). Calculada aqui a cada rodada, e não gravada: a resposta continua sendo a única coisa que a linha
  * guarda, e quem responder depois passa a valer na rodada seguinte.
@@ -42,19 +47,23 @@ export async function GET(request: Request) {
   if (error) return Response.json({ erro: 'Falha ao ler os ajustes da newsletter.' }, { status: 500 })
 
   let enviados = 0, falhas = 0
+  let voluntariosPulados = 0
   for (const { workspace_id } of ligados ?? []) {
+    const voluntarios = await carregarVoluntarios(admin, workspace_id)
+    if (!voluntarios) { falhas++; continue }
     const { data: linhas } = await admin.from('newsletter_sequencia')
-      .select('inscrito_id, inicio, passo, regiao, newsletter_inscritos(email, estado, token_descadastro, whatsapp)')
+      .select('inscrito_id, inicio, passo, regiao, newsletter_inscritos(email, estado, token_descadastro, whatsapp, origem)')
       .eq('workspace_id', workspace_id).lt('passo', TOTAL_DE_PASSOS)
       .order('inicio', { ascending: true }).limit(2000)
 
     for (const l of linhas ?? []) {
       if (enviados >= TETO_POR_RODADA) break
-      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string | null; estado: string; token_descadastro: string; whatsapp: string | null } | null
+      const inscrito = (Array.isArray(l.newsletter_inscritos) ? l.newsletter_inscritos[0] : l.newsletter_inscritos) as { email: string | null; estado: string; token_descadastro: string; whatsapp: string | null; origem: string | null } | null
       // A sequência é de e-mail: quem entrou pelo WhatsApp, só com o número, não recebe esta.
       if (!inscrito || inscrito.estado !== 'confirmado' || !inscrito.email) continue
       const passo = passoVencido({ inicio: l.inicio as string, passo: l.passo as number })
       if (!passo) continue
+      if (ehVoluntario(inscrito, voluntarios)) { voluntariosPulados++; continue }
       const token = inscrito.token_descadastro
       const regiao = (l.regiao as Regiao | null) ?? regiaoDoDdd(inscrito.whatsapp)
       const mensagem = mensagemDaSequencia(passo, { regiao, urlDaRegiao: `${urlBase()}/newsletter/regiao?t=${token}` })
@@ -76,5 +85,5 @@ export async function GET(request: Request) {
       }
     }
   }
-  return Response.json({ ok: true, espacos: ligados?.length ?? 0, enviados, falhas })
+  return Response.json({ ok: true, espacos: ligados?.length ?? 0, enviados, falhas, voluntariosPulados })
 }

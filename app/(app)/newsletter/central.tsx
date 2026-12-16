@@ -32,6 +32,8 @@ export type Inscrito = {
   whatsapp?: string | null
   /** A linha da sequência de boas-vindas, quando a pessoa entrou nela. */
   funil?: NoFunil | null
+  /** É voluntário (lib/newsletter/voluntarios.ts): fica fora da sequência, que leva à venda. */
+  voluntario?: boolean
 }
 
 /** O número como se lê: (21) 98765-4321. O que não estiver no formato gravado aparece como veio. */
@@ -56,7 +58,7 @@ export type Edicao = {
 
 type Contagens = { total: number; confirmados: number; pendentes: number; descadastrados: number; invalidos: number; comWhatsapp: number }
 type Mes = { chave: string; rotulo: string; quantos: number }
-type Sequencia = { ligada: boolean; ligadaEm: string | null; agora: string; emAndamento: number; doRio: number; deFora: number; podeLigar: boolean }
+type Sequencia = { ligada: boolean; ligadaEm: string | null; agora: string; emAndamento: number; doRio: number; deFora: number; voluntarios: number; podeLigar: boolean }
 
 /**
  * O tom de cada situação.
@@ -485,10 +487,11 @@ function SequenciaDeBoasVindas({ sequencia, executar, processando }: {
             </span>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Quatro mensagens curtas que saem sozinhas nos 14 dias depois da inscrição. Quem é do estado do Rio recebe o convite para os cursos e o voluntariado; quem não é recebe os guias e o convite para doar. A região vem do DDD do WhatsApp; só quem não deixou o celular recebe, na primeira mensagem, a pergunta se mora no estado do Rio. Só entra quem se inscrever depois de ligar.
+            Quatro mensagens curtas que saem sozinhas nos 14 dias depois da inscrição. Quem é do estado do Rio recebe o convite para os cursos e o voluntariado; quem não é recebe os guias e o convite para doar. A região vem do DDD do WhatsApp; só quem não deixou o celular recebe, na primeira mensagem, a pergunta se mora no estado do Rio. Só entra quem se inscrever depois de ligar. Voluntário não recebe: ela leva a curso pago e a doação, e o voluntariado terá um fluxo próprio.
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
             {sequencia.emAndamento === 1 ? '1 pessoa recebendo' : `${sequencia.emAndamento} pessoas recebendo`} · {sequencia.doRio} do estado do Rio · {sequencia.deFora} de fora
+            {sequencia.voluntarios > 0 && ` · ${sequencia.voluntarios === 1 ? '1 voluntário, que não recebe' : `${sequencia.voluntarios} voluntários, que não recebem`}`}
           </p>
         </div>
         {sequencia.podeLigar && (
@@ -901,6 +904,7 @@ function EtapaDoFunil({ inscrito, sequencia, compacta }: { inscrito: Inscrito; s
     estado: inscrito.estado,
     ligada: sequencia.ligada,
     entrouAntes: ligadaEm === null || new Date(inscrito.created_at).getTime() < ligadaEm,
+    voluntario: inscrito.voluntario,
   })
   const proxima = etapa.proximaEm
     ? (new Date(etapa.proximaEm).getTime() <= new Date(sequencia.agora).getTime() ? `${etapa.detalhe}: sai no próximo envio` : `${etapa.detalhe} em ${diaEHora(etapa.proximaEm)}`)

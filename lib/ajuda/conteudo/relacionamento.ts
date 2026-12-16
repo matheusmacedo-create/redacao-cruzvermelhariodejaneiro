@@ -56,7 +56,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se é do estado do Rio, pela resposta ou pelo DDD do WhatsApp), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve, e o “WhatsApp da newsletter”, o número só dela; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se é do estado do Rio, pela resposta ou pelo DDD do WhatsApp), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve (menos para voluntários), e o “WhatsApp da newsletter”, o número só dela; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
@@ -187,6 +187,12 @@ const NEWSLETTER: GuiaDaArea = {
       pergunta: 'A pessoa precisa confirmar o e-mail para entrar na lista?',
       resposta: 'Não. Quem deixa o e-mail no site e marca a autorização entra na lista na hora, e o texto que ela aceitou fica guardado. A primeira mensagem é a de boas-vindas (ou o material que ela pediu), e toda mensagem leva o link “Sair da lista”. Endereço que não existe sai sozinho: quando a mensagem volta, ele passa para “Inválidos”.',
       termos: ['dupla confirmação', 'double opt-in', 'consentimento', 'lgpd', 'convite', 'confirmar'],
+    },
+    {
+      id: 'voluntario-fora-da-sequencia',
+      pergunta: 'Por que um voluntário aparece “Fora da sequência”?',
+      resposta: 'A sequência de boas-vindas leva aos cursos pagos e à doação, e o voluntariado vai ter mensagens próprias. Por isso ela não sai para voluntários: quem se inscreveu pelo cadastro de voluntário do site e quem está em “Voluntários” com o mesmo e-mail ou o mesmo celular.\n\nQuem já tinha recebido parte das mensagens aparece como “Recebeu 2 de 4”, por exemplo, e para ali. As edições da newsletter continuam chegando normalmente.',
+      termos: ['voluntário', 'voluntariado', 'sequência', 'fora da sequência', 'parada', 'venda', 'doação', 'cursos'],
     },
     {
       id: 'lista-nao-cresce',
