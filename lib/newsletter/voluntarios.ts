@@ -2,11 +2,12 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { todasAsLinhas } from '@/lib/supabase/paginar'
 
 /**
- * Voluntários ficam fora da venda da newsletter (16/12/2026).
+ * Voluntários ficam fora de toda a newsletter (16/12/2026).
  *
- * A newsletter é também uma esteira de venda: a sequência de boas-vindas, e depois a esteira e o disparo do WhatsApp,
- * levam a doação e a curso pago. Quem é voluntário não entra nisso: vai ter um fluxo próprio, ainda a desenhar.
- * Continua recebendo as edições (as notícias), que não vendem nada.
+ * Primeiro saíram da venda (a sequência de boas-vindas, a esteira e o disparo do WhatsApp levam a doação e a curso
+ * pago). No mesmo dia, para economizar, saíram de tudo: não recebem as boas-vindas, a sequência nem as edições, e
+ * ficarão fora do disparo do WhatsApp. O voluntariado vai ter um fluxo próprio, ainda a desenhar. A inscrição e o
+ * aceite continuam gravados: é a base desse fluxo. Só o material pedido numa matéria ainda chega, porque foi pedido.
  *
  * Voluntário é quem:
  *  1. entrou na lista pelo cadastro de voluntário do site (origem 'voluntariado'); ou

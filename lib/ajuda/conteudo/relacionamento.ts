@@ -179,7 +179,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       id: 'situacoes',
       pergunta: 'O que quer dizer cada situação da lista?',
-      resposta: '“Confirmado”: a pessoa está na lista, e só quem está assim recebe as edições. “Aguardando confirmação”: inscrição antiga, de quando era preciso clicar num convite; na linha dela, “Reenviar” manda o convite de novo.\n\n“Saiu da lista”: pediu para não receber mais. “Endereço inválido”: o endereço devolveu a mensagem.',
+      resposta: '“Confirmado”: a pessoa está na lista, e só quem está assim recebe as edições (menos os voluntários, que por enquanto não recebem nada da newsletter). “Aguardando confirmação”: inscrição antiga, de quando era preciso clicar num convite; na linha dela, “Reenviar” manda o convite de novo.\n\n“Saiu da lista”: pediu para não receber mais. “Endereço inválido”: o endereço devolveu a mensagem.',
       termos: ['status', 'confirmado', 'pendente', 'descadastrado', 'inválido', 'aguardando'],
     },
     {
@@ -190,9 +190,9 @@ const NEWSLETTER: GuiaDaArea = {
     },
     {
       id: 'voluntario-fora-da-sequencia',
-      pergunta: 'Por que um voluntário aparece “Fora da sequência”?',
-      resposta: 'A sequência de boas-vindas leva aos cursos pagos e à doação, e o voluntariado vai ter mensagens próprias. Por isso ela não sai para voluntários: quem se inscreveu pelo cadastro de voluntário do site e quem está em “Voluntários” com o mesmo e-mail ou o mesmo celular.\n\nQuem já tinha recebido parte das mensagens aparece como “Recebeu 2 de 4”, por exemplo, e para ali. As edições da newsletter continuam chegando normalmente.',
-      termos: ['voluntário', 'voluntariado', 'sequência', 'fora da sequência', 'parada', 'venda', 'doação', 'cursos'],
+      pergunta: 'Por que um voluntário não recebe a newsletter?',
+      resposta: 'Desde 16/12/2026, voluntário não recebe nada da newsletter: nem a mensagem de boas-vindas, nem a sequência, nem as edições. O voluntariado vai ter mensagens próprias. Conta como voluntário quem se inscreveu pelo cadastro de voluntário do site e quem está em “Voluntários” com o mesmo e-mail ou o mesmo celular. A inscrição continua na lista, e o material pedido numa matéria ainda chega.\n\nNa lista, quem já tinha recebido parte da sequência aparece como “Recebeu 2 de 4”, por exemplo, e para ali; quem não tinha recebido nada aparece “Fora da sequência”. Em “Nova edição”, a contagem de quem recebe já vem sem os voluntários.',
+      termos: ['voluntário', 'voluntariado', 'sequência', 'fora da sequência', 'parada', 'edição', 'boas-vindas', 'não recebe'],
     },
     {
       id: 'lista-nao-cresce',

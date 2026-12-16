@@ -487,7 +487,7 @@ function SequenciaDeBoasVindas({ sequencia, executar, processando }: {
             </span>
           </div>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            Quatro mensagens curtas que saem sozinhas nos 14 dias depois da inscrição. Quem é do estado do Rio recebe o convite para os cursos e o voluntariado; quem não é recebe os guias e o convite para doar. A região vem do DDD do WhatsApp; só quem não deixou o celular recebe, na primeira mensagem, a pergunta se mora no estado do Rio. Só entra quem se inscrever depois de ligar. Voluntário não recebe: ela leva a curso pago e a doação, e o voluntariado terá um fluxo próprio.
+            Quatro mensagens curtas que saem sozinhas nos 14 dias depois da inscrição. Quem é do estado do Rio recebe o convite para os cursos e o voluntariado; quem não é recebe os guias e o convite para doar. A região vem do DDD do WhatsApp; só quem não deixou o celular recebe, na primeira mensagem, a pergunta se mora no estado do Rio. Só entra quem se inscrever depois de ligar. Voluntário não recebe, como não recebe nada da newsletter: o voluntariado terá um fluxo próprio.
           </p>
           <p className="mt-2 text-sm text-muted-foreground">
             {sequencia.emAndamento === 1 ? '1 pessoa recebendo' : `${sequencia.emAndamento} pessoas recebendo`} · {sequencia.doRio} do estado do Rio · {sequencia.deFora} de fora

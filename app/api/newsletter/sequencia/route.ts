@@ -26,7 +26,7 @@ const TETO_POR_RODADA = 150
  * Só recebe quem está 'confirmado': quem saiu da lista ou teve o endereço devolvido para de receber na hora, sem
  * ninguém mexer aqui.
  *
- * Voluntário não recebe (lib/newsletter/voluntarios.ts, 16/12/2026): a sequência leva a curso pago e a doação, e o
+ * Voluntário não recebe (lib/newsletter/voluntarios.ts, 16/12/2026): fica fora de toda a newsletter, e o
  * voluntariado terá um fluxo próprio. A linha fica onde parou, sem envio. Se o cadastro de voluntários não puder ser
  * lido, o espaço fica sem envio nessa rodada: um dia de atraso custa menos que vender a um voluntário.
  *

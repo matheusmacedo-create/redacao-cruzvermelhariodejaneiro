@@ -19,7 +19,7 @@
  *     pergunta. Quem não tem nenhum dos dois recebe a versão de fora, com uma linha para quem é do Rio: mandar o
  *     curso presencial a quem mora no Acre ensina a pessoa a ignorar as próximas.
  *
- * Voluntário não recebe esta sequência (16/12/2026): ela leva a curso pago e a doação, e o voluntariado terá um fluxo
+ * Voluntário não recebe esta sequência (16/12/2026), como não recebe nada da newsletter: o voluntariado terá um fluxo
  * próprio. Quem é voluntário, e como se reconhece, está em lib/newsletter/voluntarios.ts; a rotina pula essas pessoas.
  *
  * Módulo puro: a rotina (app/api/newsletter/sequencia) só decide quem recebe o quê e envia. Conferido em
