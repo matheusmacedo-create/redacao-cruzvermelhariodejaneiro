@@ -1597,13 +1597,18 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
   {
     const socorro = ['socorro', 'SOCORRO!!!', 'socorro, me ajuda', 'preciso de socorro aqui na sede', 'Emergência!', 'é uma emergência, venham rápido', 'meu pai desmaiou',
       'ele não está respirando', 'a criança parou de respirar', 'minha filha engasgou com uma bala', 'tá tendo uma convulsão aqui', 'está sangrando muito',
-      'tem uma criança afogada na piscina', 'a casa está pegando fogo', 'acidente agora na avenida, tem ferido', 'estou sendo assaltado', 'meu filho engoliu remédio']
+      'tem uma criança afogada na piscina', 'a casa está pegando fogo', 'acidente agora na avenida, tem ferido', 'estou sendo assaltado', 'meu filho engoliu remédio',
+      // Revisão do PR 465: o objeto em outra frase, o vídeo do que acontece e o alarme tocando não apagam o pedido.
+      'meu filho engasgou com o pão, liga pra ele no celular', 'ele não consegue respirar, vou mandar um vídeo', 'minha mãe desmaiou, te mando um vídeo',
+      'o alarme de incêndio está tocando no 3º andar', 'o alarme de incêndio disparou e tem fumaça', 'meu filho engasgou com papel']
     for (const t of socorro) igual(lerEmergencia(t), 'socorro', `emergência: "${t}"`)
     for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
     const rotina = ['Maria do Socorro da Silva', 'Nossa Senhora do Perpétuo Socorro', 'curso de primeiros socorros', 'quero fazer o curso de emergência',
       'qual o telefone de emergência da sede?', 'contato de emergência: minha mãe', 'a saída de emergência está trancada', 'chamado: extintor de incêndio vencido no 2º andar',
       'a impressora engasgou de novo', 'estou afogado em trabalho hoje', 'vou morrer de calor nessa sala', 'post sobre criança engasgada para a campanha do desengasgo',
-      'matéria do simulado de incêndio', 'legenda: ela desmaiou durante o treinamento de 2019', 'plano de emergência da filial', 'urgente: preciso do relatório', 'bom dia', '']
+      'matéria do simulado de incêndio', 'legenda: ela desmaiou durante o treinamento de 2019', 'plano de emergência da filial', 'urgente: preciso do relatório', 'bom dia', '',
+      'qual o telefone da emergência?', 'cadê o kit da emergência?', 'o alarme de incêndio precisa de manutenção', 'o motor do carro engasgou na subida',
+      'vídeo sobre como ajudar quem não consegue respirar', 'roteiro do vídeo: a pessoa não consegue respirar', 'o alarme de incêndio está tocando, é o simulado', 'o alarme de incêndio disparou sem motivo']
     for (const t of rotina) igual(lerEmergencia(t), null, `não é emergência: "${t}"`)
     for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
     contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')

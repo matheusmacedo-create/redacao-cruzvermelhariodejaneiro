@@ -45,14 +45,20 @@ const FORTES: RegExp[] = [
 ]
 
 /** As coisas que também "engasgam" ("a impressora engasgou o papel"). */
-const OBJETOS = /\b(impressora|impressoras|papel|maquina|motor|carro|computador|sistema|site|servidor|tela|celular|aplicativo|app|planilha|internet|wifi|scanner|copiadora)\b/
+const OBJETOS = '(impressora|impressoras|papel|maquina|motor|carro|computador|sistema|site|servidor|tela|celular|aplicativo|app|planilha|internet|wifi|scanner|copiadora)'
+
+/**
+ * O objeto colado ao verbo: antes dele ("a impressora tá engasgando") ou como objeto direto ("engasgou o papel"). Em
+ * outro ponto da mensagem não conta: "engasgou com o pão, liga no celular" é socorro, e "engasgou com papel" também.
+ */
+const ENGASGO_DE_OBJETO = new RegExp(`\\b${OBJETOS}( \\S+){0,2} engasg|\\bengasg\\w* (o|a|os|as) ${OBJETOS}\\b`)
 
 /** Os relatos de emergência, em mensagem de até PALAVRAS_DO_PEDIDO palavras; `menos`: quando o mesmo verbo não é socorro. */
 const RELATOS: { r: RegExp; menos?: RegExp }[] = [
   { r: /\bdesmai(ou|ado|ada|ando)\b/ },
   { r: /\b(desacordad[oa]|inconscient[e]?)\b/ },
   { r: /\b(infart(ando|ou)|tendo um infarto|ataque cardiaco)\b/ },
-  { r: /\bengasg(ou|ado|ada|ando)\b/, menos: OBJETOS },
+  { r: /\bengasg(ou|ado|ada|ando)\b/, menos: ENGASGO_DE_OBJETO },
   { r: /\bconvuls(ao|ionando|ionou)\b/ },
   { r: /\b(sangrando muito|muito sangue|hemorragia)\b/ },
   // "estou afogado em trabalho" é cansaço; "criança afogada na piscina", não.
@@ -72,14 +78,22 @@ const SOCORRO: RegExp[] = [
   /\b(me ajud\w*|ajud\w*|por favor) socorr+o+\b/,
 ]
 
-/** As mensagens sobre produzir conteúdo ("post sobre criança engasgada", "matéria do simulado de incêndio"). */
-const CONTEUDO = /\b(materia|materias|noticia|noticias|post|posts|legenda|arte|video|videos|reels|cartaz|folder|apostila|campanha|desengasgo|simulado|simulacao|palestra|roteiro|pauta|newsletter)\b/
+/**
+ * As mensagens sobre produzir conteúdo ("post sobre criança engasgada", "matéria do simulado de incêndio"). "Vídeo",
+ * "arte" e "notícia" sozinhos não bastam: quem pede socorro também diz "vou mandar um vídeo" ou "tenho uma notícia
+ * ruim". Eles só contam com o assunto ou o destino junto ("vídeo sobre…", "arte para o Instagram").
+ */
+const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|campanha|desengasgo|simulado|simulacao|palestra|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b/
 
 /** As expressões fixas com "emergência" que não são pedido de socorro. */
-const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de )?emergencias?\b/g
+const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de |da |do |das |dos |na |no |em |para |pra )?emergencias?\b/g
 
-/** As expressões fixas com "incêndio" que são equipamento, rotina ou chamado de manutenção ("extintor de incêndio vencido"). */
-const INCENDIO_FIXO = /\b(extintor|extintores|alarme|alarmes|brigada|brigadas|prevencao|combate|seguro|risco|riscos|rota|plano|porta|portas|sistema|sensor|sensores|detector|detectores|hidrante|hidrantes|treinamento) (de |contra |a )?incendios?\b/g
+/**
+ * As expressões fixas com "incêndio" que são equipamento, rotina ou chamado de manutenção ("extintor de incêndio
+ * vencido"). O alarme tocando fica: "o alarme de incêndio está tocando" é socorro; "disparou sem motivo" (ou à toa,
+ * por engano) é alarme falso, e o simulado sai pelo CONTEUDO.
+ */
+const INCENDIO_FIXO = /\b(extintor|extintores|alarme|alarmes|brigada|brigadas|prevencao|combate|seguro|risco|riscos|rota|plano|porta|portas|sistema|sensor|sensores|detector|detectores|hidrante|hidrantes|treinamento) (de |contra |a )?incendios?\b(?! (esta |ta |tah )?(tocando|disparou|disparad[oa]|disparando|apitando|soando)(?! (sem motivo|a toa|por engano|de novo sem)))/g
 
 const URGENCIA = /\b(agora|rapido|urgente|ajuda|socorro|por favor|pfv|pelo amor de deus|corre|correndo)\b/
 

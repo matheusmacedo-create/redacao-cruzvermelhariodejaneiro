@@ -186,18 +186,42 @@ export function encurtarParaFalar(texto: string, teto: number = TETO_DO_WHATSAPP
 
 const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
 
-/** O verbo do pedido, perto do "em áudio": "responde em áudio", "me explica isso por áudio", "pode mandar num áudio". */
-const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b(\s+\S+){0,6}?\s+(em|por|num|no|via|com) (um |uma )?(audio|mensagem de voz|voz)\b/
+/**
+ * O verbo do pedido, perto do "em áudio": "responde em áudio", "me explica isso por áudio", "pode mandar num áudio".
+ * O áudio seguido de "da/do/de/que" é um áudio que já existe ("fala no áudio da matéria"), não o pedido.
+ */
+const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b(\s+\S+){0,6}?\s+(em|por|num|numa|no|via|com um|com uma) (um |uma )?(audio|mensagem de voz|voz)\b(?! (da|do|de|das|dos|que)\b)/g
+
+/** "Manda um áudio", "pode me mandar um áudio", "grava um audiozinho". */
+const MANDA_UM_AUDIO = /\b(manda|mande|mandar|grava|grave|gravar|envia|envie|enviar)( me)? (um |uma )?(audio|audiozinho|mensagem de voz)\b(?! (da|do|de|das|dos|que)\b)/g
+
+const QUERO_OUVIR = /\b(quero|queria|prefiro|posso) ouvir\b/g
+
+/** O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir". */
+const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto))?( de)?( me| te| lhe)? $/
+
+/** Quem anuncia que vai mandar não está pedindo: "vou te mandar um áudio", "já vou responder em áudio". */
+const ANUNCIO_ANTES = /\b(vou|vamos|vai|vao|ja|acabei de|acabou de)( te| lhe| me| lhes)? $/
 
 /**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
- * por áudio", "manda um áudio", "quero ouvir". Falar DE áudio ("o áudio da matéria não toca", "recebi o áudio") não
- * conta. Quem chama decide o resto (a voz ligada, o assistente, o teto do dia).
+ * por áudio", "manda um áudio", "pode me mandar um áudio", "quero ouvir". Não contam: falar DE áudio ("o áudio da
+ * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio") e o anúncio de quem vai mandar
+ * ("vou te mandar um áudio"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
+ * resto (a voz ligada, o assistente, o teto do dia).
  */
 export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
-  const t = semAcento(String(texto ?? '').slice(0, 1000))
+  const t = semAcento(String(texto ?? '').slice(0, 4096))
   if (!t) return false
-  return PEDIDO_DE_AUDIO.test(t) || /\b(manda|mande|grava|grave|envia|envie) (um |uma )?(audio|audiozinho|mensagem de voz)\b/.test(t) || /\b(quero|queria|prefiro|posso) ouvir\b/.test(t)
+  for (const padrao of [PEDIDO_DE_AUDIO, MANDA_UM_AUDIO, QUERO_OUVIR]) {
+    for (const m of t.matchAll(padrao)) {
+      const antes = t.slice(0, m.index)
+      if (NEGADO_ANTES.test(antes)) continue
+      if (/^(mand|envi|grav|respond)/.test(m[0]) && ANUNCIO_ANTES.test(antes)) continue
+      return true
+    }
+  }
+  return false
 }
 
 /** Os primeiros bytes de um arquivo Ogg: só assim ele vai como mensagem de voz (a bolinha com play) no WhatsApp. */
