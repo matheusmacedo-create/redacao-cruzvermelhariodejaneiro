@@ -1648,6 +1648,11 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
     for (const t of ['Faz um post sobre parada cardíaca. Quando a pessoa não respira, ligue 192.', 'Post sobre engasgo. Quando alguém pede socorro, ajude.',
       'Legenda: ela desmaiou. Era só um treino de primeiros socorros', 'ela desmaiou, era só o treino'])
       igual(lerEmergencia(t), null, `não é emergência (nona rodada): "${t}"`)
+    // Décima rodada: o acidente e o "agora" (ou o ferido) só contam na mesma frase; a vírgula não separa.
+    for (const t of ['Ontem tive um acidente de carro. Agora estou bem', 'Estou machucado. Vi um acidente no jornal'])
+      igual(lerEmergencia(t), null, `não é emergência (décima rodada): "${t}"`)
+    for (const t of ['Acidente na avenida, tem feridos', 'Teve um acidente aqui, tem gente machucada', 'Tem gente ferida, foi um acidente de moto'])
+      igual(lerEmergencia(t), 'socorro', `emergência (décima rodada): "${t}"`)
     for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
     contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
     igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')

@@ -60,9 +60,10 @@ export const TETO_DO_AUDIO_PEDIDO = 900
 export const MINIMO_DO_WHATSAPP = 60
 
 /**
- * O tempo que precisa sobrar no turno para o áudio começar: uns 2 a 5 s para ficar pronto e mais 1 a 3 s para subir e
- * sair, com folga, até TETO_DO_WHATSAPP; o áudio pedido, mais longo, leva mais para ficar pronto (até mais 8 s em
- * TETO_DO_AUDIO_PEDIDO). Sem esse tempo não começa: a ElevenLabs pararia no meio, o crédito iria e o áudio não.
+ * O tempo que precisa sobrar no turno para o áudio começar, até TETO_DO_WHATSAPP: 12 s, a soma do pior caso de cada
+ * passo, até 5 s para ficar pronto, até 3 s para subir e sair, e os 4 s que a gravação deixa livres antes do fim do
+ * turno (o `prazo - 4000` de responderEmAudio). O áudio pedido, mais longo, leva mais para ficar pronto: até mais 8 s
+ * em TETO_DO_AUDIO_PEDIDO. Sem esse tempo não começa: a ElevenLabs pararia no meio, o crédito iria e o áudio não.
  */
 export function tempoMinimoDoAudioMs(caracteres: number): number {
   const alem = Math.max(0, Math.min(caracteres, TETO_DO_AUDIO_PEDIDO) - TETO_DO_WHATSAPP)
@@ -251,6 +252,13 @@ const QUEM_MANDA_NO_PEDIDO = /^da pra (eu|a gente)\b/
 const VERBO_DE_QUEM_MANDA = /^(manda|mande|mandar|mando|envia|envie|enviar|envio|grava|grave|gravar|gravo|fala|fale|falar|falo)\b/
 
 /**
+ * "Conta" e "fala" também são nome: com o artigo ou o possessivo logo antes, não são o verbo ("minha conta por áudio
+ * chegou", "sua fala por áudio ficou ótima"). "Me conta por áudio" e "fala por áudio comigo" continuam sendo pedido.
+ */
+const NOME_NO_PEDIDO = /^(conta|fala)\b/
+const ARTIGO_ANTES = /\b(a|uma|minha|sua|tua|nossa|essa|esta|aquela|dessa|desta|daquela|nessa|nesta|naquela|da|na|pela|cada|outra|qualquer) $/
+
+/**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
  * por áudio", "manda um áudio", "pode me mandar um áudio", "quero ouvir". Não contam: falar DE áudio ("o áudio da
  * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio"), o anúncio de quem vai mandar
@@ -267,6 +275,7 @@ export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
       const antes = t.slice(0, m.index)
       if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes) || TERCEIRA_ANTES.test(antes)) continue
       if ((VERBO_DE_QUEM_MANDA.test(m[0]) && QUEM_MANDA_ANTES.test(antes)) || QUEM_MANDA_NO_PEDIDO.test(m[0])) continue
+      if (NOME_NO_PEDIDO.test(m[0]) && ARTIGO_ANTES.test(antes)) continue
       return true
     }
   }

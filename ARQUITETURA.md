@@ -4076,7 +4076,8 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
   "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam ("quero morrer de tristeza" conta:
   só o jeito de falar, com a causa numa lista fechada, fica de fora), e o alarme de incêndio só conta
-  tocando ("disparou sem motivo" não). Lê até 4.000 caracteres, o que o leitor da mensagem guarda do texto (a
+  tocando ("disparou sem motivo" não). O acidente só conta com o "agora" (ou o ferido) na mesma frase: a vírgula não
+  separa, o ponto sim ("Ontem tive um acidente de carro. Agora estou bem" não conta). Lê até 4.000 caracteres, o que o leitor da mensagem guarda do texto (a
   transcrição vem com até 2.000). Legenda de foto não é lida (a coleta). Os
   números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em
   `scripts/conferir-whatsapp.ts`.
@@ -4216,8 +4217,9 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   áudio (16/12/2026: "me explica por áudio", "responde em áudio", "manda um áudio", "quero ouvir";
   `pedeRespostaEmAudio`, que não conta quem só fala DE áudio, recusa ("não precisa responder em áudio"), anuncia
   o que vai fazer ("vou falar por áudio depois"), pergunta se pode mandar um ("posso mandar um áudio?"), quer ouvir
-  outra coisa ("posso ouvir sua proposta") ou conta o áudio
-  de outra pessoa ("minha mãe manda um áudio toda manhã")), recebe a resposta por escrito,
+  outra coisa ("posso ouvir sua proposta"), conta o áudio
+  de outra pessoa ("minha mãe manda um áudio toda manhã") ou usa "conta" e "fala" como nome ("minha conta por
+  áudio chegou")), recebe a resposta por escrito,
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
   `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca
   de um minuto), em vez do começo; o teto de áudios por dia é o mesmo. Nos dois casos a situação do

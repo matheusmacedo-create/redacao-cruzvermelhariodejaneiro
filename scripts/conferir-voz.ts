@@ -118,7 +118,7 @@ for (const t of ['responde em áudio', 'me explica por áudio como abrir um cham
   'o que tenho hoje? responde em áudio', 'me fala por mensagem de voz', 'grava um audiozinho explicando',
   // Revisão do PR 465: o infinitivo pedido, a negação de outra frase e o pedido no fim de uma mensagem longa.
   'pode me mandar um áudio?', 'pode enviar um áudio explicando', 'Não entendi. Me explica por áudio?',
-  'prefiro ouvir em vez de ler', 'quero ouvir, pode ser?', 'lê em voz alta pra mim', 'Não. Me explica por áudio', 'já manda em áudio', 'me explica isso no áudio', 'o senhor me manda um áudio?', 'a senhora me explica por áudio?', 'e o resto manda em áudio', 'posso pedir pra você responder em áudio?', 'dá pra responder em áudio?', 'eu quero ouvir', 'eu quero a resposta em áudio', 'eu prefiro ouvir', 'queria a resposta em áudio', `${'Bom dia, tudo certo por aí? '.repeat(45)}responde em áudio`]) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
+  'prefiro ouvir em vez de ler', 'quero ouvir, pode ser?', 'lê em voz alta pra mim', 'Não. Me explica por áudio', 'já manda em áudio', 'me explica isso no áudio', 'o senhor me manda um áudio?', 'a senhora me explica por áudio?', 'e o resto manda em áudio', 'posso pedir pra você responder em áudio?', 'dá pra responder em áudio?', 'eu quero ouvir', 'eu quero a resposta em áudio', 'eu prefiro ouvir', 'queria a resposta em áudio', `${'Bom dia, tudo certo por aí? '.repeat(45)}responde em áudio`, 'conta por áudio o que houve', 'fala por áudio comigo', 'me conta por áudio']) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
 for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', 'a Ana mandou por áudio o pedido de ontem', 'quais são meus avisos?', 'áudio', '',
   'não precisa responder em áudio', 'não precisa me mandar um áudio', 'não quero ouvir', 'nem manda áudio, só escreve', 'o locutor fala no áudio da matéria', 'vou te mandar um áudio agora', 'já vou responder em áudio',
   'vou falar por áudio depois', 'posso ouvir sua proposta amanhã', 'quero ouvir o podcast da Cruz Vermelha', 'o professor fala em voz alta',
@@ -128,7 +128,9 @@ for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', '
   // Quinta rodada: o áudio de outra pessoa, contado na terceira pessoa.
   'Minha mãe manda um áudio toda manhã', 'Meu filho fala por áudio', 'ela manda um áudio', 'pede pra ela me mandar um áudio', 'minha chefe sempre manda um áudio', 'meu filho pode mandar um áudio',
   // Oitava rodada: quem pergunta se pode mandar o áudio não pede a resposta em áudio.
-  'Posso mandar um áudio?', 'posso te mandar um áudio?', 'posso falar por áudio?', 'dá pra eu mandar por áudio?', 'eu posso gravar um áudio?']) {
+  'Posso mandar um áudio?', 'posso te mandar um áudio?', 'posso falar por áudio?', 'dá pra eu mandar por áudio?', 'eu posso gravar um áudio?',
+  // Décima rodada: "conta" e "fala" com o artigo ou o possessivo antes são o nome, não o verbo.
+  'Minha conta por áudio chegou', 'Sua fala por áudio ficou ótima', 'a conta em áudio do mês']) {
   conferir(!pedeRespostaEmAudio(t), `não pede áudio: "${t}"`)
 }
 {

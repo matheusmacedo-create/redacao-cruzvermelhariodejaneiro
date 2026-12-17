@@ -76,8 +76,10 @@ const RELATOS: { r: RegExp; menos?: RegExp }[] = [
   { r: /\b(envenenad[oa]|engoliu (veneno|remedio|agua sanitaria|produto de limpeza))\b/ },
   // "atropelou o prazo", "atropelado pelas demandas": o jeito de falar.
   { r: /\b(atropelad[oa]|atropelou)\b/, menos: /\b(atropelou (o |a |os |as )?(prazo|prazos|processo|processos|fila|etapa|etapas|cronograma|planejamento|conversa|regra|regras|tudo|pauta|reuniao)|atropelad[oa]s? (pel[oa]s?|por) (demanda|demandas|prazo|prazos|trabalho|tarefas|reunioes|eventos|mudancas|pedidos|noticias))\b/ },
-  { r: /\bacidente\b.*\b(agora|aqui|grave|ferid[oa]s?|machucad[oa]s?|presa nas ferragens|preso nas ferragens)\b/ },
-  { r: /\b(ferid[oa]s?|machucad[oa]s?)\b.*\bacidente\b/ },
+  // O acidente e o "agora" (ou o ferido) na mesma frase: a vírgula não separa, o ponto sim ("Ontem tive um acidente
+  // de carro. Agora estou bem" não é socorro).
+  { r: /\bacidente\b[^.]*\b(agora|aqui|grave|ferid[oa]s?|machucad[oa]s?|presa nas ferragens|preso nas ferragens)\b/ },
+  { r: /\b(ferid[oa]s?|machucad[oa]s?)\b[^.]*\bacidente\b/ },
 ]
 
 /** "socorro" como pedido: a mensagem só com ele, ou com ajuda/urgência junto. */
@@ -152,16 +154,25 @@ export function lerEmergencia(texto: string | null | undefined): Emergencia | nu
   if (VIDA.some((r) => r.test(t))) return 'vida'
   // Cada frase perde o que vem a partir do conteúdo. Com ele na primeira frase, o resto da mensagem fica à parte
   // (`corpo`): só conta, abaixo, com quem escreve estando lá (PRESENCA), e só para o pedido explícito e o caso grave.
-  const frases: string[] = []
+  // Os trechos entre as pausas, cada um com a pausa que o fecha: "," (vírgula, ponto e vírgula, dois-pontos) ou "."
+  // (fim de frase). O trecho cortado pelo conteúdo fecha com ".": nada atravessa o corte.
+  const frases: { texto: string; fim: ',' | '.' }[] = []
   const corpo: string[] = []
   let noCorpo = false
-  for (const frase of comPausas(bruto).split('.').map((f) => f.trim()).filter(Boolean)) {
+  const partes = comPausas(bruto).split(/([.,])/)
+  for (let i = 0; i < partes.length; i += 2) {
+    const frase = partes[i].trim()
+    const fim = partes[i + 1] === ',' ? ',' : '.'
+    if (!frase) {
+      if (fim === '.' && frases.length) frases[frases.length - 1].fim = '.'
+      continue
+    }
     if (noCorpo) { corpo.push(frase); continue }
     const onde = frase.search(CONTEUDO)
-    frases.push(onde >= 0 ? frase.slice(0, onde) : frase)
+    frases.push(onde >= 0 ? { texto: frase.slice(0, onde), fim: '.' } : { texto: frase, fim })
     if (onde >= 0 && frases.length === 1) noCorpo = true
   }
-  const lido = frases.join(' ').replace(/\s+/g, ' ').trim()
+  const lido = frases.map((f) => f.texto).join(' ').replace(/\s+/g, ' ').trim()
   const doCorpo = corpo.join(' ').replace(/\s+/g, ' ').trim()
   const presente = PRESENCA.test(doCorpo) ? doCorpo : ''
   if (FORTES.some((r) => r.test(lido) || (presente && r.test(presente)))) return 'socorro'
@@ -174,14 +185,17 @@ export function lerEmergencia(texto: string | null | undefined): Emergencia | nu
   if (soTreino(bruto)) return null
   const palavras = t.split(' ').length
   if (palavras > PALAVRAS_DO_PEDIDO) return null
-  const comPausasSemFixas = frases.join(' . ').replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  const comPausasSemFixas = frases.map((f) => `${f.texto} ${f.fim}`).join(' ').replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
   if (RELATOS.some((x) => relatado(x, comPausasSemFixas))) return 'socorro'
   if (/\bemergencias?\b/.test(semFixas) && (palavras <= 15 || URGENCIA.test(semFixas))) return 'socorro'
   return null
 }
 
-/** O texto normalizado, com a pontuação de pausa virando "." (o `menos` do engasgo não atravessa a pausa). */
-const comPausas = (texto: string) => normalizar(texto.replace(/[.!?,;:]+/g, ' zzpausazz ')).replace(/\bzzpausazz\b/g, '.')
+/**
+ * O texto normalizado, com o fim de frase (. ! ? …) virando "." e as outras pausas (, ; :) virando ",". O `menos` do
+ * engasgo não atravessa nenhuma das duas; o acidente com o "agora" atravessa só a vírgula.
+ */
+const comPausas = (texto: string) => normalizar(texto.replace(/[.!?…]+/g, ' zzfimzz ').replace(/[,;:]+/g, ' zzpausazz ')).replace(/\bzzfimzz\b/g, '.').replace(/\bzzpausazz\b/g, ',')
 
 /** O relato aparece em algum ponto em que o `menos` não o cobre? */
 function relatado(x: { r: RegExp; menos?: RegExp }, texto: string): boolean {
