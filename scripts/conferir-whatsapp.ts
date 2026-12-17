@@ -1623,8 +1623,13 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
       'qual o telefone da emergência?', 'cadê o kit da emergência?', 'o alarme de incêndio precisa de manutenção', 'o motor do carro engasgou na subida',
       'vídeo sobre como ajudar quem não consegue respirar', 'roteiro do vídeo: a pessoa não consegue respirar', 'o alarme de incêndio está tocando, é o simulado', 'o alarme de incêndio disparou sem motivo',
       'vou me matar de rir com esse vídeo', 'vou me matar de trabalhar hoje', 'a equipe atropelou o prazo', 'fui atropelado pelas demandas da semana', 'estou afogada em pedidos',
-      'o simulado de incêndio é amanhã', 'campanha do desengasgo: quantas pessoas desmaiaram no ano passado?']
+      'o simulado de incêndio é amanhã', 'campanha do desengasgo: quantas pessoas desmaiaram no ano passado?',
+      // Sétima rodada: o conteúdo na primeira frase vale para a mensagem inteira; "é só um simulado", em qualquer ponto.
+      'faz um post sobre quem não respira', 'Bom dia! Faz um post sobre parada cardíaca.', 'Pauta: incêndio na comunidade. Duas pessoas desmaiaram.', 'Alguém desmaiou! É só um simulado']
     for (const t of rotina) igual(lerEmergencia(t), null, `não é emergência: "${t}"`)
+    // Sétima rodada: o conteúdo depois do relato (noutra frase, ou depois dele na mesma) não desfaz o pedido de socorro.
+    for (const t of ['Meu pai não respira, eu tava vendo um post', 'socorro meu filho engasgou vi num post', 'meu pai não está respirando eu estava vendo um post',
+      'Socorro! Minha mãe desmaiou. Eu tava fazendo a legenda']) igual(lerEmergencia(t), 'socorro', `emergência com conteúdo depois: "${t}"`)
     for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
     contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
     igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')

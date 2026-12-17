@@ -90,10 +90,17 @@ const SOCORRO: RegExp[] = [
  * "arte" e "notícia" sozinhos não bastam: quem pede socorro também diz "vou mandar um vídeo" ou "tenho uma notícia
  * ruim". Eles só contam com o assunto ou o destino junto ("vídeo sobre…", "arte para o Instagram"). Os eventos
  * (campanha, palestra, simulado, desengasgo) também, porque é neles que a emergência acontece ("desmaiou na
- * palestra"): contam com o assunto junto ("simulado de incêndio", "campanha do desengasgo") ou dito como treino ("é
- * o simulado").
+ * palestra"): contam com o assunto junto ("simulado de incêndio", "campanha do desengasgo").
+ *
+ * O conteúdo só desfaz o que vem depois dele na mesma frase e, se está na primeira frase, também o resto da mensagem
+ * ("Pauta: incêndio na comunidade. Duas pessoas desmaiaram."). O relato que vem antes dele fica: "meu pai não
+ * respira, vi um post", "socorro meu filho engasgou vi num post" e "socorro! Minha mãe desmaiou. Eu tava fazendo a
+ * legenda" continuam sendo socorro (revisão do PR 465).
  */
-const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b|\b(campanha|campanhas|palestra|palestras|simulado|simulados|simulacao|desengasgo) (sobre|de|do|da|dos|das|contra)\b|\b(e|eh|e so|so|era|foi) (o |um |uma |a )?(simulado|simulacao|treino|treinamento)\b/
+const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b|\b(campanha|campanhas|palestra|palestras|simulado|simulados|simulacao|desengasgo) (sobre|de|do|da|dos|das|contra)\b/
+
+/** O treino dito como treino ("é o simulado", "era só treino"): vale para a mensagem inteira, em qualquer frase. */
+const SO_TREINO = /\b(e|eh|e so|so|era|foi) (o |um |uma |a )?(simulado|simulacao|treino|treinamento)\b/
 
 /** As expressões fixas com "emergência" que não são pedido de socorro. */
 const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de |da |do |das |dos |na |no |em |para |pra )?emergencias?\b/g
@@ -109,16 +116,24 @@ const URGENCIA = /\b(agora|rapido|urgente|ajuda|socorro|por favor|pfv|pelo amor 
 
 /** A mensagem (texto ou transcrição do áudio) é um pedido de socorro? null: siga o caminho de sempre. */
 export function lerEmergencia(texto: string | null | undefined): Emergencia | null {
-  const t = normalizar(String(texto ?? '').slice(0, 2000))
+  const bruto = String(texto ?? '').slice(0, 2000)
+  const t = normalizar(bruto)
   if (!t) return null
   if (VIDA.some((r) => r.test(t))) return 'vida'
-  const conteudo = CONTEUDO.test(t)
-  if (!conteudo && FORTES.some((r) => r.test(t))) return 'socorro'
-  if (conteudo) return null
+  if (SO_TREINO.test(t)) return null
+  // Cada frase perde o que vem a partir do conteúdo; com ele na primeira frase, o resto da mensagem também sai.
+  const frases: string[] = []
+  for (const frase of comPausas(bruto).split('.').map((f) => f.trim()).filter(Boolean)) {
+    const onde = frase.search(CONTEUDO)
+    frases.push(onde >= 0 ? frase.slice(0, onde) : frase)
+    if (onde >= 0 && frases.length === 1) break
+  }
+  const lido = frases.join(' ').replace(/\s+/g, ' ').trim()
+  if (FORTES.some((r) => r.test(lido))) return 'socorro'
   const palavras = t.split(' ').length
   if (palavras > PALAVRAS_DO_PEDIDO) return null
-  const semFixas = t.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
-  const comPausasSemFixas = comPausas(String(texto ?? '').slice(0, 2000)).replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  const semFixas = lido.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  const comPausasSemFixas = frases.join(' . ').replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
   if (SOCORRO.some((r) => r.test(semFixas)) || RELATOS.some((x) => relatado(x, comPausasSemFixas))) return 'socorro'
   if (/\bemergencias?\b/.test(semFixas) && (palavras <= 15 || URGENCIA.test(semFixas))) return 'socorro'
   return null

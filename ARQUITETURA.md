@@ -4064,7 +4064,9 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   nunca em mensagem sobre conteúdo (matéria, post, legenda, roteiro; "vídeo", "arte" e "notícia" só com o assunto
   junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
   só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
-  emergência acontece: "desmaiou na palestra" vale); "a impressora engasgou" (o objeto colado ao verbo, não em outra
+  emergência acontece: "desmaiou na palestra" vale; o conteúdo só desfaz o que vem depois dele na mesma frase e, na
+  primeira frase, o resto da mensagem: "Pauta: incêndio na comunidade. Duas pessoas desmaiaram." não conta, "meu pai
+  não respira, vi um post" conta; o treino dito como treino vale para a mensagem inteira); "a impressora engasgou" (o objeto colado ao verbo, não em outra
   frase da mensagem, nem depois de uma pausa), "afogado em trabalho" (afogado em qualquer coisa que não seja água; a
   exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
   "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam ("quero morrer de tristeza" conta:

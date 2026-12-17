@@ -71,7 +71,7 @@ conferir(semPontoLongo.length <= TETO_DO_WHATSAPP && semPontoLongo.includes('…
 // O ponto entre números ("R$ 1.500", "3.2") não termina a frase. O "R$ 1." cabe no teto e o "500" não: antes, a
 // fala parava em "R$ 1.".
 const valorNoTeto = encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1.500 de repasse para a filial. ${'Mais texto depois. '.repeat(4)}`)
-conferir(!valorNoTeto.includes('R$ 1.') || valorNoTeto.includes('R$ 1.500'), `o valor sai inteiro ou não sai: ${valorNoTeto.slice(-90)}`)
+conferir(valorNoTeto === `${'Uma frase. '.repeat(27).trim()} ${FECHO_DO_AUDIO_CORTADO}`, `o corte para antes do valor, sem "R$ 1.": ${valorNoTeto.slice(-90)}`)
 // O mesmo texto com o valor sem ponto chega até o valor: o corte acima cai de fato no ponto do milhar.
 conferir(encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1 de repasse. ${'Mais texto depois. '.repeat(4)}`).includes('R$ 1 de repasse.'), 'o caso do milhar cai no limite do corte')
 conferir(textoParaFalarNoWhatsapp('Pronto, sua mensagem foi enviada para a Ana.') === null, `abaixo de ${MINIMO_DO_WHATSAPP} caracteres fica só no texto`)
