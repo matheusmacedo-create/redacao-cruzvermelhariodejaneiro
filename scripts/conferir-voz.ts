@@ -68,12 +68,12 @@ conferir(curta !== null && curta.length <= TETO_DO_WHATSAPP, `resposta longa vir
 conferir(Boolean(curta?.endsWith(FECHO_DO_AUDIO_CORTADO)) && Boolean(curta?.startsWith('A frase número um da resposta comprida do assistente.')), `corta em fim de frase, com o fecho: ${curta}`)
 const semPontoLongo = encurtarParaFalar('palavra '.repeat(80).trim())
 conferir(semPontoLongo.length <= TETO_DO_WHATSAPP && semPontoLongo.includes('…') && semPontoLongo.endsWith(FECHO_DO_AUDIO_CORTADO), `frase única longa corta no espaço, com reticências: ${semPontoLongo.length}`)
-// O ponto entre números ("R$ 1.500", "3.2") não termina a frase: o corte não para no meio do valor.
-const comValor = encurtarParaFalar(`O repasse foi de R$ 1.500 para a filial. ${'Esta frase enche a resposta até passar do teto. '.repeat(6)}`)
-conferir(!/1\.\s*O áudio/.test(comValor) && comValor.startsWith('O repasse foi de R$ 1.500 para a filial.'), `não corta no ponto do milhar: ${comValor.slice(0, 60)}`)
-// O "R$ 1." cabe e o "500" não: antes, a fala parava em "R$ 1.".
+// O ponto entre números ("R$ 1.500", "3.2") não termina a frase. O "R$ 1." cabe no teto e o "500" não: antes, a
+// fala parava em "R$ 1.".
 const valorNoTeto = encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1.500 de repasse para a filial. ${'Mais texto depois. '.repeat(4)}`)
 conferir(!valorNoTeto.includes('R$ 1.') || valorNoTeto.includes('R$ 1.500'), `o valor sai inteiro ou não sai: ${valorNoTeto.slice(-90)}`)
+// O mesmo texto com o valor sem ponto chega até o valor: o corte acima cai de fato no ponto do milhar.
+conferir(encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1 de repasse. ${'Mais texto depois. '.repeat(4)}`).includes('R$ 1 de repasse.'), 'o caso do milhar cai no limite do corte')
 conferir(textoParaFalarNoWhatsapp('Pronto, sua mensagem foi enviada para a Ana.') === null, `abaixo de ${MINIMO_DO_WHATSAPP} caracteres fica só no texto`)
 conferir(!audioNoTeto({ pessoa: 0, espaco: 0 }) && audioNoTeto({ pessoa: TETOS_DE_AUDIO_POR_DIA.pessoa, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: TETOS_DE_AUDIO_POR_DIA.espaco }), 'teto do dia: da pessoa e do espaço')
 conferir(audioNoTeto({ pessoa: null, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: null }), 'sem conseguir contar, não manda (sem conta, sem gasto)')

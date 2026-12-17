@@ -1454,7 +1454,7 @@ const VOZ: GuiaDaArea = {
     {
       alvo: 'voz.whatsapp',
       titulo: 'Áudio no WhatsApp',
-      texto: 'Ligado, quem fala com o assistente por áudio, ou escreve pedindo “me explica por áudio”, recebe a resposta por escrito e, logo depois, falada. Links, códigos e planos ficam só no texto.',
+      texto: 'Ligado, quem fala com o assistente por áudio recebe a resposta por escrito e, logo depois, o começo dela falado. Quem escreve pedindo “me explica por áudio” ouve mais, até cerca de um minuto. Links, códigos e planos ficam só no texto.',
       seAusente: 'pular',
     },
   ],

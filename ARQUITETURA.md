@@ -4052,7 +4052,8 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   `avisarDaEmergencia`): texto ou transcrição de áudio que pede socorro (alguém desmaiou, não respira, se engasgou,
   convulsão, sangramento, afogamento, incêndio, acidente agora, assalto, tiro) recebe na hora, sem fila e fora do teto
   de respostas, os telefones 192, 193 e 190; quem fala em tirar a própria vida (em primeira pessoa) recebe o CVV, 188.
-  Vem logo depois do código de ida, antes do "Não fui eu", do autocadastro, da coleta, do bot e do assistente: o número
+  É lido antes de tudo, até do código de ida (a mensagem que pede socorro não vira tentativa de código, mesmo com seis
+  números juntos), e respondido antes do "Não fui eu", do autocadastro, da coleta, do bot e do assistente: o número
   não é acompanhado o tempo todo e não chama socorro. Um aviso a cada 10 min por número e por tipo
   (`whatsapp_mensagens.comando` = `emergencia` ou `emergencia_vida`, na saída; sem conseguir contar, manda). Quem não é
   da equipe fica só com isso (a entrada é registrada com a mesma marca; numa reentrega da mesma mensagem o aviso é

@@ -134,10 +134,14 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
 
     const { data: conta } = await admin.from('whatsapp_contas').select('user_id, pausado_em').eq('numero', numero).maybeSingle()
 
-    // O código de ida vem antes de tudo: o número ainda é desconhecido, ou é de quem pediu para confirmar de novo.
+    // O pedido de socorro é lido primeiro (lib/whatsapp/emergencia.ts; o que se faz com ele vem logo abaixo): com ele,
+    // a mensagem não é lida como código de ida, mesmo com seis números juntos e um código em aberto para o número.
+    const emergencia = !m.toque && (!m.midia || m.midia.categoria === 'audio') ? lerEmergencia(m.midia ? m.transcricao : m.texto) : null
+
+    // O código de ida vem antes do resto: o número ainda é desconhecido, ou é de quem pediu para confirmar de novo.
     // Número que já é de alguém da equipe só entra aqui com a mensagem que é só o código (ou a mensagem pronta):
     // "chamado: patrimônio 123456 sem toner" segue para o chamado, mesmo com um código em aberto para o número.
-    const codigo = m.midia ? null : conta ? soOCodigo(m.texto) : codigoNaMensagem(m.texto)
+    const codigo = m.midia || emergencia ? null : conta ? soOCodigo(m.texto) : codigoNaMensagem(m.texto)
     const pendentes = codigo ? await codigosPendentesDoNumero(admin, workspaceId, numero) : []
     if (codigo && pendentes.length) {
       const nova = await registrar(admin, { workspaceId, direcao: 'entrada', tipo: 'bot', situacao: 'recebida', numero, userId: null, mensagemId: m.id, comando: 'codigo_de_ida', enviadaEm: m.enviadaEm })
@@ -154,7 +158,6 @@ export async function atenderMensagem(admin: Admin, workspaceId: string, config:
     // resolvem (192, 193 e 190, ou o CVV), antes de qualquer bot ou modelo e uma vez a cada 10 min por número. Quem não é
     // da equipe fica só com isso (a apresentação do bot logo depois seria fria); quem é segue o caminho de sempre, porque
     // o "chamado: aluno desmaiou na sala 3" ainda precisa abrir o chamado.
-    const emergencia = !m.toque && (!m.midia || m.midia.categoria === 'audio') ? lerEmergencia(m.midia ? m.transcricao : m.texto) : null
     if (emergencia && !donoDoNumero) {
       // A entrada fica registrada uma vez só, mas o aviso é conferido de novo mesmo numa reentrega da mesma mensagem:
       // o envio anterior pode ter falhado, e avisarDaEmergencia só deixa de mandar se já saiu um na janela.
