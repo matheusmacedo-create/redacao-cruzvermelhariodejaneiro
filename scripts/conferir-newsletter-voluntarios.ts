@@ -46,11 +46,11 @@ const base = { estado: 'confirmado', ligada: true, entrouAntes: false }
 const linha = (passo: number) => ({ inicio: '2026-12-01T12:00:00Z', passo, enviado_em: passo ? '2026-12-03T13:40:00Z' : null, regiao: null })
 const naFila = etapaNoFunil({ ...base, funil: linha(0), voluntario: true })
 ok(naFila.tipo === 'fora' && naFila.proximaEm === null && naFila.detalhe.includes('Voluntário'), 'voluntário na fila: fora da sequência, sem data prometida')
-const meio = etapaNoFunil({ ...base, funil: linha(2), voluntario: true })
-ok(meio.tipo === 'parada' && meio.recebidas === 2 && meio.rotulo === 'Recebeu 2 de 4' && meio.proximaEm === null, 'voluntário que recebeu 2: parado ali, sem próxima')
-ok(etapaNoFunil({ ...base, funil: linha(4), voluntario: true }).tipo === 'concluiu', 'voluntário que já recebeu as 4: continua como concluiu')
+const meio = etapaNoFunil({ ...base, funil: linha(12), voluntario: true })
+ok(meio.tipo === 'parada' && meio.recebidas === 2 && meio.rotulo === 'Recebeu 2 de 10' && meio.proximaEm === null, 'voluntário que recebeu 2: parado ali, sem próxima')
+ok(etapaNoFunil({ ...base, funil: linha(20), voluntario: true }).tipo === 'concluiu', 'voluntário que já recebeu as 10: continua como concluiu')
 ok(etapaNoFunil({ ...base, funil: null, voluntario: true }).detalhe.includes('Voluntário'), 'voluntário sem linha: o motivo é ser voluntário')
-ok(etapaNoFunil({ ...base, funil: linha(2) }).tipo === 'andamento', 'quem não é voluntário segue como antes')
+ok(etapaNoFunil({ ...base, funil: linha(12) }).tipo === 'andamento', 'quem não é voluntário segue como antes')
 
 if (falhas) { console.error(`\n${falhas} falha(s)`); process.exit(1) }
 console.log('\ntudo certo')

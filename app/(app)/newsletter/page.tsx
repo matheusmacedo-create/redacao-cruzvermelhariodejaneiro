@@ -8,7 +8,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { emailConfigurado, remetente, respostaPara } from '@/lib/newsletter/resend'
 import { Central, type Inscrito, type Edicao } from './central'
 import { tituloDaArea } from '@/lib/navegacao'
-import { regiaoDoDdd, TOTAL_DE_PASSOS } from '@/lib/newsletter/sequencia'
+import { aindaNaSequencia, regiaoDoDdd } from '@/lib/newsletter/sequencia'
 import { carregarVoluntarios, ehVoluntario, listaDeVoluntarios } from '@/lib/newsletter/voluntarios'
 import { inicioDaSerie, inscricoesPorDia, origemPorDia } from '@/lib/newsletter/crescimento'
 import type { WhatsappDaNewsletter } from '@/lib/newsletter/whatsapp-regras'
@@ -83,9 +83,8 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
 
   // A sequência de boas-vindas (lib/newsletter/sequencia.ts): ligada ou não, e quem está nela. Antes da migração
   // cvrj_newsletter_sequencia as duas leituras voltam vazias e o cartão aparece desligado.
-  const [{ data: ajustes }, { count: naSequencia }, { data: noFunil }, voluntariosDoCadastro] = await Promise.all([
+  const [{ data: ajustes }, { data: noFunil }, voluntariosDoCadastro] = await Promise.all([
     admin.from('newsletter_config').select('sequencia_ligada, sequencia_ligada_em').eq('workspace_id', espaco).maybeSingle(),
-    admin.from('newsletter_sequencia').select('inscrito_id', { count: 'exact', head: true }).eq('workspace_id', espaco).lt('passo', TOTAL_DE_PASSOS),
     // Em que parte da sequência cada pessoa da lista está (30/11/2026). Pelo espaço, e não pelos ids da tela: 500
     // ids num filtro estouram o tamanho do endereço da consulta. A linha é pequena, e a lista inteira cabe. O
     // WhatsApp vem junto só para tirar a região do DDD (14/12/2026): o número não sai daqui.
@@ -105,15 +104,11 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
       voluntario: Boolean(inscrito && ehVoluntario(inscrito, voluntarios)),
     }]
   }))
-  // Do estado do Rio ou de fora: pela resposta ou, sem ela, pelo DDD, a mesma regra que escolhe a versão na rotina.
-  // Voluntário fica fora da conta: não recebe a sequência.
-  const daVenda = [...funilPorInscrito.values()].filter((f) => !f.voluntario)
-  const regioes = daVenda.map((f) => f.regiao ?? f.regiaoPeloDdd)
-  const doRio = regioes.filter((r) => r === 'rj').length
-  const deFora = regioes.filter((r) => r === 'fora').length
-  // Quem ainda não recebeu as quatro: a contagem do banco, menos os voluntários parados no meio.
-  const voluntariosParados = [...funilPorInscrito.values()].filter((f) => f.voluntario && f.passo < TOTAL_DE_PASSOS).length
-  const emAndamento = Math.max(0, (naSequencia ?? 0) - voluntariosParados)
+  // Quem ainda tem mensagem da sequência por receber (lib/newsletter/sequencia.ts, aindaNaSequencia: a linha que só
+  // guarda a resposta da pergunta antiga não conta). Voluntário fica fora da conta: a rotina o pula.
+  const naSequencia = [...funilPorInscrito.values()].filter((f) => aindaNaSequencia(f.passo, f.enviado_em))
+  const voluntariosParados = naSequencia.filter((f) => f.voluntario).length
+  const emAndamento = naSequencia.length - voluntariosParados
   for (const i of inscritos) {
     i.funil = funilPorInscrito.get(i.id) ?? null
     i.voluntario = ehVoluntario(i, voluntarios)
@@ -204,7 +199,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
           remetente: remetente(),
           responderPara: respostaPara() ?? '',
         }}
-        sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento, doRio, deFora, voluntarios: voluntariosParados, podeLigar: pode(context.role, 'newsletter.enviar') }}
+        sequencia={{ ligada: ajustes?.sequencia_ligada === true, ligadaEm: (ajustes?.sequencia_ligada_em as string | null) ?? null, agora: agora.toISOString(), emAndamento, voluntarios: voluntariosParados, podeLigar: pode(context.role, 'newsletter.enviar') }}
         whatsapp={whatsapp}
         podeApagar={pode(context.role, 'newsletter.apagar')}
         podeExportar={pode(context.role, 'newsletter.exportar')}

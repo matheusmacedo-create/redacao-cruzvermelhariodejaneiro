@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { ULTIMO_PASSO } from '@/lib/newsletter/sequencia'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -7,7 +8,9 @@ export const dynamic = 'force-dynamic'
 const TOKEN_VALIDO = /^[0-9a-f]{48}$/
 
 /**
- * Grava a resposta de "você mora no estado do Rio?" (a pergunta da primeira mensagem da sequência de boas-vindas).
+ * Grava a resposta de "você mora no estado do Rio?" (a pergunta da primeira mensagem da sequência antiga, que saiu
+ * até 16/12/2026 e continua nos e-mails já entregues). A sequência nova não pergunta, e a resposta não escolhe mais
+ * nenhuma mensagem: fica guardada e aparece na lista de inscritos.
  *
  * Só POST, pelo botão da página /newsletter/regiao: filtros de segurança de e-mail abrem todo link de toda mensagem,
  * e um GET que gravasse deixaria o robô responder pela pessoa (o mesmo motivo de sair da lista ser um POST).
@@ -32,8 +35,8 @@ export async function POST(request: NextRequest) {
   const { data: atualizado, error } = await admin.from('newsletter_sequencia')
     .update({ regiao: r, regiao_em: agora }).eq('inscrito_id', inscrito.id).select('inscrito_id').maybeSingle()
   if (!error && !atualizado) {
-    // passo 4 = sequência encerrada (TOTAL_DE_PASSOS): a linha só guarda a resposta.
-    await admin.from('newsletter_sequencia').insert({ inscrito_id: inscrito.id, workspace_id: inscrito.workspace_id, passo: 4, regiao: r, regiao_em: agora })
+    // O último passo, sem envio: a linha só guarda a resposta, e a rotina não manda nada por causa dela.
+    await admin.from('newsletter_sequencia').insert({ inscrito_id: inscrito.id, workspace_id: inscrito.workspace_id, passo: ULTIMO_PASSO, regiao: r, regiao_em: agora })
   }
   if (error) {
     console.error('[newsletter] falha ao gravar a região:', error.message)

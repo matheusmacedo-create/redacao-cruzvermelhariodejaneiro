@@ -56,7 +56,7 @@ const NEWSLETTER: GuiaDaArea = {
     {
       alvo: 'newsletter.abas',
       titulo: 'As três partes',
-      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantas das quatro mensagens já recebeu, quando sai a próxima e se é do estado do Rio, pela resposta ou pelo DDD do WhatsApp), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, as quatro mensagens que saem sozinhas para quem se inscreve (menos para voluntários), e o “WhatsApp da newsletter”, o número só dela; um ponto amarelo nela avisa que há algo a resolver.',
+      texto: '“Edições” mostra o que já saiu. “Inscritos” abre com as inscrições por dia, de onde elas vieram nos últimos 7 dias e as inscrições por mês, e tem a lista de pessoas, com o e-mail e, quando a pessoa deixou, o WhatsApp, o dia e a hora da inscrição e em que parte da sequência de boas-vindas ela está (quantos dos dez e-mails já ficaram para trás e quando sai o próximo; quem estava no meio da sequência antiga aparece como “Da sequência antiga”), além da busca, de “Acrescentar” e de “Exportar”. “Configuração” confere o formulário do site e o envio, e tem a “Sequência de boas-vindas”, os dez e-mails que saem sozinhos para quem se inscreve (menos para voluntários), com os dois pedidos de doação marcados, e o “WhatsApp da newsletter”, o número só dela; um ponto amarelo nela avisa que há algo a resolver.',
     },
     {
       alvo: 'newsletter.edicoes',
@@ -189,9 +189,15 @@ const NEWSLETTER: GuiaDaArea = {
       termos: ['dupla confirmação', 'double opt-in', 'consentimento', 'lgpd', 'convite', 'confirmar'],
     },
     {
+      id: 'sequencia-de-boas-vindas',
+      pergunta: 'O que a sequência de boas-vindas manda, e quando?',
+      resposta: 'Dez e-mails, nas três semanas depois da inscrição, no máximo três por semana. Oito só dão: o engasgo (dia 2), o kit de emergência (dia 4), o emblema (dia 7), a queimadura (dia 9), o plano familiar (dia 14), a história de 1908 (dia 16), como saber se é mesmo a Cruz Vermelha (dia 18) e os sete princípios (dia 21). Dois pedem uma doação: R$ 5 pelo PIX (dia 11) e as respostas de quem vai doar pela primeira vez (dia 23). A mensagem é a mesma para todos.\n\nA boas-vindas, que sai na hora da inscrição, já traz os números de emergência e o WhatsApp da newsletter para salvar. Em “Configuração”, cada e-mail da sequência tem o link “Ver a mensagem”.\n\nQuem estava no meio da sequência antiga (a de quatro mensagens, até 16/12/2026) continua nesta sem receber de novo o que já leu, no mesmo ritmo.',
+      termos: ['sequência', 'boas-vindas', 'e-mails automáticos', 'pedido de doação', 'quantos e-mails', 'quando sai'],
+    },
+    {
       id: 'voluntario-fora-da-sequencia',
       pergunta: 'Por que um voluntário não recebe a newsletter?',
-      resposta: 'Desde 16/12/2026, voluntário não recebe nada da newsletter: nem a mensagem de boas-vindas, nem a sequência, nem as edições. O voluntariado vai ter mensagens próprias. Conta como voluntário quem se inscreveu pelo cadastro de voluntário do site e quem está em “Voluntários” com o mesmo e-mail ou o mesmo celular. A inscrição continua na lista, e o material pedido numa matéria ainda chega.\n\nNa lista, quem já tinha recebido parte da sequência aparece como “Recebeu 2 de 4”, por exemplo, e para ali; quem não tinha recebido nada aparece “Fora da sequência”. Em “Nova edição”, a contagem de quem recebe já vem sem os voluntários.',
+      resposta: 'Desde 16/12/2026, voluntário não recebe nada da newsletter: nem a mensagem de boas-vindas, nem a sequência, nem as edições. O voluntariado vai ter mensagens próprias. Conta como voluntário quem se inscreveu pelo cadastro de voluntário do site e quem está em “Voluntários” com o mesmo e-mail ou o mesmo celular. A inscrição continua na lista, e o material pedido numa matéria ainda chega.\n\nNa lista, quem já tinha recebido parte da sequência aparece como “Recebeu 2 de 10”, por exemplo, e para ali; quem não tinha recebido nada aparece “Fora da sequência”. Em “Nova edição”, a contagem de quem recebe já vem sem os voluntários.',
       termos: ['voluntário', 'voluntariado', 'sequência', 'fora da sequência', 'parada', 'edição', 'boas-vindas', 'não recebe'],
     },
     {
