@@ -221,10 +221,17 @@ const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|pr
 const ANUNCIO_ANTES = /\b(ja )?(vou|acabei de|acabou de)( te| lhe| me| lhes)? $/
 
 /**
+ * O áudio de outra pessoa, contado na terceira pessoa: "minha mãe manda um áudio toda manhã", "meu filho fala por
+ * áudio", "pede pra ela me mandar um áudio". "Manda" é imperativo e terceira pessoa ao mesmo tempo: só o sujeito antes
+ * do verbo desfaz. "O senhor me manda um áudio?" e "a senhora me explica por áudio?" continuam sendo pedido.
+ */
+const TERCEIRA_ANTES = /\b(ele|ela|eles|elas|alguem|ninguem|todo mundo|a gente|(meu|minha|meus|minhas|teu|tua|seu|sua|seus|suas|nosso|nossa|nossos|nossas) [a-z]+( [a-z]+)?)( (sempre|ja|tambem|so|nunca|ainda|pode|poderia|vai|quer|queria|costuma|consegue))*( me| te| lhe| nos)? $/
+
+/**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
  * por áudio", "manda um áudio", "pode me mandar um áudio", "quero ouvir". Não contam: falar DE áudio ("o áudio da
- * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio") e o anúncio de quem vai mandar
- * ("vou te mandar um áudio"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
+ * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio"), o anúncio de quem vai mandar
+ * ("vou te mandar um áudio") e o áudio de outra pessoa ("minha mãe manda um áudio"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
  * resto (a voz ligada, o assistente, o teto do dia).
  */
 export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
@@ -234,7 +241,7 @@ export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
   for (const padrao of [PEDIDO_DE_AUDIO, MANDA_UM_AUDIO, QUERO_OUVIR]) {
     for (const m of t.matchAll(padrao)) {
       const antes = t.slice(0, m.index)
-      if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes)) continue
+      if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes) || TERCEIRA_ANTES.test(antes)) continue
       return true
     }
   }
