@@ -4059,14 +4059,16 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   da equipe fica só com isso (a entrada é registrada com a mesma marca; numa reentrega da mesma mensagem o aviso é
   conferido de novo, para o caso de o envio anterior ter falhado); quem é segue o caminho de sempre, porque o
   pedido que veio junto ("chamado: aluno desmaiou na sala 3") precisa continuar. Os padrões são estreitos: "socorro"
-  só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), "emergência" sem as expressões fixas
+  só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), e em mensagem de qualquer tamanho (a
+  transcrição de um áudio de 30 segundos passa de 60 palavras), "emergência" sem as expressões fixas
   ("curso", "contato", "saída de emergência") e em mensagem curta ou com urgência, os relatos só até 60 palavras e
   nunca em mensagem sobre conteúdo (matéria, post, legenda, roteiro; "vídeo", "arte" e "notícia" só com o assunto
   junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
   só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
   emergência acontece: "desmaiou na palestra" vale; o conteúdo só desfaz o que vem depois dele na mesma frase e, na
   primeira frase, o resto da mensagem: "Pauta: incêndio na comunidade. Duas pessoas desmaiaram." não conta, "meu pai
-  não respira, vi um post" conta; o treino dito como treino vale para a mensagem inteira); "a impressora engasgou" (o objeto colado ao verbo, não em outra
+  não respira, vi um post" conta; o treino dito como treino, "é o simulado", "era só treino", vale para a mensagem
+  inteira, menos para os casos graves, e é lido com acento: "desmaiou e o treinamento parou" conta); "a impressora engasgou" (o objeto colado ao verbo, não em outra
   frase da mensagem, nem depois de uma pausa), "afogado em trabalho" (afogado em qualquer coisa que não seja água; a
   exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
   "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam ("quero morrer de tristeza" conta:
@@ -4209,7 +4211,8 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
 - **WhatsApp** (§8.5): quem falou com o assistente por **áudio**, ou escreveu pedindo a resposta em
   áudio (16/12/2026: "me explica por áudio", "responde em áudio", "manda um áudio", "quero ouvir";
   `pedeRespostaEmAudio`, que não conta quem só fala DE áudio, recusa ("não precisa responder em áudio"), anuncia
-  o que vai fazer ("vou falar por áudio depois"), quer ouvir outra coisa ("posso ouvir sua proposta") ou conta o áudio
+  o que vai fazer ("vou falar por áudio depois"), pergunta se pode mandar um ("posso mandar um áudio?"), quer ouvir
+  outra coisa ("posso ouvir sua proposta") ou conta o áudio
   de outra pessoa ("minha mãe manda um áudio toda manhã")), recebe a resposta por escrito,
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
   `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca

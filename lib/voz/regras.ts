@@ -228,10 +228,21 @@ const ANUNCIO_ANTES = /\b(ja )?(vou|acabei de|acabou de)( te| lhe| me| lhes)? $/
 const TERCEIRA_ANTES = /\b(ele|ela|eles|elas|alguem|ninguem|todo mundo|a gente|(meu|minha|meus|minhas|teu|tua|seu|sua|seus|suas|nosso|nossa|nossos|nossas) [a-z]+( [a-z]+)?)( (sempre|ja|tambem|so|nunca|ainda|pode|poderia|vai|quer|queria|costuma|consegue))*( me| te| lhe| nos)? $/
 
 /**
+ * Quem pergunta se pode mandar o áudio, ou diz que vai mandar, não está pedindo a resposta em áudio: "posso mandar um
+ * áudio?", "posso falar por áudio?", "eu queria te mandar um áudio", "dá pra eu mandar por áudio?". "Pode me mandar
+ * um áudio?" e "posso pedir pra você responder em áudio?" continuam sendo pedido.
+ */
+const QUEM_MANDA_ANTES = /\b(eu|posso|podemos|deixa eu|quer que eu|queria|vou poder)( (posso|queria|vou|vou poder))?( te| lhe| lhes)? $/
+const QUEM_MANDA_NO_PEDIDO = /^da pra (eu|a gente)\b/
+/** Só com o verbo de quem manda ou fala: "eu quero ouvir" e "eu queria a resposta em áudio" continuam sendo pedido. */
+const VERBO_DE_QUEM_MANDA = /^(manda|mande|mandar|mando|envia|envie|enviar|envio|grava|grave|gravar|gravo|fala|fale|falar|falo)\b/
+
+/**
  * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
  * por áudio", "manda um áudio", "pode me mandar um áudio", "quero ouvir". Não contam: falar DE áudio ("o áudio da
  * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio"), o anúncio de quem vai mandar
- * ("vou te mandar um áudio") e o áudio de outra pessoa ("minha mãe manda um áudio"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
+ * ("vou te mandar um áudio"), o áudio de outra pessoa ("minha mãe manda um áudio") e a pergunta de quem quer mandar
+ * o áudio ("posso mandar um áudio?"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
  * resto (a voz ligada, o assistente, o teto do dia).
  */
 export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
@@ -242,6 +253,7 @@ export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
     for (const m of t.matchAll(padrao)) {
       const antes = t.slice(0, m.index)
       if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes) || TERCEIRA_ANTES.test(antes)) continue
+      if ((VERBO_DE_QUEM_MANDA.test(m[0]) && QUEM_MANDA_ANTES.test(antes)) || QUEM_MANDA_NO_PEDIDO.test(m[0])) continue
       return true
     }
   }

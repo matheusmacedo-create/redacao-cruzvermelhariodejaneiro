@@ -99,8 +99,15 @@ const SOCORRO: RegExp[] = [
  */
 const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b|\b(campanha|campanhas|palestra|palestras|simulado|simulados|simulacao|desengasgo) (sobre|de|do|da|dos|das|contra)\b/
 
-/** O treino dito como treino ("é o simulado", "era só treino"): vale para a mensagem inteira, em qualquer frase. */
-const SO_TREINO = /\b(e|eh|e so|so|era|foi) (o |um |uma |a )?(simulado|simulacao|treino|treinamento)\b/
+/**
+ * O treino dito como treino ("é o simulado", "era só treino", "é só um simulado"): vale para a mensagem inteira, em
+ * qualquer frase, menos para os casos graves (FORTES: "meu pai não respira, era só treino" recebe os telefones). É
+ * lido com acento, porque o "e" de ligação não é o "é": "desmaiou durante a aula e o treinamento parou" é socorro.
+ */
+const SO_TREINO = /(?<![\p{L}\p{N}])(é|eh|é só|é so|e só|e so|só|era|era só|era so|foi|foi só|foi so)( apenas)? (o |um |uma |a )?(simulado|simulação|simulacao|treino|treinamento)(?![\p{L}\p{N}])/u
+
+/** O texto em minúsculas com os acentos, sem pontuação: para o "é" do treino. */
+const comAcento = (texto: string) => texto.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 /** As expressões fixas com "emergência" que não são pedido de socorro. */
 const EMERGENCIA_FIXA = /\b(curso|cursos|plano|planos|kit|kits|saida|saidas|luz|luzes|porta|portas|treinamento|aula|aulas|telefone|telefones|numero|numeros|contato|contatos|servico|servicos|medicina|sala|plantao|equipe|equipes|iluminacao|escada|rota) (de |da |do |das |dos |na |no |em |para |pra )?emergencias?\b/g
@@ -120,7 +127,6 @@ export function lerEmergencia(texto: string | null | undefined): Emergencia | nu
   const t = normalizar(bruto)
   if (!t) return null
   if (VIDA.some((r) => r.test(t))) return 'vida'
-  if (SO_TREINO.test(t)) return null
   // Cada frase perde o que vem a partir do conteúdo; com ele na primeira frase, o resto da mensagem também sai.
   const frases: string[] = []
   for (const frase of comPausas(bruto).split('.').map((f) => f.trim()).filter(Boolean)) {
@@ -130,11 +136,15 @@ export function lerEmergencia(texto: string | null | undefined): Emergencia | nu
   }
   const lido = frases.join(' ').replace(/\s+/g, ' ').trim()
   if (FORTES.some((r) => r.test(lido))) return 'socorro'
+  if (SO_TREINO.test(comAcento(bruto))) return null
+  const semFixas = lido.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
+  // O pedido explícito ("socorro, por favor", "chama o socorro") vale em mensagem de qualquer tamanho: a transcrição de
+  // um áudio de 30 segundos já passa de 60 palavras. Os relatos, que aparecem em qualquer conversa, só até lá.
+  if (SOCORRO.some((r) => r.test(semFixas))) return 'socorro'
   const palavras = t.split(' ').length
   if (palavras > PALAVRAS_DO_PEDIDO) return null
-  const semFixas = lido.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
   const comPausasSemFixas = frases.join(' . ').replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
-  if (SOCORRO.some((r) => r.test(semFixas)) || RELATOS.some((x) => relatado(x, comPausasSemFixas))) return 'socorro'
+  if (RELATOS.some((x) => relatado(x, comPausasSemFixas))) return 'socorro'
   if (/\bemergencias?\b/.test(semFixas) && (palavras <= 15 || URGENCIA.test(semFixas))) return 'socorro'
   return null
 }

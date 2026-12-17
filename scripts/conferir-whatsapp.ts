@@ -1630,6 +1630,13 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
     // Sétima rodada: o conteúdo depois do relato (noutra frase, ou depois dele na mesma) não desfaz o pedido de socorro.
     for (const t of ['Meu pai não respira, eu tava vendo um post', 'socorro meu filho engasgou vi num post', 'meu pai não está respirando eu estava vendo um post',
       'Socorro! Minha mãe desmaiou. Eu tava fazendo a legenda']) igual(lerEmergencia(t), 'socorro', `emergência com conteúdo depois: "${t}"`)
+    // Oitava rodada: o "e" de ligação não é o "é" do treino; o caso grave vale mesmo com "era só treino"; o pedido
+    // explícito de socorro vale em mensagem longa (a transcrição de um áudio de 30 segundos passa de 60 palavras).
+    const audioLongo = `Alô, alô, socorro, por favor, me ajuda, ${'eu não sei o que fazer, a gente estava aqui em casa almoçando normalmente e de repente '.repeat(4)}meu pai caiu no chão`
+    for (const t of ['Socorro, alguém desmaiou durante a aula e o treinamento parou', 'Meu pai não respira, era só treino', audioLongo])
+      igual(lerEmergencia(t), 'socorro', `emergência: "${t.slice(0, 60)}"`)
+    for (const t of ['o alarme de incêndio está tocando, é o simulado', 'alguém desmaiou! é só um simulado', 'alguém desmaiou! e so um simulado', 'ela desmaiou, mas era só treino'])
+      igual(lerEmergencia(t), null, `não é emergência (treino): "${t}"`)
     for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
     contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
     igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')
