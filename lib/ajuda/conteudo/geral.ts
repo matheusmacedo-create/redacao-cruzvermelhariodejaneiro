@@ -247,7 +247,7 @@ export const WHATSAPP_AUDIO: Omit<Pergunta, 'id'> = {
 
 export const WHATSAPP_EMERGENCIA: Omit<Pergunta, 'id'> = {
   pergunta: 'O WhatsApp do Palácio atende emergência?',
-  resposta: 'Não. O número não é acompanhado o tempo todo e não chama socorro. Se alguém escreve ou manda áudio pedindo socorro (alguém desmaiou, não respira, se engasgou, um incêndio), o Palácio responde na hora com os telefones que resolvem: 192 (SAMU), 193 (Bombeiros) e 190 (Polícia Militar). Para quem fala em tirar a própria vida, vai o CVV, no 188.\n\nO aviso sai uma vez a cada 10 minutos para o mesmo número: se a situação continua, ligue para os telefones que já vieram. Para quem é da equipe, a mensagem segue depois o caminho de sempre, e o pedido que veio junto não se perde.',
+  resposta: 'Não. O número não é acompanhado o tempo todo e não chama socorro. Se alguém pede socorro por escrito, ou por áudio quando o WhatsApp traz a transcrição (alguém desmaiou, não respira, se engasgou, um incêndio), o Palácio responde na hora com os telefones que resolvem: 192 (SAMU), 193 (Bombeiros) e 190 (Polícia Militar). Para quem fala em tirar a própria vida, vai o CVV, no 188. Áudio sem transcrição não é lido: numa emergência, ligue direto.\n\nO aviso sai uma vez a cada 10 minutos para o mesmo número: se a situação continua, ligue para os telefones que já vieram. Para quem é da equipe, a mensagem segue depois o caminho de sempre, e o pedido que veio junto não se perde.',
   termos: ['socorro', 'emergência', 'urgência', 'samu', 'bombeiros', 'polícia', '192', '193', '190', 'cvv', '188'],
 }
 

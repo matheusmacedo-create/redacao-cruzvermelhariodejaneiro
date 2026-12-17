@@ -27,6 +27,9 @@ export const JANELA_DA_EMERGENCIA_MIN = 10
 /** Acima disso, a mensagem parece relato ou texto, não pedido de socorro; só os padrões fortes valem. */
 const PALAVRAS_DO_PEDIDO = 60
 
+/** O que se lê da mensagem: o mesmo que o leitor da mensagem guarda do texto (regras.ts, 4.000 caracteres). */
+const CARACTERES_LIDOS = 4000
+
 const VIDA: RegExp[] = [
   // "vou morrer de calor", "quero morrer de vergonha", "vou me matar de rir": o jeito de falar não é pedido.
   /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar(?! de (rir|tanto|trabalhar|estudar|correr|cansaco|vergonha)\b)|morrer(?! (de (rir|vergonha|fome|sede|sono|calor|frio|medo|saudades?|tedio|inveja|ciumes?|cansaco|tanto|curiosidade|amor|preguica|alegria|felicidade|raiva|dor)|com|disso|rindo)\b)|(tirar|acabar com) (a )?(minha (propria )?|propria )vida)\b/,
@@ -92,19 +95,39 @@ const SOCORRO: RegExp[] = [
  * (campanha, palestra, simulado, desengasgo) também, porque é neles que a emergência acontece ("desmaiou na
  * palestra"): contam com o assunto junto ("simulado de incêndio", "campanha do desengasgo").
  *
- * O conteúdo só desfaz o que vem depois dele na mesma frase e, se está na primeira frase, também o resto da mensagem
- * ("Pauta: incêndio na comunidade. Duas pessoas desmaiaram."). O relato que vem antes dele fica: "meu pai não
- * respira, vi um post", "socorro meu filho engasgou vi num post" e "socorro! Minha mãe desmaiou. Eu tava fazendo a
- * legenda" continuam sendo socorro (revisão do PR 465).
+ * O conteúdo só desfaz o que vem depois dele na mesma frase e, se está na primeira frase, também os relatos do resto
+ * da mensagem, que é o corpo do texto colado ou pedido ("Pauta: incêndio na comunidade. Duas pessoas desmaiaram."). O
+ * relato que vem antes dele fica: "meu pai não respira, vi um post", "socorro meu filho engasgou vi num post" e
+ * "socorro! Minha mãe desmaiou. Eu tava fazendo a legenda" continuam sendo socorro (revisão do PR 465). No resto da
+ * mensagem, o pedido explícito (SOCORRO) e o caso grave (FORTES) ainda valem quando quem escreve está lá (PRESENCA):
+ * "Faz um post sobre engasgo. Socorro, meu pai não está respirando!".
  */
 const CONTEUDO = /\b(materia|materias|post|posts|legenda|legendas|reels|cartaz|folder|apostila|roteiro|pauta|newsletter)\b|\b(noticia|noticias|arte|artes|video|videos) (sobre|para o site|pro site|para o instagram|pro instagram|para as redes|pras redes|da campanha|do curso|de treinamento)\b|\b(campanha|campanhas|palestra|palestras|simulado|simulados|simulacao|desengasgo) (sobre|de|do|da|dos|das|contra)\b/
 
+/** Quem escreve está lá, agora: a primeira pessoa, o "aqui" e o "agora", o pedido de ajuda. */
+const PRESENCA = /\b(agora|aqui|meu|minha|meus|minhas|estou|to|tou|estamos|me ajud\w*|por favor)\b/
+
 /**
- * O treino dito como treino ("é o simulado", "era só treino", "é só um simulado"): vale para a mensagem inteira, em
- * qualquer frase, menos para os casos graves (FORTES: "meu pai não respira, era só treino" recebe os telefones). É
- * lido com acento, porque o "e" de ligação não é o "é": "desmaiou durante a aula e o treinamento parou" é socorro.
+ * O treino dito como treino: vale para a mensagem inteira, em qualquer frase, menos para o pedido explícito (SOCORRO)
+ * e para os casos graves (FORTES: "meu pai não respira, era só treino" recebe os telefones). É lido com acento,
+ * porque o "e" de ligação não é o "é": "desmaiou durante a aula e o treinamento parou" é socorro. O simulado basta
+ * ("é o simulado", "é um simulado"); o treino, só com o "só" ou o "apenas" ("era só treino", "é só um treinamento"),
+ * porque "foi o treino de vôlei" é onde aconteceu. A dúvida e o desmentido não são treino (TREINO_NEGADO).
  */
-const SO_TREINO = /(?<![\p{L}\p{N}])(é|eh|é só|é so|e só|e so|só|era|era só|era so|foi|foi só|foi so)( apenas)? (o |um |uma |a )?(simulado|simulação|simulacao|treino|treinamento)(?![\p{L}\p{N}])/u
+const SO_TREINO = /(?<![\p{L}\p{N}])(?:(?:(?:é|eh|e|era|foi) )?(?:só|so|apenas) (?:o |um |uma |a )?(?:simulado|simulação|simulacao|treino|treinamento)|(?:é|eh|era|foi) (?:o |um |uma )?(?:simulado|simulação|simulacao))(?![\p{L}\p{N}])/gu
+
+/** "achei que era só treino", "não é simulado", "era só treino, mas não era". */
+const TREINO_NEGADO = { antes: /(?:(?:achei|acho|pensei|pensamos|achamos|jurava|jurei|imaginei|parecia|parece|será|sera) que|não|nao|nem) $/u, depois: /^ (?:mas|só que|so que|porém|porem) (?:não|nao)(?![\p{L}\p{N}])/u }
+
+/** O treino dito como treino, em algum ponto da mensagem, sem dúvida nem desmentido? */
+function soTreino(bruto: string): boolean {
+  const t = comAcento(bruto)
+  for (const m of t.matchAll(SO_TREINO)) {
+    if (TREINO_NEGADO.antes.test(t.slice(0, m.index)) || TREINO_NEGADO.depois.test(t.slice(m.index + m[0].length))) continue
+    return true
+  }
+  return false
+}
 
 /** O texto em minúsculas com os acentos, sem pontuação: para o "é" do treino. */
 const comAcento = (texto: string) => texto.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
@@ -123,24 +146,32 @@ const URGENCIA = /\b(agora|rapido|urgente|ajuda|socorro|por favor|pfv|pelo amor 
 
 /** A mensagem (texto ou transcrição do áudio) é um pedido de socorro? null: siga o caminho de sempre. */
 export function lerEmergencia(texto: string | null | undefined): Emergencia | null {
-  const bruto = String(texto ?? '').slice(0, 2000)
+  const bruto = String(texto ?? '').slice(0, CARACTERES_LIDOS)
   const t = normalizar(bruto)
   if (!t) return null
   if (VIDA.some((r) => r.test(t))) return 'vida'
-  // Cada frase perde o que vem a partir do conteúdo; com ele na primeira frase, o resto da mensagem também sai.
+  // Cada frase perde o que vem a partir do conteúdo. Com ele na primeira frase, o resto da mensagem fica à parte
+  // (`corpo`): só conta, abaixo, com quem escreve estando lá (PRESENCA), e só para o pedido explícito e o caso grave.
   const frases: string[] = []
+  const corpo: string[] = []
+  let noCorpo = false
   for (const frase of comPausas(bruto).split('.').map((f) => f.trim()).filter(Boolean)) {
+    if (noCorpo) { corpo.push(frase); continue }
     const onde = frase.search(CONTEUDO)
     frases.push(onde >= 0 ? frase.slice(0, onde) : frase)
-    if (onde >= 0 && frases.length === 1) break
+    if (onde >= 0 && frases.length === 1) noCorpo = true
   }
   const lido = frases.join(' ').replace(/\s+/g, ' ').trim()
-  if (FORTES.some((r) => r.test(lido))) return 'socorro'
-  if (SO_TREINO.test(comAcento(bruto))) return null
+  const doCorpo = corpo.join(' ').replace(/\s+/g, ' ').trim()
+  const presente = PRESENCA.test(doCorpo) ? doCorpo : ''
+  if (FORTES.some((r) => r.test(lido) || (presente && r.test(presente)))) return 'socorro'
+  // O pedido explícito ("socorro, por favor", "chama o socorro") vale em mensagem de qualquer tamanho (a transcrição de
+  // um áudio de 30 segundos já passa de 60 palavras) e mesmo com o treino mencionado. Os relatos, que aparecem em
+  // qualquer conversa, só até lá e sem o treino.
   const semFixas = lido.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')
-  // O pedido explícito ("socorro, por favor", "chama o socorro") vale em mensagem de qualquer tamanho: a transcrição de
-  // um áudio de 30 segundos já passa de 60 palavras. Os relatos, que aparecem em qualquer conversa, só até lá.
-  if (SOCORRO.some((r) => r.test(semFixas))) return 'socorro'
+  const pedido = [semFixas, presente.replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')]
+  if (SOCORRO.some((r) => pedido.some((p) => r.test(p.trim())))) return 'socorro'
+  if (soTreino(bruto)) return null
   const palavras = t.split(' ').length
   if (palavras > PALAVRAS_DO_PEDIDO) return null
   const comPausasSemFixas = frases.join(' . ').replace(EMERGENCIA_FIXA, ' ').replace(INCENDIO_FIXO, ' ')

@@ -1637,6 +1637,17 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
       igual(lerEmergencia(t), 'socorro', `emergência: "${t.slice(0, 60)}"`)
     for (const t of ['o alarme de incêndio está tocando, é o simulado', 'alguém desmaiou! é só um simulado', 'alguém desmaiou! e so um simulado', 'ela desmaiou, mas era só treino'])
       igual(lerEmergencia(t), null, `não é emergência (treino): "${t}"`)
+    // Nona rodada: o pedido explícito e o caso grave dito por quem está lá valem depois do conteúdo da primeira frase;
+    // o pedido explícito vale com o treino mencionado; "o treino de vôlei" é o lugar; a dúvida e o desmentido não são
+    // treino; e o pedido no fim de uma mensagem longa (até 4.000 caracteres, o que o leitor da mensagem guarda) conta.
+    for (const t of ['Faz um post sobre engasgo. Socorro, meu pai não está respirando!', 'Faz a legenda do post. Agora meu pai teve uma parada cardíaca aqui',
+      'Eu tava fazendo a legenda e minha mãe desmaiou, socorro, me ajuda', 'Socorro, por favor! Ela desmaiou, é só um simulado?',
+      'Minha mãe desmaiou. Foi o treino de vôlei, ela está caída', 'Ela desmaiou. Achei que era só treino, mas não é', 'Não é simulado, ela desmaiou de verdade',
+      `${'Bom dia a todos. '.repeat(130)}Socorro, por favor, meu pai caiu`])
+      igual(lerEmergencia(t), 'socorro', `emergência (nona rodada): "${t.slice(0, 70)}"`)
+    for (const t of ['Faz um post sobre parada cardíaca. Quando a pessoa não respira, ligue 192.', 'Post sobre engasgo. Quando alguém pede socorro, ajude.',
+      'Legenda: ela desmaiou. Era só um treino de primeiros socorros', 'ela desmaiou, era só o treino'])
+      igual(lerEmergencia(t), null, `não é emergência (nona rodada): "${t}"`)
     for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
     contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
     igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')

@@ -59,6 +59,19 @@ export const TETO_DO_AUDIO_PEDIDO = 900
 /** Abaixo disso não vale um áudio ("Pronto, feito.", "Não achei nada para hoje."): fica só o texto. */
 export const MINIMO_DO_WHATSAPP = 60
 
+/**
+ * O tempo que precisa sobrar no turno para o áudio começar: uns 2 a 5 s para ficar pronto e mais 1 a 3 s para subir e
+ * sair, com folga, até TETO_DO_WHATSAPP; o áudio pedido, mais longo, leva mais para ficar pronto (até mais 8 s em
+ * TETO_DO_AUDIO_PEDIDO). Sem esse tempo não começa: a ElevenLabs pararia no meio, o crédito iria e o áudio não.
+ */
+export function tempoMinimoDoAudioMs(caracteres: number): number {
+  const alem = Math.max(0, Math.min(caracteres, TETO_DO_AUDIO_PEDIDO) - TETO_DO_WHATSAPP)
+  return 12_000 + Math.ceil((alem / (TETO_DO_AUDIO_PEDIDO - TETO_DO_WHATSAPP)) * 8_000)
+}
+
+/** Sobra tempo no turno (`restanteMs`) para gravar e mandar este texto falado? */
+export const daTempoDoAudio = (restanteMs: number, falavel: string): boolean => restanteMs >= tempoMinimoDoAudioMs(falavel.length)
+
 /** O fecho do áudio cortado: a pessoa sabe que a resposta continua na mensagem escrita. */
 export const FECHO_DO_AUDIO_CORTADO = 'O restante está na mensagem escrita.'
 

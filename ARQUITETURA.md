@@ -4066,14 +4066,18 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
   só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
   emergência acontece: "desmaiou na palestra" vale; o conteúdo só desfaz o que vem depois dele na mesma frase e, na
-  primeira frase, o resto da mensagem: "Pauta: incêndio na comunidade. Duas pessoas desmaiaram." não conta, "meu pai
-  não respira, vi um post" conta; o treino dito como treino, "é o simulado", "era só treino", vale para a mensagem
-  inteira, menos para os casos graves, e é lido com acento: "desmaiou e o treinamento parou" conta); "a impressora engasgou" (o objeto colado ao verbo, não em outra
+  primeira frase, os relatos do resto da mensagem: "Pauta: incêndio na comunidade. Duas pessoas desmaiaram." não conta, "meu pai
+  não respira, vi um post" conta, e no resto da mensagem o pedido explícito e o caso grave ainda contam quando quem
+  escreve está lá, "Faz um post. Socorro, meu pai não está respirando!"; o treino dito como treino, "é o simulado",
+  "era só treino", vale para a mensagem inteira, menos para o pedido explícito e os casos graves, e é lido com acento:
+  "desmaiou e o treinamento parou" conta; treino sem o "só" é o lugar, "foi o treino de vôlei", e a dúvida e o
+  desmentido não são treino, "achei que era só treino, mas não é"); "a impressora engasgou" (o objeto colado ao verbo, não em outra
   frase da mensagem, nem depois de uma pausa), "afogado em trabalho" (afogado em qualquer coisa que não seja água; a
   exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
   "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam ("quero morrer de tristeza" conta:
   só o jeito de falar, com a causa numa lista fechada, fica de fora), e o alarme de incêndio só conta
-  tocando ("disparou sem motivo" não). Legenda de foto não é lida (a coleta). Os
+  tocando ("disparou sem motivo" não). Lê até 4.000 caracteres, o que o leitor da mensagem guarda do texto (a
+  transcrição vem com até 2.000). Legenda de foto não é lida (a coleta). Os
   números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em
   `scripts/conferir-whatsapp.ts`.
 - **"Digitando…" (16/12/2026)** (`mostrarDigitando`, em `servidor.ts` e `kapso.ts`): antes de cada turno do
@@ -4230,7 +4234,7 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   lia a resposta inteira, até 700 caracteres, no modelo de narração. Pede Opus à ElevenLabs e confere `OggS` nos primeiros
   bytes: só OGG Opus vira mensagem de voz (`audio.voice: true`); se não vier Ogg, vai MP3 como
   arquivo de áudio. Só dentro da janela de 24 h (modelo não leva áudio), nunca pela fila, com pelo
-  menos 12 s sobrando no turno; registrado em `whatsapp_mensagens` com `comando = 'voz'`, sem texto.
+  menos 12 s sobrando no turno (até 20 s no áudio pedido, que é mais longo: `tempoMinimoDoAudioMs`); registrado em `whatsapp_mensagens` com `comando = 'voz'`, sem texto.
 - **Ajuda** (06/11/2026, docs/AJUDA.md §12): o botão "Ouvir" da ajuda (painel "?", Central e tour) pede
   `/api/ajuda/ouvir?c=<código do texto>`; a rota só aceita texto da própria ajuda, grava com `vozDaAjuda` (a voz
   escolhida, modelo `eleven_flash_v2_5`, sem interruptor próprio) na primeira vez e guarda em `ajuda/ouvir/` no Blob

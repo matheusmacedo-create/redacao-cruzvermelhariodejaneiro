@@ -1,7 +1,7 @@
 // Confere as regras puras da voz da instituição (lib/voz) e o "Ouça esta matéria" da página. Sem rede e sem banco.
 // Uso: npx tsx scripts/conferir-voz.ts
 import {
-  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_AUDIO_PEDIDO, TETO_DO_WHATSAPP, audioNoTeto, pedeRespostaEmAudio, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
+  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_AUDIO_PEDIDO, TETO_DO_WHATSAPP, audioNoTeto, daTempoDoAudio, pedeRespostaEmAudio, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
 } from '../lib/voz/regras'
 import { nomeDoAudio } from '../lib/voz/nome-do-audio'
 import { montarPaginaDoArtigo } from '../lib/site/artigo-html'
@@ -137,6 +137,12 @@ for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', '
   const pedida = textoParaFalarNoWhatsapp(longa, { teto: TETO_DO_AUDIO_PEDIDO })
   conferir(resumo !== null && resumo.length <= TETO_DO_WHATSAPP, `sem pedido, o áudio é o começo (${resumo?.length})`)
   conferir(pedida !== null && pedida.length <= TETO_DO_AUDIO_PEDIDO && pedida.length > TETO_DO_WHATSAPP * 2 && pedida.endsWith(FECHO_DO_AUDIO_CORTADO), `pedido, o áudio vai mais longe (${pedida?.length})`)
+  // Revisão do PR 465 (nona rodada): o áudio pedido, mais longo, só começa com o tempo de gravá-lo inteiro no turno.
+  const comum = textoParaFalarNoWhatsapp(longa) ?? ''
+  conferir(daTempoDoAudio(13_000, comum), 'o áudio comum começa com 13 s sobrando')
+  conferir(!daTempoDoAudio(11_000, comum), 'o áudio comum não começa com 11 s sobrando')
+  conferir(!daTempoDoAudio(13_000, pedida ?? ''), `o áudio pedido (${pedida?.length} caracteres) não começa com 13 s sobrando`)
+  conferir(daTempoDoAudio(21_000, pedida ?? ''), 'o áudio pedido começa com 21 s sobrando')
 }
 
 console.log(erros ? `${erros} erro(s) em ${casos} casos` : `ok: ${casos} casos`)
