@@ -1608,7 +1608,10 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
       'a impressora travou, bebê engasgou', 'a impressora travou e o bebê engasgou', 'estou afogado em trabalho, criança afogada na piscina',
       'estou afogado em trabalho e tem uma criança afogada na piscina', 'atropelou o prazo de novo, mas agora um carro atropelou uma pessoa aqui']
     for (const t of socorro) igual(lerEmergencia(t), 'socorro', `emergência: "${t}"`)
-    for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
+    for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer',
+      // Revisão do PR 465 (quarta rodada): "a própria vida", sem o "minha".
+      'estou pensando em tirar a própria vida', 'quero tirar minha própria vida', 'vou acabar com a própria vida']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
+    igual(lerEmergencia('vou tirar a vida dele'), null, 'emergência: tirar a vida de outro não é o CVV')
     const rotina = ['Maria do Socorro da Silva', 'Nossa Senhora do Perpétuo Socorro', 'curso de primeiros socorros', 'quero fazer o curso de emergência',
       'qual o telefone de emergência da sede?', 'contato de emergência: minha mãe', 'a saída de emergência está trancada', 'chamado: extintor de incêndio vencido no 2º andar',
       'a impressora engasgou de novo', 'estou afogado em trabalho hoje', 'vou morrer de calor nessa sala', 'post sobre criança engasgada para a campanha do desengasgo',

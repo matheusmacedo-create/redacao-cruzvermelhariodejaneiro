@@ -173,7 +173,8 @@ export function textoParaFalarNoWhatsapp(texto: string, opcoes: { teto?: number 
 export function encurtarParaFalar(texto: string, teto: number = TETO_DO_WHATSAPP): string {
   if (texto.length <= teto) return texto
   const cabe = teto - FECHO_DO_AUDIO_CORTADO.length - 1
-  const frases = texto.match(/[^.!?…]+[.!?…]+["”»)]?\s*/g) ?? []
+  // A frase termina na pontuação seguida de espaço (ou do fim): "R$ 1.500" e "versão 2.1" não partem a frase no meio.
+  const frases = texto.match(/[\s\S]+?[.!?…]+["”»)]?(?=\s|$)\s*/g) ?? []
   let inicio = ''
   for (const frase of frases) {
     if ((inicio + frase).trim().length > cabe) break
@@ -211,7 +212,7 @@ const comPausas = (t: string) => semAcento(t.replace(/[.!?,;:]+/g, ' zzpausazz '
  * O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir",
  * "não quero que você me mande um áudio".
  */
-const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto))?( de)?( que)?( voce| vc| o senhor| a senhora)?( me| te| lhe)? $/
+const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto|(e|eh) (preciso|necessario)))?( de)?( que)?( voce| vc| o senhor| a senhora)?( me| te| lhe)? $/
 
 /**
  * Quem anuncia o que vai fazer (ou já fez) não está pedindo: "vou te mandar um áudio", "já vou responder em áudio",

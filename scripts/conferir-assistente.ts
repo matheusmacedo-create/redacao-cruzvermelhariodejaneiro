@@ -715,8 +715,10 @@ contem(situacao, 'Leitura: ampla', 'situação: leitura ampla')
 contem(situacao, 'Escrita pelo assistente: desligada.', 'situação: escrita desligada')
 contem(textoDaSituacao({ agora: new Date(), papel: 'admin', nivel: 'pessoal', podeAgir: false, confirmacaoNoPalacio: false, escrita: false }), 'só o que é da própria pessoa', 'situação: leitura pessoal')
 igual(situacao.includes('Resposta em áudio'), false, 'situação: sem áudio, nada sobre áudio')
-contem(textoDaSituacao({ agora: new Date(), papel: 'editor', nivel: 'amplo', podeAgir: true, confirmacaoNoPalacio: false, escrita: false, emAudio: true }),
-  'Resposta em áudio: sim', 'situação: com o áudio, o modelo sabe que a resposta vai ser falada')
+const comAudio = textoDaSituacao({ agora: new Date(), papel: 'editor', nivel: 'amplo', podeAgir: true, confirmacaoNoPalacio: false, escrita: false, emAudio: true })
+contem(comAudio, 'Resposta em áudio: pode sair', 'situação: com o áudio, o modelo sabe que a resposta pode ser falada')
+// O áudio pode não sair (voz desligada, teto do dia, resposta curta ou com plano): o modelo não promete nem nega.
+contem(comAudio, 'Não prometa o áudio', 'situação: o modelo não promete um áudio que pode não sair')
 const alternativo = semMensagemDeSistema({ messages: [{ role: 'user' as const, content: [{ type: 'text', text: '<contexto>x</contexto>' }] }, { role: 'system' as const, content: 'Situação: y' }] })
 igual(alternativo.messages, [{ role: 'user', content: [{ type: 'text', text: '<situacao>Situação: y</situacao>' }, { type: 'text', text: '<contexto>x</contexto>' }] }], 'formato alternativo: a situação vira o primeiro bloco do usuário')
 

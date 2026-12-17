@@ -29,7 +29,7 @@ const PALAVRAS_DO_PEDIDO = 60
 
 const VIDA: RegExp[] = [
   // "vou morrer de calor", "quero morrer de vergonha", "vou me matar de rir": o jeito de falar não é pedido.
-  /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar(?! de (rir|tanto|trabalhar|estudar|correr|cansaco|vergonha)\b)|morrer(?! (de|com|disso|rindo)\b)|tirar (a )?minha (propria )?vida|acabar com (a )?minha vida)\b/,
+  /\b(quero|vou|vontade de|pensando em|penso em|pensei em|tentar|tentei) (me matar(?! de (rir|tanto|trabalhar|estudar|correr|cansaco|vergonha)\b)|morrer(?! (de|com|disso|rindo)\b)|(tirar|acabar com) (a )?(minha (propria )?|propria )vida)\b/,
   /\b(quero|vou|pensando em|penso em|pensei em|tentar|tentei) (cometer )?suicid/,
   /\bnao (quero|aguento) mais viver\b/,
   /\bme matar hoje\b/,

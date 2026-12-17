@@ -68,6 +68,12 @@ conferir(curta !== null && curta.length <= TETO_DO_WHATSAPP, `resposta longa vir
 conferir(Boolean(curta?.endsWith(FECHO_DO_AUDIO_CORTADO)) && Boolean(curta?.startsWith('A frase número um da resposta comprida do assistente.')), `corta em fim de frase, com o fecho: ${curta}`)
 const semPontoLongo = encurtarParaFalar('palavra '.repeat(80).trim())
 conferir(semPontoLongo.length <= TETO_DO_WHATSAPP && semPontoLongo.includes('…') && semPontoLongo.endsWith(FECHO_DO_AUDIO_CORTADO), `frase única longa corta no espaço, com reticências: ${semPontoLongo.length}`)
+// O ponto entre números ("R$ 1.500", "3.2") não termina a frase: o corte não para no meio do valor.
+const comValor = encurtarParaFalar(`O repasse foi de R$ 1.500 para a filial. ${'Esta frase enche a resposta até passar do teto. '.repeat(6)}`)
+conferir(!/1\.\s*O áudio/.test(comValor) && comValor.startsWith('O repasse foi de R$ 1.500 para a filial.'), `não corta no ponto do milhar: ${comValor.slice(0, 60)}`)
+// O "R$ 1." cabe e o "500" não: antes, a fala parava em "R$ 1.".
+const valorNoTeto = encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1.500 de repasse para a filial. ${'Mais texto depois. '.repeat(4)}`)
+conferir(!valorNoTeto.includes('R$ 1.') || valorNoTeto.includes('R$ 1.500'), `o valor sai inteiro ou não sai: ${valorNoTeto.slice(-90)}`)
 conferir(textoParaFalarNoWhatsapp('Pronto, sua mensagem foi enviada para a Ana.') === null, `abaixo de ${MINIMO_DO_WHATSAPP} caracteres fica só no texto`)
 conferir(!audioNoTeto({ pessoa: 0, espaco: 0 }) && audioNoTeto({ pessoa: TETOS_DE_AUDIO_POR_DIA.pessoa, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: TETOS_DE_AUDIO_POR_DIA.espaco }), 'teto do dia: da pessoa e do espaço')
 conferir(audioNoTeto({ pessoa: null, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: null }), 'sem conseguir contar, não manda (sem conta, sem gasto)')
@@ -116,7 +122,9 @@ for (const t of ['responde em áudio', 'me explica por áudio como abrir um cham
 for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', 'a Ana mandou por áudio o pedido de ontem', 'quais são meus avisos?', 'áudio', '',
   'não precisa responder em áudio', 'não precisa me mandar um áudio', 'não quero ouvir', 'nem manda áudio, só escreve', 'o locutor fala no áudio da matéria', 'vou te mandar um áudio agora', 'já vou responder em áudio',
   'vou falar por áudio depois', 'posso ouvir sua proposta amanhã', 'quero ouvir o podcast da Cruz Vermelha', 'o professor fala em voz alta',
-  'Não quero que você me mande um áudio', 'me conta o que o cara falou no áudio ontem', 'me explica. A Ana falou no áudio ontem', 'acabei de mandar um áudio']) {
+  'Não quero que você me mande um áudio', 'me conta o que o cara falou no áudio ontem', 'me explica. A Ana falou no áudio ontem', 'acabei de mandar um áudio',
+  // Quarta rodada: a recusa com "é preciso" e "é necessário".
+  'Não é preciso mandar áudio', 'não é necessário responder em áudio', 'não é preciso me mandar um áudio']) {
   conferir(!pedeRespostaEmAudio(t), `não pede áudio: "${t}"`)
 }
 {

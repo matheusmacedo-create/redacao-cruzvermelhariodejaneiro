@@ -4209,12 +4209,13 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
   `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca
   de um minuto), em vez do começo; o teto de áudios por dia é o mesmo. Nos dois casos a situação do
-  turno avisa o modelo ("Resposta em áudio: sim", fora do sistema congelado: o cache não muda), para
-  ele não dizer que não manda áudio e escrever na ordem em que se fala. Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
+  turno avisa o modelo ("Resposta em áudio: pode sair", fora do sistema congelado: o cache não muda), para
+  ele escrever na ordem em que se fala e não prometer nem negar o áudio (a voz desligada, o teto do dia ou a
+  resposta curta deixam só o texto). Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
   recibo, link de confirmação e texto fixo nunca. O texto falado sai sem link, marcação nem emoji
   (`textoParaFalarNoWhatsapp`), não sai abaixo de 60 caracteres nem se for quase só número (código,
-  protocolo), e, sem o pedido por escrito, é **só o começo** da resposta: até 350 caracteres, em fim de frase, com “O restante está
-  na mensagem escrita.” (`encurtarParaFalar`). No WhatsApp o modelo é sempre o `eleven_flash_v2_5`
+  protocolo), e, sem o pedido por escrito, é **só o começo** da resposta: até 350 caracteres, em fim de frase (o ponto
+  entre números, como em “R$ 1.500”, não termina a frase), com “O restante está na mensagem escrita.” (`encurtarParaFalar`). No WhatsApp o modelo é sempre o `eleven_flash_v2_5`
   (`MODELO_DO_WHATSAPP`: metade do crédito, mais rápido; a matéria fica no de narração), e há teto de
   15 áudios por pessoa e 150 no espaço por dia, contados em `whatsapp_mensagens` (`comando = 'voz'`)
   desde a meia-noite de Brasília (`audioNoTeto`; sem conseguir contar, não manda). Até 24/10/2026
