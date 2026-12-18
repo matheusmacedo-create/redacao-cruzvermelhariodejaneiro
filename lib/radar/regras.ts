@@ -146,7 +146,9 @@ export const UTM = {
 } as const
 
 export function comUtm(url: string, canal: keyof typeof UTM): string {
-  return url + (url.includes('?') ? '&' : '?') + UTM[canal]
+  // A UTM vai antes da âncora: o que vem depois do # não chega ao site, e a visita não seria contada.
+  const [base, ...ancora] = url.split('#')
+  return base + (base.includes('?') ? '&' : '?') + UTM[canal] + (ancora.length ? `#${ancora.join('#')}` : '')
 }
 
 /**

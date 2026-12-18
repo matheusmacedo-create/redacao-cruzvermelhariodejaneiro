@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/app/page-header'
 import { TelaDoRadar } from '@/components/app/radar/tela'
 import { requireWorkspace } from '@/lib/session'
 import { createClient } from '@/lib/supabase/server'
+import { todasAsLinhas } from '@/lib/supabase/paginar'
 import { tituloDaArea } from '@/lib/navegacao'
 import {
   AREAS, FAIXAS, ORIGENS, ehStatusDeDecisao,
@@ -43,12 +44,15 @@ export default async function RadarPage() {
     supabase.from('radar_itens')
       .select('id,rodada,publicado_em,faixa,origem,area,tema,fonte,titulo,fato,sugestao,link,aviso,veredito,motivo,link_nosso,story')
       .eq('workspace_id', ws).order('rodada', { ascending: false }).limit(TETO_DE_ITENS),
-    supabase.from('radar_decisoes').select('item_id,status,por,em').eq('workspace_id', ws).order('em', { ascending: false }).limit(1000),
+    // Todas, de mil em mil (ARQUITETURA §10.8): com duas rodadas por dia e 60 dias de guarda, passam de mil, e item
+    // decidido cuja decisão ficasse de fora voltaria a parecer pendente. Uma linha por item (chave primária).
+    todasAsLinhas<{ item_id: string; status: string; por: string | null; em: string }>((de, ate) =>
+      supabase.from('radar_decisoes').select('item_id,status,por,em').eq('workspace_id', ws).order('item_id').range(de, ate)),
     supabase.from('radar_rodadas').select('quando,proxima,lidos,fontes,no_radar,descartados,motivos').eq('workspace_id', ws).order('quando', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('radar_alertas').select('id,fonte,nivel,cor,detalhe,verificado_em,mudou_em,antes').eq('workspace_id', ws),
   ])
 
-  const falhou = Boolean(itensR.error || decisoesR.error || rodadaR.error)
+  const falhou = Boolean(itensR.error || decisoesR.error || rodadaR.error || alertasR.error)
 
   const itens: ItemDoRadar[] = ((itensR.data ?? []) as LinhaDeItem[])
     .filter((l) => FAIXAS.some((f) => f.chave === l.faixa))

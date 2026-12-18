@@ -221,7 +221,7 @@ const TERMOS: Termo[] = [
     termo: 'Radar de pautas',
     definicao: 'Onde aparecem os avisos oficiais, as notícias quentes e as novidades do Movimento que o radar achou, em três faixas, com a avaliação do Claude. A equipe aprova, recusa ou marca como já feito; nada é publicado sozinho.',
     areas: ['/radar'],
-    termos: ['radar', 'radar cvb-rj', 'sugestão de pauta', 'alertas'],
+    termos: ['radar', 'radar cvb-rj', 'sugestão de pauta', 'alerta oficial'],
     veja: ['pauta', 'cerebro'],
   },
   {
