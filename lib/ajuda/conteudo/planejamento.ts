@@ -2,12 +2,12 @@ import type { GuiaDaArea } from '../tipos'
 
 /**
  * A ajuda do planejamento editorial (no menu: Redação e o topo) — de onde a pauta nasce até quando
- * ela vai ao ar: Radar de pautas (/cerebro, com /cerebro/mapa), Pautas
+ * ela vai ao ar: Radar de pautas (/radar), o Cérebro (/cerebro, com /cerebro/mapa, fora do menu), Pautas
  * (/pautas, com a sala /pautas/[id], o formulário /registrar e o editor
  * /conteudos/[id], que o menu põe em Pautas), Calendário (/calendario) e
  * Projetos (/projetos, com /projetos/[id]).
  *
- * Cada frase tem apoio no código: app/(app)/cerebro, components/app/cerebro,
+ * Cada frase tem apoio no código: app/(app)/radar, components/app/radar, app/actions/radar.ts e lib/radar/regras.ts; app/(app)/cerebro, components/app/cerebro,
  * app/actions/cerebro.ts e lib/cerebro/**; app/(app)/pautas,
  * components/app/pautas/quadro.tsx, app/actions/quadro.ts, lib/pautas/quadro.ts,
  * app/(app)/registrar, app/(app)/conteudos, components/app/descricao-da-pauta.tsx
@@ -15,20 +15,172 @@ import type { GuiaDaArea } from '../tipos'
  * app/(app)/calendario; app/(app)/projetos, components/app/projetos,
  * app/actions/projetos.ts e lib/projetos/cronograma.ts. Os alvos `cerebro.*`,
  * `pautas.*`, `registrar.*`, `conteudo.*`, `calendario.*` e `projetos.*` são
- * marcados com `data-ajuda` nessas telas. Mudou a tela ou a regra, muda aqui
+ * marcados com `data-ajuda` nessas telas, como os `radar.*` do Radar. Mudou a tela ou a regra, muda aqui
  * no mesmo PR (docs/AJUDA.md).
  */
 
 // ---------------------------------------------------------------- Radar de pautas
 
 const RADAR: GuiaDaArea = {
+  href: '/radar',
+  paraQueServe: 'O Radar de pautas junta avisos oficiais, notícias quentes e novidades do Movimento que o radar achou nas fontes que acompanha, separados em três faixas: “Agir agora”, “Avaliar” e “Só acompanhar”. Cada item traz o fato, uma sugestão e a avaliação do Claude. O radar sugere e a equipe decide: nada aqui é publicado sozinho.',
+  quemUsa: 'Toda a equipe do Palácio Virtual vê o Radar e decide os itens. A decisão vale para todos: o item sai de “Para decidir” e vai para o “Histórico”, com o nome de quem decidiu.',
+  naPratica: {
+    titulo: 'Um aviso de chuva forte vira story de prevenção',
+    passos: [
+      'Na rodada da manhã, o radar põe em “Agir agora” um aviso de chuva forte para o Rio, com a sugestão de lembrar os cuidados na enchente.',
+      'A Carla lê o fato, toca em “Abrir a fonte” para conferir na origem e vê que a avaliação do Claude diz “Usar”.',
+      'Ela toca em “Aprovar”: o item vai para o “Histórico” com o nome dela, e a equipe sabe que a peça vai sair.',
+      'O Bruno copia o texto do story e o link para o Stories, já com a marcação do radar, e monta o story à mão.',
+    ],
+    resultado: 'A equipe reage rápido ao que acontece, sem vigiar dezenas de sites, e todo mundo vê o que já foi decidido.',
+  },
+  tour: [
+    {
+      titulo: 'O Radar de pautas',
+      texto: 'O radar lê fontes oficiais, a imprensa e o Movimento e traz aqui o que pode pedir uma resposta da filial. Ele sugere; quem decide é a equipe.',
+    },
+    {
+      alvo: 'radar.abas',
+      titulo: 'Para decidir e Histórico',
+      texto: '“Para decidir” mostra o que espera uma decisão. O “Histórico” guarda o que já foi decidido, com quem decidiu, e o que expirou.',
+    },
+    {
+      alvo: 'radar.filtros',
+      titulo: 'Filtrar por origem e área',
+      texto: 'Mostre só alertas oficiais, Movimento ou imprensa, e só o Rio, Petrópolis, o Brasil ou o mundo. A escolha fica guardada neste aparelho.',
+    },
+    {
+      alvo: 'radar.faixas',
+      titulo: 'As três faixas',
+      texto: '“Agir agora” pede resposta hoje; “Avaliar” traz até 5 itens para decidir se viram peça; “Só acompanhar” informa, sem ação por ora.',
+    },
+    {
+      alvo: 'radar.cartao',
+      titulo: 'Um item do radar',
+      texto: 'A fonte, o fato, a “Sugestão” e a “Avaliação do Claude” (Usar, Talvez ou Não usar, com o porquê). Alguns trazem também um story pronto, com link para uma página nossa.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'radar.acoes',
+      titulo: 'Decidir',
+      texto: '“Aprovar” marca o item para a equipe fazer a peça, “Recusar” descarta e “Já feito” diz que já foi tratado. Nada é publicado.',
+      seAusente: 'pular',
+    },
+    {
+      alvo: 'radar.rodape',
+      titulo: 'A rodada',
+      texto: 'Quantos itens o radar leu, quantos entraram e quantos foram descartados, e por quê.',
+    },
+  ],
+  tarefas: [
+    {
+      id: 'decidir-item',
+      titulo: 'Decidir um item do radar',
+      exemplo: 'Em “Avaliar”, uma nota da Federação Internacional sobre a temporada de chuvas tem avaliação “Talvez”; a Carla confere a fonte e toca em “Recusar”.',
+      passos: [
+        'Abra “Radar de pautas”, na aba “Para decidir”.',
+        'Leia o fato, a “Sugestão” e a “Avaliação do Claude”.',
+        'Toque em “Abrir a fonte” para conferir na origem.',
+        'Toque em “Aprovar”, “Recusar” ou “Já feito”.',
+        'O item sai da lista e vai para o “Histórico”, com o seu nome.',
+      ],
+      dica: '“Aprovar” não publica nem cria pacote: só avisa a equipe que aquele item vai virar peça.',
+    },
+    {
+      id: 'usar-story',
+      titulo: 'Usar o story sugerido',
+      passos: [
+        'Num item com o quadro “Story (teste) · link para página nossa”, toque em “Copiar texto”.',
+        'Toque em “Ver a página nossa” para conferir a página do site para onde o story vai levar.',
+        'Em “Link para o Stories”, toque em “Copiar” e cole o link na figurinha de link do story.',
+        'Para um post no X, use o “Link para o X” do mesmo jeito.',
+      ],
+      dica: 'Os links já levam a marcação do radar: é ela que mostra quantas visitas o radar trouxe ao site. Se “Copiar” não funcionar, aparece “Selecione e copie”: toque no link e copie pelo celular.',
+    },
+    {
+      id: 'desfazer-decisao',
+      titulo: 'Desfazer uma decisão',
+      passos: [
+        'Toque na aba “Histórico”.',
+        'Ache o item e toque em “Desfazer”.',
+        'Ele volta para “Para decidir”. Se a rodada dele já passou de 3 dias, fica no histórico como “Expirado”.',
+      ],
+    },
+    {
+      id: 'filtrar-radar',
+      titulo: 'Ver só um tipo de item',
+      passos: [
+        'Em “Origem”, toque em “Alerta oficial”, “Movimento” ou “Imprensa”.',
+        'Em “Área”, toque em “RJ”, “Petrópolis”, “Brasil” ou “Mundo”.',
+        'Para ver tudo de novo, toque em “Todos” e “Todas”.',
+      ],
+      dica: 'O filtro fica guardado neste aparelho; no celular de outra pessoa, ela vê o dela.',
+    },
+  ],
+  perguntas: [
+    {
+      id: 'o-que-e-o-radar',
+      pergunta: 'De onde vêm os itens do Radar?',
+      resposta: 'De uma leitura automática de fontes gratuitas: alertas oficiais, a imprensa e os sites do Movimento. A cada rodada, o radar descarta o que é repetido, antigo ou fora do assunto, separa o resto nas três faixas e o Claude dá uma avaliação de cada item.\n\nA linha do alto diz quando foi a última rodada e quando é a próxima; o rodapé diz quantos itens foram lidos e descartados.',
+      termos: ['fontes', 'rodada', 'feeds', 'automático', 'radar cvb-rj', 'ia'],
+    },
+    {
+      id: 'aprovar-publica',
+      pergunta: '“Aprovar” publica alguma coisa?',
+      resposta: 'Não. Nada no Radar é publicado sozinho, nem vira pacote. “Aprovar” só marca o item para a equipe fazer a peça; quem publica é uma pessoa, pelo caminho de sempre.',
+      termos: ['publicar', 'aprovar', 'postar', 'pacote', 'automático'],
+    },
+    {
+      id: 'avaliacao-do-claude',
+      pergunta: 'O que é a “Avaliação do Claude”?',
+      resposta: 'É a opinião do Claude sobre o item: “Usar”, “Talvez” ou “Não usar”, com o motivo. Serve para ajudar; quem decide é a equipe.',
+      termos: ['ia', 'claude', 'veredito', 'usar', 'talvez', 'não usar'],
+    },
+    {
+      id: 'expirado',
+      pergunta: 'O que quer dizer “Expirado”?',
+      resposta: 'Que ninguém decidiu o item em 3 dias depois da rodada. Ele sai de “Para decidir” e fica no “Histórico” como “Expirado”, só para registro.',
+      termos: ['sumiu', 'desapareceu', '3 dias', 'prazo'],
+    },
+    {
+      id: 'quem-decidiu',
+      pergunta: 'Quem vê a minha decisão? Dá para mudar?',
+      resposta: 'Toda a equipe vê, no “Histórico”, com o seu nome. Vale só a última decisão de cada item: “Desfazer” devolve o item para “Para decidir”, e aí qualquer pessoa pode decidir de novo.',
+      termos: ['desfazer', 'errei', 'mudar', 'voltar atrás', 'histórico'],
+    },
+    {
+      id: 'radar-atualiza',
+      pergunta: 'O Radar se atualiza sozinho?',
+      resposta: 'A tela mostra o que estava gravado quando você abriu. Para ver uma rodada nova ou a decisão de outra pessoa, recarregue a página. A sua decisão aparece na hora.',
+      termos: ['atualizar', 'recarregar', 'desatualizado', 'nova rodada'],
+    },
+    {
+      id: 'erro-ao-decidir',
+      pergunta: 'Apareceu “Não deu para gravar a decisão agora”. E agora?',
+      resposta: 'A decisão não foi gravada; o item continua onde estava. Espere um pouco e toque de novo.\n\nSe a mensagem disser que o item saiu do radar, ele passou de 60 dias e foi apagado: recarregue a página.',
+      termos: ['erro', 'não grava', 'Não deu para desfazer agora', 'Este item saiu do radar', 'Não deu para carregar parte do radar'],
+    },
+    {
+      id: 'onde-esta-o-cerebro',
+      pergunta: 'Onde foi parar o Cérebro?',
+      resposta: 'O Cérebro era o radar antigo e saiu do menu. Ele ainda abre: toque em “Buscar…”, no alto do menu (no celular, na lupa do topo), e digite “Cérebro”.',
+      termos: ['cérebro', 'cerebro', 'radar antigo', 'sugestões'],
+    },
+  ],
+  relacionadas: ['/pautas', '/redes', '/calendario'],
+}
+
+// ---------------------------------------------------------------- Cérebro (o radar antigo, fora do menu)
+
+const CEREBRO: GuiaDaArea = {
   href: '/cerebro',
-  paraQueServe: 'O Radar mostra o que o Cérebro leu nas contas oficiais do Rio e acha que pode virar pauta: o fato, por que apareceu, o que não pode e o plano por canal. O Cérebro recomenda; quem decide, produz e publica é o Palácio Virtual. A sugestão que a equipe leva adiante vira um pacote em rascunho em “Publicações”.',
-  quemUsa: 'Toda a equipe do Palácio Virtual vê o Radar, leva sugestões adiante e recusa as que não servem. A recusa vale para a equipe inteira: a sugestão some daqui e do painel do Cérebro em “Publicações”.',
+  paraQueServe: 'O Cérebro é o radar antigo, que saiu do menu quando o “Radar de pautas” passou a ser o radar da filial; ainda abre pela busca. Ele mostra o que leu nas contas oficiais do Rio e acha que pode virar pauta: o fato, por que apareceu, o que não pode e o plano por canal. A sugestão que a equipe leva adiante vira um pacote em rascunho em “Publicações”.',
+  quemUsa: 'Toda a equipe do Palácio Virtual vê o Cérebro, leva sugestões adiante e recusa as que não servem. A recusa vale para a equipe inteira: a sugestão some daqui e do painel do Cérebro em “Publicações”.',
   naPratica: {
     titulo: 'Uma chuva forte no Rio vira pauta de prevenção',
     passos: [
-      'O Cérebro lê nas contas oficiais do Rio o alerta de chuva forte para a noite e põe a sugestão no Radar.',
+      'O Cérebro lê nas contas oficiais do Rio o alerta de chuva forte para a noite e põe a sugestão na tela dele.',
       'A sugestão mostra o fato, por que apareceu, o que não pode (não inventar números de vítimas) e um plano por canal.',
       'A Carla acha a sugestão boa e toca em “Trazer para pauta”: vira um pacote em rascunho em “Publicações”.',
       'O Bruno ajusta o texto com as dicas de prevenção da filial e manda para aprovação.',
@@ -37,7 +189,7 @@ const RADAR: GuiaDaArea = {
   },
   tour: [
     {
-      titulo: 'O Radar de pautas',
+      titulo: 'O Cérebro',
       texto: 'O Cérebro lê as contas oficiais do Rio e sugere o que pode virar pauta, com uma nota de 0 a 100. Ele recomenda; quem decide e publica é o Palácio Virtual.',
     },
     {
@@ -71,7 +223,7 @@ const RADAR: GuiaDaArea = {
   telas: [
     {
       caminho: '/cerebro/mapa',
-      rotulo: 'Mapa do Radar',
+      rotulo: 'Mapa do Cérebro',
       tour: [
         {
           titulo: 'O mapa do Cérebro',
@@ -100,7 +252,7 @@ const RADAR: GuiaDaArea = {
       titulo: 'Levar uma sugestão para a produção',
       exemplo: 'A sugestão “Alerta de chuva forte: dicas de segurança” tem nota alta e plano para Instagram e site; a Carla toca em “Trazer para pauta” e o pacote aparece em rascunho em Publicações.',
       passos: [
-        'Abra “Radar de pautas” e toque na história, na lista.',
+        'Abra o Cérebro (busque “Cérebro” em “Buscar…”, ou na lupa do topo no celular) e toque na história, na lista.',
         'Leia o “Fato”, “O que não pode” e o “Plano por canal”. Se aparecer o aviso de que o Cérebro não viu ação da filial, confirme com a operação antes de seguir.',
         'Toque em “Rascunhar com IA” para a IA redigir matéria, legenda e stories, ou em “Trazer sem IA” para partir da legenda da fonte. Sem IA disponível, o botão é “Trazer para pauta”.',
         'Espere: o pacote abre em “Publicações”, em rascunho.',
@@ -123,7 +275,7 @@ const RADAR: GuiaDaArea = {
       id: 'gerar-briefing',
       titulo: 'Mandar o briefing do dia para a equipe',
       passos: [
-        'No alto do Radar, toque em “Gerar briefing”.',
+        'No alto do Cérebro, toque em “Gerar briefing”.',
         'Confira o texto: até quatro histórias por fila, cada uma com o primeiro motivo do Cérebro, e o que não pode hoje.',
         'Toque em “Copiar briefing” e cole onde a equipe conversa.',
         'Toque em “Fechar” para voltar.',
@@ -143,7 +295,7 @@ const RADAR: GuiaDaArea = {
       id: 'explorar-mapa',
       titulo: 'Explorar o mapa de ligações',
       passos: [
-        'No alto do Radar, toque em “Mapa”.',
+        'No alto do Cérebro, toque em “Mapa”.',
         'Use “Buscar no mapa…” para achar um nome, ou desligue nos botões ao lado os tipos que não interessam.',
         'Toque num nó para abrir o painel dele, com tudo o que está ligado.',
         'No painel, toque em “Isolar este ecossistema no mapa” para ver só aquele pedaço. “Ver o mapa inteiro” volta.',
@@ -165,7 +317,7 @@ const RADAR: GuiaDaArea = {
     {
       id: 'o-que-e-o-cerebro',
       pergunta: 'O que é o Cérebro?',
-      resposta: 'Um serviço à parte que observa uma lista fechada de contas oficiais do Rio, avalia cada publicação por seis perguntas e decide o que merece virar pauta. Ele não publica nada: o Radar é onde o Palácio Virtual vê as sugestões e decide.\n\n“Abrir o Cérebro”, no alto da tela, leva ao próprio Cérebro.',
+      resposta: 'Um serviço à parte que observa uma lista fechada de contas oficiais do Rio, avalia cada publicação por seis perguntas e decide o que merece virar pauta. Ele não publica nada: a tela do Cérebro é onde o Palácio Virtual vê as sugestões e decide.\n\n“Abrir o Cérebro”, no alto da tela, leva ao próprio Cérebro.',
       termos: ['ia', 'inteligência artificial', 'sugestões', 'robô', 'radar'],
     },
     {
@@ -213,7 +365,7 @@ const RADAR: GuiaDaArea = {
     {
       id: 'recusa-desfazer',
       pergunta: 'Quem vê a minha recusa? Dá para desfazer?',
-      resposta: 'A recusa vale para toda a equipe: a sugestão some do Radar e do painel do Cérebro em “Publicações”, e o motivo fica gravado no Cérebro. Aqui no Radar não há botão para desfazer; por isso, na dúvida, antes de escolher o motivo toque em “Cancelar”.',
+      resposta: 'A recusa vale para toda a equipe: a sugestão some da tela do Cérebro e do painel do Cérebro em “Publicações”, e o motivo fica gravado no Cérebro. Aqui não há botão para desfazer; por isso, na dúvida, antes de escolher o motivo toque em “Cancelar”.',
       termos: ['desfazer', 'recusar', 'não usar', 'errei', 'voltar atrás'],
     },
     {
@@ -230,7 +382,7 @@ const RADAR: GuiaDaArea = {
     },
     {
       id: 'radar-atualiza',
-      pergunta: 'O Radar se atualiza sozinho?',
+      pergunta: 'A tela do Cérebro se atualiza sozinha?',
       resposta: 'A tela guarda a leitura do Cérebro por até 5 minutos. Para ver a mais recente na hora, toque em “Sincronizar”. Levar adiante ou recusar uma história já atualiza a lista.',
       termos: ['atualizar', 'recarregar', 'desatualizado', 'sincronizar'],
     },
@@ -628,7 +780,7 @@ const PAUTAS: GuiaDaArea = {
       termos: ['erro', 'escolha pelo menos uma pessoa', 'revisar', 'aprovadores', 'não envia'],
     },
   ],
-  relacionadas: ['/aprovacoes', '/calendario', '/projetos', '/redes', '/cerebro'],
+  relacionadas: ['/aprovacoes', '/calendario', '/projetos', '/redes', '/radar'],
 }
 
 // ---------------------------------------------------------------- Calendário
@@ -1024,4 +1176,4 @@ const PROJETOS: GuiaDaArea = {
   relacionadas: ['/pautas', '/calendario'],
 }
 
-export const guias: GuiaDaArea[] = [RADAR, PAUTAS, CALENDARIO, PROJETOS]
+export const guias: GuiaDaArea[] = [RADAR, CEREBRO, PAUTAS, CALENDARIO, PROJETOS]
