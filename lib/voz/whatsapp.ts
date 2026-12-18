@@ -3,13 +3,15 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { enviarAudio, registrar, subirAudio, type ConfigDoWhatsapp } from '@/lib/whatsapp/servidor'
 import { inicioDoDiaEmBrasilia } from '@/lib/whatsapp/assistente/regras'
 import { falar, vozPara } from './elevenlabs'
-import { MODELO_DO_WHATSAPP, audioNoTeto, ehMp3, ehOgg, textoParaFalarNoWhatsapp } from './regras'
+import { MODELO_DO_WHATSAPP, TETO_DO_AUDIO_PEDIDO, audioNoTeto, daTempoDoAudio, ehMp3, ehOgg, tempoMinimoDoAudioMs, textoParaFalarNoWhatsapp } from './regras'
 
 type Admin = ReturnType<typeof createAdminClient>
 
 /**
- * A resposta do assistente também em áudio (ARQUITETURA §8.7), para quem falou com ele por áudio: quem escolhe falar
- * costuma preferir ouvir (está dirigindo, enxerga mal, lê com dificuldade).
+ * A resposta do assistente também em áudio (ARQUITETURA §8.7), para quem falou com ele por áudio — quem escolhe falar
+ * costuma preferir ouvir (está dirigindo, enxerga mal, lê com dificuldade) — ou escreveu pedindo ("me explica por
+ * áudio", regras.ts, pedeRespostaEmAudio). Pedido, o áudio é a explicação e vai mais longe (TETO_DO_AUDIO_PEDIDO);
+ * sem pedido, é o começo da resposta (TETO_DO_WHATSAPP).
  *
  * Sempre DEPOIS do texto, que já saiu e vale sozinho: o áudio é a mesma resposta, sem os links (textoParaFalarNoWhatsapp).
  * Só com a voz ligada para o WhatsApp em Configurações › Voz. Plano, pergunta, recibo, link de confirmação e texto fixo
@@ -19,9 +21,6 @@ type Admin = ReturnType<typeof createAdminClient>
  * Mensagem de voz (a bolinha com play) só com OGG Opus: a ElevenLabs manda Opus, e o arquivo é conferido pelos
  * primeiros bytes (OggS). Se não vier em Ogg, vai em MP3, como arquivo de áudio.
  */
-
-/** O áudio leva uns 2 a 5 s para ficar pronto e mais 1 a 3 s para subir e sair: sem esse tempo no turno, não começa. */
-export const TEMPO_MINIMO_DO_AUDIO_MS = 12_000
 
 /** Os áudios que o Palácio mandou hoje (desde a meia-noite de Brasília), do espaço ou só para a pessoa; null se não deu para contar. */
 async function audiosDeHoje(admin: Admin, workspaceId: string, userId: string | null): Promise<number | null> {
@@ -43,11 +42,14 @@ export async function responderEmAudio(p: {
   texto: string
   /** A hora-limite do turno (ms). */
   prazo: number
+  /** A pessoa pediu a resposta em áudio, por escrito: a fala vai até TETO_DO_AUDIO_PEDIDO. */
+  pedido?: boolean
 }): Promise<boolean> {
   try {
-    if (!p.config || p.prazo - Date.now() < TEMPO_MINIMO_DO_AUDIO_MS) return false
-    const falavel = textoParaFalarNoWhatsapp(p.texto)
-    if (!falavel) return false
+    // O mínimo do áudio mais curto primeiro (sem tempo nem para ele, nem prepara o texto); depois, o deste texto.
+    if (!p.config || p.prazo - Date.now() < tempoMinimoDoAudioMs(0)) return false
+    const falavel = textoParaFalarNoWhatsapp(p.texto, p.pedido ? { teto: TETO_DO_AUDIO_PEDIDO } : {})
+    if (!falavel || !daTempoDoAudio(p.prazo - Date.now(), falavel)) return false
     const ligada = await vozPara(p.workspaceId, 'whatsapp')
     if (!ligada) return false
     // O teto do dia: os áudios que já saíram hoje, da pessoa e do espaço (o registro de sempre, comando "voz").

@@ -4048,6 +4048,44 @@ recebimento e teste em `/configuracoes/whatsapp` (só admin). A Evolution API, u
   falhou, a linha entra com `status = erro`. `rotinaDaColeta` (rotina diária e fim de cada webhook) fecha o lote
   esquecido e retoma arquivo e linha pendentes. Interno: nada disso publica, e o log leva só o final do telefone.
   O que foi guardado só entra no acervo pela triagem, com uma pessoa decidindo (§7.10, "Triagem da coleta").
+- **Emergência antes de tudo (16/12/2026)** (`lib/whatsapp/emergencia.ts`, puro; o envio em `bot.ts`,
+  `avisarDaEmergencia`): texto ou transcrição de áudio que pede socorro (alguém desmaiou, não respira, se engasgou,
+  convulsão, sangramento, afogamento, incêndio, acidente agora, assalto, tiro) recebe na hora, sem fila e fora do teto
+  de respostas, os telefones 192, 193 e 190; quem fala em tirar a própria vida (em primeira pessoa) recebe o CVV, 188.
+  É lido antes de tudo, até do código de ida (a mensagem que pede socorro não vira tentativa de código, mesmo com seis
+  números juntos), e respondido antes do "Não fui eu", do autocadastro, da coleta, do bot e do assistente: o número
+  não é acompanhado o tempo todo e não chama socorro. Um aviso a cada 10 min por número e por tipo
+  (`whatsapp_mensagens.comando` = `emergencia` ou `emergencia_vida`, na saída; sem conseguir contar, manda). Quem não é
+  da equipe fica só com isso (a entrada é registrada com a mesma marca; numa reentrega da mesma mensagem o aviso é
+  conferido de novo, para o caso de o envio anterior ter falhado); quem é segue o caminho de sempre, porque o
+  pedido que veio junto ("chamado: aluno desmaiou na sala 3") precisa continuar. Os padrões são estreitos: "socorro"
+  só como pedido ("Maria do Socorro" é nome, e o autocadastro pede o nome), e em mensagem de qualquer tamanho (a
+  transcrição de um áudio de 30 segundos passa de 60 palavras), "emergência" sem as expressões fixas
+  ("curso", "contato", "saída de emergência") e em mensagem curta ou com urgência, os relatos só até 60 palavras e
+  nunca em mensagem sobre conteúdo (matéria, post, legenda, roteiro; "vídeo", "arte" e "notícia" só com o assunto
+  junto, como "vídeo sobre…", porque quem pede socorro também diz "vou mandar um vídeo"; campanha, palestra e simulado
+  só com o assunto, como "simulado de incêndio", ou ditos como treino, "é o simulado", porque é nos eventos que a
+  emergência acontece: "desmaiou na palestra" vale; o conteúdo só desfaz o que vem depois dele na mesma frase e, na
+  primeira frase, os relatos do resto da mensagem: "Pauta: incêndio na comunidade. Duas pessoas desmaiaram." não conta, "meu pai
+  não respira, vi um post" conta, e no resto da mensagem o pedido explícito e o caso grave ainda contam quando quem
+  escreve está lá, "Faz um post. Socorro, meu pai não está respirando!"; o treino dito como treino, "é o simulado",
+  "era só treino", vale para a mensagem inteira, menos para o pedido explícito e os casos graves, e é lido com acento:
+  "desmaiou e o treinamento parou" conta; treino sem o "só" é o lugar, "foi o treino de vôlei", e a dúvida e o
+  desmentido não são treino, "achei que era só treino, mas não é"); "a impressora engasgou" (o objeto colado ao verbo, não em outra
+  frase da mensagem, nem depois de uma pausa), "afogado em trabalho" (afogado em qualquer coisa que não seja água; a
+  exceção vale para cada vez que o relato aparece, então "afogado em trabalho e uma criança afogada na piscina" vale), "atropelou o prazo",
+  "extintor de incêndio", "vou morrer de calor" e "vou me matar de rir" não contam ("quero morrer de tristeza" conta:
+  só o jeito de falar, com a causa numa lista fechada, fica de fora), e o alarme de incêndio só conta
+  tocando ("disparou sem motivo" não). O acidente só conta com o "agora" (ou o ferido) na mesma frase: a vírgula não
+  separa, o ponto sim ("Ontem tive um acidente de carro. Agora estou bem" não conta). Lê até 4.000 caracteres, o que o leitor da mensagem guarda do texto (a
+  transcrição vem com até 2.000). Legenda de foto não é lida (a coleta). Os
+  números da campanha e da newsletter têm atendimento próprio e ainda não passam por aqui. Conferido em
+  `scripts/conferir-whatsapp.ts`.
+- **"Digitando…" (16/12/2026)** (`mostrarDigitando`, em `servidor.ts` e `kapso.ts`): antes de cada turno do
+  assistente, a mensagem recebida é marcada como lida e a pessoa vê "digitando…" (a mesma rota do envio, com `status:
+  "read"` e `typing_indicator`, sem `to`; some com a resposta ou depois de uns 25 s). Esperado antes do turno, com 3 s
+  de tempo: chegando depois da resposta, ficaria na tela sem nada vir. Melhor esforço; não é mensagem e não é
+  registrado.
 - **Baileys é não oficial:** o WhatsApp pode bloquear número que pareça spam. Por isso só mandamos para
   quem confirmou o número, com teto por link. Use um chip só do Palácio.
 
@@ -4175,20 +4213,30 @@ aplicá-la e nada muda: a matéria sai sem áudio e o WhatsApp responde só por 
   narra as que não têm, **uma matéria por rodada** (`maximoPorRodada: 1`, rodada de até 250 s), e
   devolve `itens` (cada matéria com o desfecho) e `proximoTitulo`: a tela mostra barra, matéria da vez,
   relógio, estimativa e a lista de concluídas, para o trabalho de ~1 min por matéria não parecer travado.
-- **WhatsApp** (§8.5): quem falou com o assistente por **áudio** recebe a resposta por escrito,
+- **WhatsApp** (§8.5): quem falou com o assistente por **áudio**, ou escreveu pedindo a resposta em
+  áudio (16/12/2026: "me explica por áudio", "responde em áudio", "manda um áudio", "quero ouvir";
+  `pedeRespostaEmAudio`, que não conta quem só fala DE áudio, recusa ("não precisa responder em áudio"), anuncia
+  o que vai fazer ("vou falar por áudio depois"), pergunta se pode mandar um ("posso mandar um áudio?"), quer ouvir
+  outra coisa ("posso ouvir sua proposta"), conta o áudio
+  de outra pessoa ("minha mãe manda um áudio toda manhã") ou usa "conta" e "fala" como nome ("minha conta por
+  áudio chegou")), recebe a resposta por escrito,
   como sempre, e logo depois a mesma resposta falada (`responderEmAudio`, passado ao turno como
-  `emAudio` pelo `bot.ts`). Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
+  `emAudio` pelo `bot.ts`). O pedido por escrito lê até 900 caracteres (`TETO_DO_AUDIO_PEDIDO`, cerca
+  de um minuto), em vez do começo; o teto de áudios por dia é o mesmo. Nos dois casos a situação do
+  turno avisa o modelo ("Resposta em áudio: pode sair", fora do sistema congelado: o cache não muda), para
+  ele escrever na ordem em que se fala e não prometer nem negar o áudio (a voz desligada, o teto do dia ou a
+  resposta curta deixam só o texto). Só a resposta comum do modelo, inteira numa mensagem: plano, pergunta,
   recibo, link de confirmação e texto fixo nunca. O texto falado sai sem link, marcação nem emoji
   (`textoParaFalarNoWhatsapp`), não sai abaixo de 60 caracteres nem se for quase só número (código,
-  protocolo), e é **só o começo** da resposta: até 350 caracteres, em fim de frase, com “O restante está
-  na mensagem escrita.” (`encurtarParaFalar`). No WhatsApp o modelo é sempre o `eleven_flash_v2_5`
+  protocolo), e, sem o pedido por escrito, é **só o começo** da resposta: até 350 caracteres, em fim de frase (o ponto
+  entre números, como em “R$ 1.500”, não termina a frase), com “O restante está na mensagem escrita.” (`encurtarParaFalar`). No WhatsApp o modelo é sempre o `eleven_flash_v2_5`
   (`MODELO_DO_WHATSAPP`: metade do crédito, mais rápido; a matéria fica no de narração), e há teto de
   15 áudios por pessoa e 150 no espaço por dia, contados em `whatsapp_mensagens` (`comando = 'voz'`)
   desde a meia-noite de Brasília (`audioNoTeto`; sem conseguir contar, não manda). Até 24/10/2026
   lia a resposta inteira, até 700 caracteres, no modelo de narração. Pede Opus à ElevenLabs e confere `OggS` nos primeiros
   bytes: só OGG Opus vira mensagem de voz (`audio.voice: true`); se não vier Ogg, vai MP3 como
   arquivo de áudio. Só dentro da janela de 24 h (modelo não leva áudio), nunca pela fila, com pelo
-  menos 12 s sobrando no turno; registrado em `whatsapp_mensagens` com `comando = 'voz'`, sem texto.
+  menos 12 s sobrando no turno (até 20 s no áudio pedido, que é mais longo: `tempoMinimoDoAudioMs`); registrado em `whatsapp_mensagens` com `comando = 'voz'`, sem texto.
 - **Ajuda** (06/11/2026, docs/AJUDA.md §12): o botão "Ouvir" da ajuda (painel "?", Central e tour) pede
   `/api/ajuda/ouvir?c=<código do texto>`; a rota só aceita texto da própria ajuda, grava com `vozDaAjuda` (a voz
   escolhida, modelo `eleven_flash_v2_5`, sem interruptor próprio) na primeira vez e guarda em `ajuda/ouvir/` no Blob

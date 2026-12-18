@@ -73,8 +73,9 @@ export type EntradaDoAssistente = {
   /** A mensagem veio de um áudio: o eco do que foi entendido ("_Entendi do áudio:_ “…”"), na frente da primeira resposta. */
   eco?: string | null
   /**
-   * A mensagem veio de um áudio e a voz da instituição está ligada para o WhatsApp (lib/voz/whatsapp.ts): a resposta
-   * comum do modelo, depois de sair por escrito, sai também falada. Plano, pergunta e texto fixo nunca.
+   * A mensagem veio de um áudio, ou pediu a resposta em áudio por escrito (lib/voz/regras.ts, pedeRespostaEmAudio): a
+   * resposta comum do modelo, depois de sair por escrito, sai também falada, se a voz da instituição estiver ligada
+   * para o WhatsApp (lib/voz/whatsapp.ts). Plano, pergunta e texto fixo nunca. O modelo fica sabendo pela situação.
    */
   emAudio?: ((texto: string) => Promise<unknown>) | null
 }
@@ -192,6 +193,7 @@ export async function responderComAssistente(e: EntradaDoAssistente): Promise<vo
     const { contexto, citada, mensagem } = montarContexto(dados)
     const situacao = textoDaSituacao({
       agora: new Date(), papel: pessoa.papel, nivel: ia.nivel, podeAgir: ia.podeAgir, confirmacaoNoPalacio: ia.noPalacio, escrita: ia.escrita,
+      emAudio: Boolean(e.emAudio),
     })
     const rascunho = criarRascunho()
     // Os preparos: a escrita ligada para a pessoa (e o número recente), as conferências no banco e os limites do dia.

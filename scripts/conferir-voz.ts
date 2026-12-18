@@ -1,7 +1,7 @@
 // Confere as regras puras da voz da instituição (lib/voz) e o "Ouça esta matéria" da página. Sem rede e sem banco.
 // Uso: npx tsx scripts/conferir-voz.ts
 import {
-  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_WHATSAPP, audioNoTeto, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
+  FECHO_DO_AUDIO_CORTADO, MINIMO_DO_WHATSAPP, MODELO_DO_WHATSAPP, TAMANHO_DO_TRECHO, TETOS_DE_AUDIO_POR_DIA, TETO_DO_AUDIO_PEDIDO, TETO_DO_WHATSAPP, audioNoTeto, daTempoDoAudio, pedeRespostaEmAudio, encurtarParaFalar, dividirEmTrechos, ehAudioDeNarracao, ehMp3, ehOgg, lerConfigDaVoz, textoParaFalarNoWhatsapp, textoParaNarrar,
 } from '../lib/voz/regras'
 import { nomeDoAudio } from '../lib/voz/nome-do-audio'
 import { montarPaginaDoArtigo } from '../lib/site/artigo-html'
@@ -68,6 +68,12 @@ conferir(curta !== null && curta.length <= TETO_DO_WHATSAPP, `resposta longa vir
 conferir(Boolean(curta?.endsWith(FECHO_DO_AUDIO_CORTADO)) && Boolean(curta?.startsWith('A frase número um da resposta comprida do assistente.')), `corta em fim de frase, com o fecho: ${curta}`)
 const semPontoLongo = encurtarParaFalar('palavra '.repeat(80).trim())
 conferir(semPontoLongo.length <= TETO_DO_WHATSAPP && semPontoLongo.includes('…') && semPontoLongo.endsWith(FECHO_DO_AUDIO_CORTADO), `frase única longa corta no espaço, com reticências: ${semPontoLongo.length}`)
+// O ponto entre números ("R$ 1.500", "3.2") não termina a frase. O "R$ 1." cabe no teto e o "500" não: antes, a
+// fala parava em "R$ 1.".
+const valorNoTeto = encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1.500 de repasse para a filial. ${'Mais texto depois. '.repeat(4)}`)
+conferir(valorNoTeto === `${'Uma frase. '.repeat(27).trim()} ${FECHO_DO_AUDIO_CORTADO}`, `o corte para antes do valor, sem "R$ 1.": ${valorNoTeto.slice(-90)}`)
+// O mesmo texto com o valor sem ponto chega até o valor: o corte acima cai de fato no ponto do milhar.
+conferir(encurtarParaFalar(`${'Uma frase. '.repeat(27)}R$ 1 de repasse. ${'Mais texto depois. '.repeat(4)}`).includes('R$ 1 de repasse.'), 'o caso do milhar cai no limite do corte')
 conferir(textoParaFalarNoWhatsapp('Pronto, sua mensagem foi enviada para a Ana.') === null, `abaixo de ${MINIMO_DO_WHATSAPP} caracteres fica só no texto`)
 conferir(!audioNoTeto({ pessoa: 0, espaco: 0 }) && audioNoTeto({ pessoa: TETOS_DE_AUDIO_POR_DIA.pessoa, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: TETOS_DE_AUDIO_POR_DIA.espaco }), 'teto do dia: da pessoa e do espaço')
 conferir(audioNoTeto({ pessoa: null, espaco: 0 }) && audioNoTeto({ pessoa: 0, espaco: null }), 'sem conseguir contar, não manda (sem conta, sem gasto)')
@@ -106,6 +112,40 @@ const semAudio = montarPaginaDoArtigo(base)
 conferir(!semAudio.includes('<audio') && !semAudio.includes('news-ouvir') && !semAudio.includes('playbackRate'), 'sem narração, nada de player, CSS nem script dele')
 const malicioso = montarPaginaDoArtigo({ ...base, audio: { nome: '"><script>alert(1)</script>.mp3' } })
 conferir(!malicioso.includes('<audio') && !malicioso.includes('alert(1)'), 'nome fora do padrão não entra na página')
+
+// O áudio pedido por escrito (16/12/2026): o pedido explícito vale; falar DE áudio, não.
+for (const t of ['responde em áudio', 'me explica por áudio como abrir um chamado', 'pode mandar num áudio?', 'manda um áudio', 'quero ouvir',
+  'o que tenho hoje? responde em áudio', 'me fala por mensagem de voz', 'grava um audiozinho explicando',
+  // Revisão do PR 465: o infinitivo pedido, a negação de outra frase e o pedido no fim de uma mensagem longa.
+  'pode me mandar um áudio?', 'pode enviar um áudio explicando', 'Não entendi. Me explica por áudio?',
+  'prefiro ouvir em vez de ler', 'quero ouvir, pode ser?', 'lê em voz alta pra mim', 'Não. Me explica por áudio', 'já manda em áudio', 'me explica isso no áudio', 'o senhor me manda um áudio?', 'a senhora me explica por áudio?', 'e o resto manda em áudio', 'posso pedir pra você responder em áudio?', 'dá pra responder em áudio?', 'eu quero ouvir', 'eu quero a resposta em áudio', 'eu prefiro ouvir', 'queria a resposta em áudio', `${'Bom dia, tudo certo por aí? '.repeat(45)}responde em áudio`, 'conta por áudio o que houve', 'fala por áudio comigo', 'me conta por áudio']) conferir(pedeRespostaEmAudio(t), `pede áudio: "${t}"`)
+for (const t of ['o áudio da matéria não toca', 'recebi o áudio da Maria', 'a Ana mandou por áudio o pedido de ontem', 'quais são meus avisos?', 'áudio', '',
+  'não precisa responder em áudio', 'não precisa me mandar um áudio', 'não quero ouvir', 'nem manda áudio, só escreve', 'o locutor fala no áudio da matéria', 'vou te mandar um áudio agora', 'já vou responder em áudio',
+  'vou falar por áudio depois', 'posso ouvir sua proposta amanhã', 'quero ouvir o podcast da Cruz Vermelha', 'o professor fala em voz alta',
+  'Não quero que você me mande um áudio', 'me conta o que o cara falou no áudio ontem', 'me explica. A Ana falou no áudio ontem', 'acabei de mandar um áudio',
+  // Quarta rodada: a recusa com "é preciso" e "é necessário".
+  'Não é preciso mandar áudio', 'não é necessário responder em áudio', 'não é preciso me mandar um áudio',
+  // Quinta rodada: o áudio de outra pessoa, contado na terceira pessoa.
+  'Minha mãe manda um áudio toda manhã', 'Meu filho fala por áudio', 'ela manda um áudio', 'pede pra ela me mandar um áudio', 'minha chefe sempre manda um áudio', 'meu filho pode mandar um áudio',
+  // Oitava rodada: quem pergunta se pode mandar o áudio não pede a resposta em áudio.
+  'Posso mandar um áudio?', 'posso te mandar um áudio?', 'posso falar por áudio?', 'dá pra eu mandar por áudio?', 'eu posso gravar um áudio?',
+  // Décima rodada: "conta" e "fala" com o artigo ou o possessivo antes são o nome, não o verbo.
+  'Minha conta por áudio chegou', 'Sua fala por áudio ficou ótima', 'a conta em áudio do mês']) {
+  conferir(!pedeRespostaEmAudio(t), `não pede áudio: "${t}"`)
+}
+{
+  const longa = 'Você tem três avisos hoje. O primeiro é a aprovação da matéria sobre a campanha de vacinação. O segundo é um chamado da TI sobre a impressora. O terceiro é a reunião de coordenação às três da tarde. '.repeat(5)
+  const resumo = textoParaFalarNoWhatsapp(longa)
+  const pedida = textoParaFalarNoWhatsapp(longa, { teto: TETO_DO_AUDIO_PEDIDO })
+  conferir(resumo !== null && resumo.length <= TETO_DO_WHATSAPP, `sem pedido, o áudio é o começo (${resumo?.length})`)
+  conferir(pedida !== null && pedida.length <= TETO_DO_AUDIO_PEDIDO && pedida.length > TETO_DO_WHATSAPP * 2 && pedida.endsWith(FECHO_DO_AUDIO_CORTADO), `pedido, o áudio vai mais longe (${pedida?.length})`)
+  // Revisão do PR 465 (nona rodada): o áudio pedido, mais longo, só começa com o tempo de gravá-lo inteiro no turno.
+  const comum = textoParaFalarNoWhatsapp(longa) ?? ''
+  conferir(daTempoDoAudio(13_000, comum), 'o áudio comum começa com 13 s sobrando')
+  conferir(!daTempoDoAudio(11_000, comum), 'o áudio comum não começa com 11 s sobrando')
+  conferir(!daTempoDoAudio(13_000, pedida ?? ''), `o áudio pedido (${pedida?.length} caracteres) não começa com 13 s sobrando`)
+  conferir(daTempoDoAudio(21_000, pedida ?? ''), 'o áudio pedido começa com 21 s sobrando')
+}
 
 console.log(erros ? `${erros} erro(s) em ${casos} casos` : `ok: ${casos} casos`)
 process.exit(erros ? 1 : 0)

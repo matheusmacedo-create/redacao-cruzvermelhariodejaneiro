@@ -38,6 +38,7 @@ import {
 import { lerRespostaDaVisita, respostaClaraDaVisita } from '../lib/portaria/regras'
 import { interativoDaFicha, lerBotaoDaFicha, modeloDaFichaForaDaJanela, montagemDaFicha as montagemDaFichaReal, textoDaFicha, type FichaDaVisita } from '../lib/whatsapp/portaria-regras'
 import { URGENCIA } from '../lib/chamados/regras'
+import { TEXTO_DA_EMERGENCIA, comandoDaEmergencia, lerEmergencia } from '../lib/whatsapp/emergencia'
 import { corpoParaWhatsapp, emailDeAviso, ofereceNaoFuiEu as avisoOfereceNaoFuiEu } from '../lib/contas/emails'
 import { buscarDuvida, palavrasDaDuvida, pedidoDaDuvida } from '../lib/whatsapp/duvidas'
 import { ehFimDaColeta, nomeDoArquivoRecebido, opcoesDeAutorizacao, tituloProvisorio } from '../lib/whatsapp/envio-regras'
@@ -1592,6 +1593,71 @@ conferirEnvioPelaKapso().catch((causa) => { falhas++; console.log('FALHOU: o env
     for (const parte of ['*portaria*', '*financeiro*', '*presença*', '*veículos*', '*estoque*', '*status*', '*colaborador:*', 'Escreva do seu jeito']) contem(tudo, parte, `passeio completo: ${parte}`)
     igual(tudo.length < 3500, true, `passeio completo cabe numa mensagem (${tudo.length})`)
   }
+  // A regra de emergência (lib/whatsapp/emergencia.ts, 16/12/2026): o pedido de socorro vale; a rotina da equipe, não.
+  {
+    const socorro = ['socorro', 'SOCORRO!!!', 'socorro, me ajuda', 'preciso de socorro aqui na sede', 'Emergência!', 'é uma emergência, venham rápido', 'meu pai desmaiou',
+      'ele não está respirando', 'a criança parou de respirar', 'minha filha engasgou com uma bala', 'tá tendo uma convulsão aqui', 'está sangrando muito',
+      'tem uma criança afogada na piscina', 'a casa está pegando fogo', 'acidente agora na avenida, tem ferido', 'estou sendo assaltado', 'meu filho engoliu remédio',
+      // Revisão do PR 465: o objeto em outra frase, o vídeo do que acontece e o alarme tocando não apagam o pedido.
+      'meu filho engasgou com o pão, liga pra ele no celular', 'ele não consegue respirar, vou mandar um vídeo', 'minha mãe desmaiou, te mando um vídeo',
+      'o alarme de incêndio está tocando no 3º andar', 'o alarme de incêndio disparou e tem fumaça', 'meu filho engasgou com papel',
+      // Segunda revisão: "não respira", o infarto dito de outro jeito e a emergência durante um evento (campanha, palestra).
+      'minha mãe não respira', 'ele sofreu um infarto agora', 'meu pai teve um infarto', 'uma pessoa desmaiou na palestra',
+      'alguém engasgou durante a campanha', 'a criança engasgou, como faço a manobra de desengasgo?', 'a criança se afogou na piscina', 'o menino foi atropelado na frente da sede',
+      // Terceira revisão: o uso figurado numa parte da mensagem não apaga o relato de verdade na outra.
+      'a impressora travou, bebê engasgou', 'a impressora travou e o bebê engasgou', 'estou afogado em trabalho, criança afogada na piscina',
+      'estou afogado em trabalho e tem uma criança afogada na piscina', 'atropelou o prazo de novo, mas agora um carro atropelou uma pessoa aqui']
+    for (const t of socorro) igual(lerEmergencia(t), 'socorro', `emergência: "${t}"`)
+    for (const t of ['quero me matar', 'não aguento mais viver', 'estou pensando em suicídio', 'quero morrer',
+      // Revisão do PR 465 (quarta rodada): "a própria vida", sem o "minha".
+      'estou pensando em tirar a própria vida', 'quero tirar minha própria vida', 'vou acabar com a própria vida',
+      // Quinta rodada: "morrer de" com a causa; só o jeito de falar ("morrer de rir", "de vergonha", "de fome") fica fora.
+      'quero morrer de tristeza', 'quero morrer de desgosto']) igual(lerEmergencia(t), 'vida', `emergência (CVV): "${t}"`)
+    for (const t of ['vou morrer de vergonha', 'quero morrer de rir', 'vou morrer de fome', 'vou morrer de calor', 'vou morrer de saudade', 'vou morrer de tédio', 'vou morrer de tanto trabalhar'])
+      igual(lerEmergencia(t), null, `emergência: o jeito de falar não é o CVV: "${t}"`)
+    igual(lerEmergencia('vou tirar a vida dele'), null, 'emergência: tirar a vida de outro não é o CVV')
+    const rotina = ['Maria do Socorro da Silva', 'Nossa Senhora do Perpétuo Socorro', 'curso de primeiros socorros', 'quero fazer o curso de emergência',
+      'qual o telefone de emergência da sede?', 'contato de emergência: minha mãe', 'a saída de emergência está trancada', 'chamado: extintor de incêndio vencido no 2º andar',
+      'a impressora engasgou de novo', 'estou afogado em trabalho hoje', 'vou morrer de calor nessa sala', 'post sobre criança engasgada para a campanha do desengasgo',
+      'matéria do simulado de incêndio', 'legenda: ela desmaiou durante o treinamento de 2019', 'plano de emergência da filial', 'urgente: preciso do relatório', 'bom dia', '',
+      'qual o telefone da emergência?', 'cadê o kit da emergência?', 'o alarme de incêndio precisa de manutenção', 'o motor do carro engasgou na subida',
+      'vídeo sobre como ajudar quem não consegue respirar', 'roteiro do vídeo: a pessoa não consegue respirar', 'o alarme de incêndio está tocando, é o simulado', 'o alarme de incêndio disparou sem motivo',
+      'vou me matar de rir com esse vídeo', 'vou me matar de trabalhar hoje', 'a equipe atropelou o prazo', 'fui atropelado pelas demandas da semana', 'estou afogada em pedidos',
+      'o simulado de incêndio é amanhã', 'campanha do desengasgo: quantas pessoas desmaiaram no ano passado?',
+      // Sétima rodada: o conteúdo na primeira frase vale para a mensagem inteira; "é só um simulado", em qualquer ponto.
+      'faz um post sobre quem não respira', 'Bom dia! Faz um post sobre parada cardíaca.', 'Pauta: incêndio na comunidade. Duas pessoas desmaiaram.', 'Alguém desmaiou! É só um simulado']
+    for (const t of rotina) igual(lerEmergencia(t), null, `não é emergência: "${t}"`)
+    // Sétima rodada: o conteúdo depois do relato (noutra frase, ou depois dele na mesma) não desfaz o pedido de socorro.
+    for (const t of ['Meu pai não respira, eu tava vendo um post', 'socorro meu filho engasgou vi num post', 'meu pai não está respirando eu estava vendo um post',
+      'Socorro! Minha mãe desmaiou. Eu tava fazendo a legenda']) igual(lerEmergencia(t), 'socorro', `emergência com conteúdo depois: "${t}"`)
+    // Oitava rodada: o "e" de ligação não é o "é" do treino; o caso grave vale mesmo com "era só treino"; o pedido
+    // explícito de socorro vale em mensagem longa (a transcrição de um áudio de 30 segundos passa de 60 palavras).
+    const audioLongo = `Alô, alô, socorro, por favor, me ajuda, ${'eu não sei o que fazer, a gente estava aqui em casa almoçando normalmente e de repente '.repeat(4)}meu pai caiu no chão`
+    for (const t of ['Socorro, alguém desmaiou durante a aula e o treinamento parou', 'Meu pai não respira, era só treino', audioLongo])
+      igual(lerEmergencia(t), 'socorro', `emergência: "${t.slice(0, 60)}"`)
+    for (const t of ['o alarme de incêndio está tocando, é o simulado', 'alguém desmaiou! é só um simulado', 'alguém desmaiou! e so um simulado', 'ela desmaiou, mas era só treino'])
+      igual(lerEmergencia(t), null, `não é emergência (treino): "${t}"`)
+    // Nona rodada: o pedido explícito e o caso grave dito por quem está lá valem depois do conteúdo da primeira frase;
+    // o pedido explícito vale com o treino mencionado; "o treino de vôlei" é o lugar; a dúvida e o desmentido não são
+    // treino; e o pedido no fim de uma mensagem longa (até 4.000 caracteres, o que o leitor da mensagem guarda) conta.
+    for (const t of ['Faz um post sobre engasgo. Socorro, meu pai não está respirando!', 'Faz a legenda do post. Agora meu pai teve uma parada cardíaca aqui',
+      'Eu tava fazendo a legenda e minha mãe desmaiou, socorro, me ajuda', 'Socorro, por favor! Ela desmaiou, é só um simulado?',
+      'Minha mãe desmaiou. Foi o treino de vôlei, ela está caída', 'Ela desmaiou. Achei que era só treino, mas não é', 'Não é simulado, ela desmaiou de verdade',
+      `${'Bom dia a todos. '.repeat(130)}Socorro, por favor, meu pai caiu`])
+      igual(lerEmergencia(t), 'socorro', `emergência (nona rodada): "${t.slice(0, 70)}"`)
+    for (const t of ['Faz um post sobre parada cardíaca. Quando a pessoa não respira, ligue 192.', 'Post sobre engasgo. Quando alguém pede socorro, ajude.',
+      'Legenda: ela desmaiou. Era só um treino de primeiros socorros', 'ela desmaiou, era só o treino'])
+      igual(lerEmergencia(t), null, `não é emergência (nona rodada): "${t}"`)
+    // Décima rodada: o acidente e o "agora" (ou o ferido) só contam na mesma frase; a vírgula não separa.
+    for (const t of ['Ontem tive um acidente de carro. Agora estou bem', 'Estou machucado. Vi um acidente no jornal'])
+      igual(lerEmergencia(t), null, `não é emergência (décima rodada): "${t}"`)
+    for (const t of ['Acidente na avenida, tem feridos', 'Teve um acidente aqui, tem gente machucada', 'Tem gente ferida, foi um acidente de moto'])
+      igual(lerEmergencia(t), 'socorro', `emergência (décima rodada): "${t}"`)
+    for (const parte of ['*192*', '*193*', '*190*']) contem(TEXTO_DA_EMERGENCIA.socorro, parte, `emergência: o texto traz ${parte}`)
+    contem(TEXTO_DA_EMERGENCIA.vida, '188', 'emergência: o texto do risco de vida traz o CVV')
+    igual(comandoDaEmergencia('socorro') !== comandoDaEmergencia('vida') && comandoDaEmergencia('vida').length <= 40, true, 'emergência: uma marca por tipo, no limite da coluna')
+  }
+
   if (falhas) { console.log(`\n${falhas} falha(s).`); process.exit(1) }
 
   console.log('WhatsApp: tudo certo.')

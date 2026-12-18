@@ -1422,7 +1422,7 @@ const PERFIL: GuiaDaArea = {
 
 const VOZ: GuiaDaArea = {
   href: '/configuracoes/voz',
-  paraQueServe: 'Voz dá à filial uma voz própria, pela ElevenLabs. Com ela ligada, as matérias publicadas no site ganham o “Ouça esta matéria”, e o assistente do WhatsApp responde também em áudio a quem falou com ele por áudio. Os dois usos começam desligados e ligam separados.',
+  paraQueServe: 'Voz dá à filial uma voz própria, pela ElevenLabs. Com ela ligada, as matérias publicadas no site ganham o “Ouça esta matéria”, e o assistente do WhatsApp responde também em áudio a quem falou com ele por áudio ou escreveu pedindo o áudio. Os dois usos começam desligados e ligam separados.',
   quemUsa: 'Só administradores abrem esta aba. Quem publica matérias não precisa fazer nada: com a narração ligada, o áudio sai junto com a página.',
   naPratica: {
     titulo: 'A matéria que também se ouve',
@@ -1454,7 +1454,7 @@ const VOZ: GuiaDaArea = {
     {
       alvo: 'voz.whatsapp',
       titulo: 'Áudio no WhatsApp',
-      texto: 'Ligado, quem fala com o assistente por áudio recebe a resposta por escrito e, logo depois, a mesma resposta falada. Links, códigos e planos ficam só no texto.',
+      texto: 'Ligado, quem fala com o assistente por áudio recebe a resposta por escrito e, logo depois, o começo dela falado. Quem escreve pedindo “me explica por áudio” ouve mais, até cerca de um minuto. Links, códigos e planos ficam só no texto.',
       seAusente: 'pular',
     },
   ],
@@ -1500,13 +1500,13 @@ const VOZ: GuiaDaArea = {
     {
       id: 'audio-gasta-credito',
       pergunta: 'Quanto crédito a voz gasta?',
-      resposta: 'A ElevenLabs cobra por caractere. Uma matéria de 4 mil caracteres gasta uns 4 mil na primeira publicação; republicar sem mudar o texto não gasta nada, porque o áudio que está no ar é reaproveitado. Mudou o texto, a voz ou o modelo, o áudio é gerado de novo. No WhatsApp, a voz lê só o começo da resposta (até uns 350 caracteres, e avisa que o restante está no texto), num modelo que gasta metade do crédito; sai só para quem mandou áudio, no máximo 15 por pessoa e 150 no total por dia.',
+      resposta: 'A ElevenLabs cobra por caractere. Uma matéria de 4 mil caracteres gasta uns 4 mil na primeira publicação; republicar sem mudar o texto não gasta nada, porque o áudio que está no ar é reaproveitado. Mudou o texto, a voz ou o modelo, o áudio é gerado de novo. No WhatsApp, a voz lê só o começo da resposta (até uns 350 caracteres, e avisa que o restante está no texto), num modelo que gasta metade do crédito. Quando a pessoa pediu o áudio por escrito (“me explica por áudio”), ela lê mais, até uns 900 caracteres. Sai só para quem mandou áudio ou pediu por escrito, no máximo 15 por pessoa e 150 no total por dia.',
       termos: ['crédito', 'custo', 'caracteres', 'saldo', 'preço da voz'],
     },
     {
       id: 'audio-no-whatsapp',
       pergunta: 'Quando o WhatsApp responde em áudio?',
-      resposta: 'Só quando quatro coisas valem juntas: o assistente está ligado para a pessoa (Configurações → WhatsApp), “Responder em áudio no WhatsApp” está ligado aqui, a pessoa falou por áudio, e a resposta é uma resposta comum do assistente, com pelo menos uns 60 caracteres. A resposta escrita sai sempre antes e vale sozinha; o áudio lê só o começo dela (até uns 350 caracteres) e termina com “O restante está na mensagem escrita”. Plano para confirmar, pergunta com opções, link e código ficam só no texto. Cada pessoa recebe no máximo 15 áudios por dia, e o espaço todo, 150; depois disso, só o texto até a meia-noite. O áudio nunca confirma nada, e o “confirmo” falado também não vale.',
+      resposta: 'Só quando quatro coisas valem juntas: o assistente está ligado para a pessoa (Configurações → WhatsApp), “Responder em áudio no WhatsApp” está ligado aqui, a pessoa falou por áudio ou escreveu pedindo a resposta em áudio (“me explica por áudio”, “responde em áudio”), e a resposta é uma resposta comum do assistente, com pelo menos uns 60 caracteres. A resposta escrita sai sempre antes e vale sozinha. Para quem mandou áudio, o áudio lê só o começo dela (até uns 350 caracteres) e termina com “O restante está na mensagem escrita”; para quem pediu por escrito, lê até uns 900 caracteres. Plano para confirmar, pergunta com opções, link e código ficam só no texto. Cada pessoa recebe no máximo 15 áudios por dia, e o espaço todo, 150; depois disso, só o texto até a meia-noite. O áudio nunca confirma nada, e o “confirmo” falado também não vale.',
       termos: ['áudio no whatsapp', 'mensagem de voz', 'responder em áudio', 'voz no whatsapp', 'resposta falada'],
     },
     {

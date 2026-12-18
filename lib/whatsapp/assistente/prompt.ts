@@ -126,6 +126,12 @@ export type SituacaoDaMensagem = {
   confirmacaoNoPalacio: boolean
   /** A escrita pelo assistente (whatsapp_ia_config.escrita, com o número recente). */
   escrita: boolean
+  /**
+   * A resposta comum pode sair também falada (a pessoa mandou áudio ou pediu o áudio por escrito; lib/voz/whatsapp.ts).
+   * "Pode": a voz desligada, o teto do dia ou a resposta curta deixam só o texto, então o modelo não promete o áudio.
+   * Fica na situação, fora do sistema congelado: o cache do prefixo não muda.
+   */
+  emAudio?: boolean
 }
 
 /** "sáb, 18/10/2026, 14:32" em Brasília. */
@@ -149,6 +155,9 @@ export function textoDaSituacao(s: SituacaoDaMensagem): string {
         ? 'Pode agir pelo WhatsApp: não — votos, mensagens e comentários dela terminam com confirmação no Palácio.'
         : 'Pode agir pelo WhatsApp: não — votos, mensagens e comentários dela são feitos pelo Palácio (o sistema manda o link); abrir chamado, responder à portaria e marcar avisos como lidos valem por aqui.',
     `Confirmação no Palácio: ${s.confirmacaoNoPalacio ? 'disponível' : 'indisponível'}. Escrita pelo assistente: ${s.escrita ? 'ligada' : 'desligada'}.`,
+    ...(s.emAudio
+      ? ['Resposta em áudio: pode sair — quando a voz da filial está ligada e o teto do dia deixa, o sistema lê a sua resposta em voz alta depois do texto (a pergunta, o plano e a resposta curta ficam só no texto). Não prometa o áudio nem diga que não manda áudio: o texto vale sozinho. Comece pelo mais importante, em frases curtas e na ordem em que se fala; deixe links e códigos para o fim.']
+      : []),
   ].join('\n')
 }
 

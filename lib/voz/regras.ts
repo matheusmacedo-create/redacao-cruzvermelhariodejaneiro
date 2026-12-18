@@ -7,8 +7,9 @@ import { parseContentBlocks, textoDosTrechos } from '@/lib/content-blocks'
  * Dois usos, os dois desligados por padrão (Configurações › Voz):
  *  - narração da matéria: ao publicar no site, o texto vira um MP3 que sobe
  *    para a pasta da matéria e a página ganha o "Ouça esta matéria";
- *  - resposta em áudio no WhatsApp: quem mandou áudio ao assistente recebe a
- *    resposta por escrito (sempre) e, logo depois, a mesma resposta falada.
+ *  - resposta em áudio no WhatsApp: quem mandou áudio ao assistente, ou
+ *    escreveu pedindo a resposta em áudio, recebe a resposta por escrito
+ *    (sempre) e, logo depois, a mesma resposta falada.
  *
  * O áudio nunca substitui o texto: link, código e "confirmo" ficam só na
  * escrita, e o áudio não carrega nada que o texto não tenha.
@@ -48,8 +49,29 @@ export const TETO_DA_MATERIA = 30_000
  */
 export const TETO_DO_WHATSAPP = 350
 
+/**
+ * O tamanho do que se fala quando a pessoa PEDIU o áudio ("me explica por áudio", 16/12/2026): aí o áudio é a
+ * explicação, não um resumo do texto, e lê a resposta até aqui (cerca de um minuto de fala), com o mesmo corte em fim
+ * de frase e o mesmo fecho. O teto de áudios por dia (TETOS_DE_AUDIO_POR_DIA) não muda.
+ */
+export const TETO_DO_AUDIO_PEDIDO = 900
+
 /** Abaixo disso não vale um áudio ("Pronto, feito.", "Não achei nada para hoje."): fica só o texto. */
 export const MINIMO_DO_WHATSAPP = 60
+
+/**
+ * O tempo que precisa sobrar no turno para o áudio começar, até TETO_DO_WHATSAPP: 12 s, a soma do pior caso de cada
+ * passo, até 5 s para ficar pronto, até 3 s para subir e sair, e os 4 s que a gravação deixa livres antes do fim do
+ * turno (o `prazo - 4000` de responderEmAudio). O áudio pedido, mais longo, leva mais para ficar pronto: até mais 8 s
+ * em TETO_DO_AUDIO_PEDIDO. Sem esse tempo não começa: a ElevenLabs pararia no meio, o crédito iria e o áudio não.
+ */
+export function tempoMinimoDoAudioMs(caracteres: number): number {
+  const alem = Math.max(0, Math.min(caracteres, TETO_DO_AUDIO_PEDIDO) - TETO_DO_WHATSAPP)
+  return 12_000 + Math.ceil((alem / (TETO_DO_AUDIO_PEDIDO - TETO_DO_WHATSAPP)) * 8_000)
+}
+
+/** Sobra tempo no turno (`restanteMs`) para gravar e mandar este texto falado? */
+export const daTempoDoAudio = (restanteMs: number, falavel: string): boolean => restanteMs >= tempoMinimoDoAudioMs(falavel.length)
 
 /** O fecho do áudio cortado: a pessoa sabe que a resposta continua na mensagem escrita. */
 export const FECHO_DO_AUDIO_CORTADO = 'O restante está na mensagem escrita.'
@@ -143,7 +165,7 @@ export const ehAudioDeNarracao = (nome: string) => /^ouvir-[0-9a-f]{12}\.mp3$/.t
  * caracteres (o começo, em fim de frase, com o fecho). null quando não vale um áudio: curta demais, ou o que sobra é
  * quase só número (código, protocolo, telefone: isso se lê).
  */
-export function textoParaFalarNoWhatsapp(texto: string): string | null {
+export function textoParaFalarNoWhatsapp(texto: string, opcoes: { teto?: number } = {}): string | null {
   const t = texto
     .replace(URL_SOLTA, ' ')
     .replace(/```[\s\S]*?```/g, ' ')
@@ -158,14 +180,15 @@ export function textoParaFalarNoWhatsapp(texto: string): string | null {
   const letras = (t.match(/\p{L}/gu) ?? []).length
   if (letras < 15 || digitos > letras) return null
   // Uma linha por parte, com ponto: a voz pausa entre os itens de uma lista em vez de emendar.
-  return encurtarParaFalar(t.split('\n').map(arrumar).filter(Boolean).join(' '))
+  return encurtarParaFalar(t.split('\n').map(arrumar).filter(Boolean).join(' '), opcoes.teto)
 }
 
-/** O começo do texto, até TETO_DO_WHATSAPP, em fim de frase, com o fecho; o texto que já cabe volta como está. */
-export function encurtarParaFalar(texto: string): string {
-  if (texto.length <= TETO_DO_WHATSAPP) return texto
-  const cabe = TETO_DO_WHATSAPP - FECHO_DO_AUDIO_CORTADO.length - 1
-  const frases = texto.match(/[^.!?…]+[.!?…]+["”»)]?\s*/g) ?? []
+/** O começo do texto, até `teto` (TETO_DO_WHATSAPP), em fim de frase, com o fecho; o texto que já cabe volta como está. */
+export function encurtarParaFalar(texto: string, teto: number = TETO_DO_WHATSAPP): string {
+  if (texto.length <= teto) return texto
+  const cabe = teto - FECHO_DO_AUDIO_CORTADO.length - 1
+  // A frase termina na pontuação seguida de espaço (ou do fim): "R$ 1.500" e "versão 2.1" não partem a frase no meio.
+  const frases = texto.match(/[\s\S]+?[.!?…]+["”»)]?(?=\s|$)\s*/g) ?? []
   let inicio = ''
   for (const frase of frases) {
     if ((inicio + frase).trim().length > cabe) break
@@ -174,6 +197,89 @@ export function encurtarParaFalar(texto: string): string {
   // A primeira frase já não cabe: corta no último espaço, com reticências.
   if (!inicio.trim()) inicio = `${texto.slice(0, texto.lastIndexOf(' ', cabe - 1) > cabe / 2 ? texto.lastIndexOf(' ', cabe - 1) : cabe - 1).trim()}…`
   return `${inicio.trim()} ${FECHO_DO_AUDIO_CORTADO}`
+}
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+/**
+ * O verbo do pedido, perto do "em áudio": "responde em áudio", "me explica isso por áudio", "pode mandar num áudio".
+ * O áudio seguido de "da/do/de/que" é um áudio que já existe ("fala no áudio da matéria"), não o pedido. "Em voz
+ * alta" só vale com "lê" ("lê em voz alta pra mim"): "o professor fala em voz alta" é só o jeito de falar. Entre o
+ * verbo e o áudio não há pausa (o "." de comPausas), e o "no áudio" vem logo depois ("me explica isso no áudio"):
+ * longe do verbo, é o áudio de alguém ("me conta o que o cara falou no áudio ontem").
+ */
+const PEDIDO_DE_AUDIO = /\b(responde|responda|responder|manda|mande|mandar|envia|envie|enviar|explica|explique|explicar|fala|fale|falar|grava|grave|gravar|conta|conte|contar|le|leia|ler|quero|queria|prefiro|pode|poderia|consegue|da pra)\b((\s+[^\s.]+){0,6}?\s+(em|por|num|numa|via|com um|com uma)|(\s+[^\s.]+){0,2}?\s+no) (um |uma )?(audio|mensagem de voz|voz(?! alta))\b(?! (da|do|de|das|dos|que)\b)|\b(le|leia|ler)( isso| pra mim| para mim)? em voz alta\b/g
+
+/** "Manda um áudio", "pode me mandar um áudio", "grava um audiozinho". */
+const MANDA_UM_AUDIO = /\b(manda|mande|mandar|grava|grave|gravar|envia|envie|enviar)( me)? (um |uma )?(audio|audiozinho|mensagem de voz)\b(?! (da|do|de|das|dos|que)\b)/g
+
+/**
+ * "Quero ouvir", "prefiro ouvir em vez de ler": vale com a frase acabando ali ou com o que se ouve sendo a resposta.
+ * "Posso ouvir sua proposta", "quero ouvir o podcast", não. A pausa (o "." de comPausas) marca onde a frase acaba.
+ */
+const QUERO_OUVIR = /\b(quero|queria|prefiro|posso) ouvir(?= \.| *$| (a resposta|isso|em vez de ler|ao inves de ler|no lugar de ler|a explicacao|explicando|voce explicando|vc explicando|por audio|em audio)\b)/g
+
+/** O texto sem acento, com a pontuação de pausa virando " . " (o resto da pontuação vira espaço). */
+const comPausas = (t: string) => semAcento(t.replace(/[.!?,;:]+/g, ' zzpausazz ')).replace(/zzpausazz/g, '.')
+
+/**
+ * O que vem logo antes e desfaz o pedido: "não precisa responder em áudio", "nem manda áudio", "não quero ouvir",
+ * "não quero que você me mande um áudio".
+ */
+const NEGADO_ANTES = /\b(nao|nem|sem)( (precisa|precisam|preciso|quero|queria|prefiro|pode|posso|consigo|gosto|(e|eh) (preciso|necessario)))?( de)?( que)?( voce| vc| o senhor| a senhora)?( me| te| lhe)? $/
+
+/**
+ * Quem anuncia o que vai fazer (ou já fez) não está pedindo: "vou te mandar um áudio", "já vou responder em áudio",
+ * "acabei de mandar um áudio". "Já manda em áudio" e "vamos, responde em áudio" são pedido.
+ */
+const ANUNCIO_ANTES = /\b(ja )?(vou|acabei de|acabou de)( te| lhe| me| lhes)? $/
+
+/**
+ * O áudio de outra pessoa, contado na terceira pessoa: "minha mãe manda um áudio toda manhã", "meu filho fala por
+ * áudio", "pede pra ela me mandar um áudio". "Manda" é imperativo e terceira pessoa ao mesmo tempo: só o sujeito antes
+ * do verbo desfaz. "O senhor me manda um áudio?" e "a senhora me explica por áudio?" continuam sendo pedido.
+ */
+const TERCEIRA_ANTES = /\b(ele|ela|eles|elas|alguem|ninguem|todo mundo|a gente|(meu|minha|meus|minhas|teu|tua|seu|sua|seus|suas|nosso|nossa|nossos|nossas) [a-z]+( [a-z]+)?)( (sempre|ja|tambem|so|nunca|ainda|pode|poderia|vai|quer|queria|costuma|consegue))*( me| te| lhe| nos)? $/
+
+/**
+ * Quem pergunta se pode mandar o áudio, ou diz que vai mandar, não está pedindo a resposta em áudio: "posso mandar um
+ * áudio?", "posso falar por áudio?", "eu queria te mandar um áudio", "dá pra eu mandar por áudio?". "Pode me mandar
+ * um áudio?" e "posso pedir pra você responder em áudio?" continuam sendo pedido.
+ */
+const QUEM_MANDA_ANTES = /\b(eu|posso|podemos|deixa eu|quer que eu|queria|vou poder)( (posso|queria|vou|vou poder))?( te| lhe| lhes)? $/
+const QUEM_MANDA_NO_PEDIDO = /^da pra (eu|a gente)\b/
+/** Só com o verbo de quem manda ou fala: "eu quero ouvir" e "eu queria a resposta em áudio" continuam sendo pedido. */
+const VERBO_DE_QUEM_MANDA = /^(manda|mande|mandar|mando|envia|envie|enviar|envio|grava|grave|gravar|gravo|fala|fale|falar|falo)\b/
+
+/**
+ * "Conta" e "fala" também são nome: com o artigo ou o possessivo logo antes, não são o verbo ("minha conta por áudio
+ * chegou", "sua fala por áudio ficou ótima"). "Me conta por áudio" e "fala por áudio comigo" continuam sendo pedido.
+ */
+const NOME_NO_PEDIDO = /^(conta|fala)\b/
+const ARTIGO_ANTES = /\b(a|uma|minha|sua|tua|nossa|essa|esta|aquela|dessa|desta|daquela|nessa|nesta|naquela|da|na|pela|cada|outra|qualquer) $/
+
+/**
+ * A mensagem escrita pede a resposta em áudio? (16/12/2026) Vale o pedido explícito: "responde em áudio", "me explica
+ * por áudio", "manda um áudio", "pode me mandar um áudio", "quero ouvir". Não contam: falar DE áudio ("o áudio da
+ * matéria não toca", "recebi o áudio"), a recusa ("não precisa responder em áudio"), o anúncio de quem vai mandar
+ * ("vou te mandar um áudio"), o áudio de outra pessoa ("minha mãe manda um áudio") e a pergunta de quem quer mandar
+ * o áudio ("posso mandar um áudio?"). Lê a mensagem inteira, até o limite do WhatsApp (4.096 caracteres). Quem chama decide o
+ * resto (a voz ligada, o assistente, o teto do dia).
+ */
+export function pedeRespostaEmAudio(texto: string | null | undefined): boolean {
+  // Com as pausas, o "não" de outra frase não desfaz o pedido: "Não. Me explica por áudio" vale.
+  const t = comPausas(String(texto ?? '').slice(0, 4096))
+  if (!t.replace(/\./g, '').trim()) return false
+  for (const padrao of [PEDIDO_DE_AUDIO, MANDA_UM_AUDIO, QUERO_OUVIR]) {
+    for (const m of t.matchAll(padrao)) {
+      const antes = t.slice(0, m.index)
+      if (NEGADO_ANTES.test(antes) || ANUNCIO_ANTES.test(antes) || TERCEIRA_ANTES.test(antes)) continue
+      if ((VERBO_DE_QUEM_MANDA.test(m[0]) && QUEM_MANDA_ANTES.test(antes)) || QUEM_MANDA_NO_PEDIDO.test(m[0])) continue
+      if (NOME_NO_PEDIDO.test(m[0]) && ARTIGO_ANTES.test(antes)) continue
+      return true
+    }
+  }
+  return false
 }
 
 /** Os primeiros bytes de um arquivo Ogg: só assim ele vai como mensagem de voz (a bolinha com play) no WhatsApp. */

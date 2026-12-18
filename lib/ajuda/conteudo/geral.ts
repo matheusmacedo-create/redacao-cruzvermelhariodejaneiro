@@ -241,8 +241,14 @@ export const WHATSAPP_PLANO_NO_PALACIO: Omit<Pergunta, 'id'> = {
 
 export const WHATSAPP_AUDIO: Omit<Pergunta, 'id'> = {
   pergunta: 'Posso mandar áudio para o WhatsApp do Palácio?',
-  resposta: 'Com o assistente ligado para você, sim — quando o WhatsApp traz a transcrição do áudio. A resposta começa por “Entendi do áudio: …”, para você conferir o que foi entendido. Áudio nunca faz nada sozinho: no máximo prepara um plano, que só é feito com o *confirmo* por escrito ou o botão Confirmar (o “confirmo” falado não vale). Sem o assistente, ou durante um envio de fotos, o áudio segue como sempre.',
-  termos: ['áudio', 'audio', 'mensagem de voz', 'gravar áudio', 'transcrição', 'assistente'],
+  resposta: 'Com o assistente ligado para você, sim — quando o WhatsApp traz a transcrição do áudio. A resposta começa por “Entendi do áudio: …”, para você conferir o que foi entendido. Áudio nunca faz nada sozinho: no máximo prepara um plano, que só é feito com o *confirmo* por escrito ou o botão Confirmar (o “confirmo” falado não vale). Sem o assistente, ou durante um envio de fotos, o áudio segue como sempre. O pedido de socorro, não: com a transcrição, quem pede socorro por áudio recebe na hora os telefones de emergência, com ou sem o assistente (como por escrito, uma vez a cada 10 minutos para o mesmo número).\n\nCom a voz da filial ligada para o WhatsApp, a resposta ao seu áudio vem por escrito e, logo depois, falada. Prefere ouvir sem gravar? Escreva a pergunta e peça junto: “me explica por áudio” ou “responde em áudio”. Aí o áudio lê a resposta mais completa, até cerca de um minuto. Links, códigos e planos ficam só no texto.',
+  termos: ['áudio', 'audio', 'mensagem de voz', 'gravar áudio', 'transcrição', 'assistente', 'ouvir a resposta', 'responder em áudio', 'explicar por áudio'],
+}
+
+export const WHATSAPP_EMERGENCIA: Omit<Pergunta, 'id'> = {
+  pergunta: 'O WhatsApp do Palácio atende emergência?',
+  resposta: 'Não. O número não é acompanhado o tempo todo e não chama socorro. Se alguém pede socorro por escrito, ou por áudio quando o WhatsApp traz a transcrição (alguém desmaiou, não respira, se engasgou, um incêndio), o Palácio responde na hora com os telefones que resolvem: 192 (SAMU), 193 (Bombeiros) e 190 (Polícia Militar). Para quem fala em tirar a própria vida, vai o CVV, no 188. Áudio sem transcrição não é lido: numa emergência, ligue direto.\n\nO aviso sai uma vez a cada 10 minutos para o mesmo número: se a situação continua, ligue para os telefones que já vieram. Para quem é da equipe, a mensagem segue depois o caminho de sempre, e o pedido que veio junto não se perde.',
+  termos: ['socorro', 'emergência', 'urgência', 'samu', 'bombeiros', 'polícia', '192', '193', '190', 'cvv', '188'],
 }
 
 export const TOPICOS_GERAIS: TopicoGeral[] = [
@@ -614,6 +620,7 @@ export const TOPICOS_GERAIS: TopicoGeral[] = [
       { id: 'whatsapp-plano-e-confirmo', ...WHATSAPP_PLANO_E_CONFIRMO },
       { id: 'whatsapp-plano-no-palacio', ...WHATSAPP_PLANO_NO_PALACIO },
       { id: 'whatsapp-audio', ...WHATSAPP_AUDIO },
+      { id: 'whatsapp-emergencia', ...WHATSAPP_EMERGENCIA },
       {
         id: 'nomes-antigos',
         pergunta: 'Os nomes das áreas mudaram. Os links antigos ainda funcionam?',
