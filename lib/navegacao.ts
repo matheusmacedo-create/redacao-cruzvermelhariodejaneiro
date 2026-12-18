@@ -1,5 +1,5 @@
 import {
-  Archive, AtSign, BadgeCheck, Bell, CircleHelp, Fingerprint, GraduationCap, Landmark, Megaphone, MousePointerClick, ShieldCheck, Wallet, Package, CalendarDays, ChartColumn, FileSignature, FolderKanban, HandCoins, HeartHandshake, History, House, IdCard, Images, Inbox,
+  Archive, AtSign, BadgeCheck, Bell, Brain, CircleHelp, Fingerprint, GraduationCap, Landmark, Megaphone, MousePointerClick, ShieldCheck, Wallet, Package, CalendarDays, ChartColumn, FileSignature, FolderKanban, HandCoins, HeartHandshake, History, House, IdCard, Images, Inbox,
   KeyRound, LifeBuoy, ListChecks, Mail, MessageCircleHeart, MessagesSquare, Newspaper, PiggyBank, PlugZap, Radar, ScrollText, Send, Settings, SquareCheckBig, Upload, UserRound, Contact,
   ReceiptText, ShoppingCart, DoorOpen, BookOpen, Smartphone, AudioLines, ClockCheck, Waypoints, NotebookPen, type LucideIcon,
 } from 'lucide-react'
@@ -92,8 +92,11 @@ export const GRUPOS: Grupo[] = [
     id: 'redacao',
     rotulo: 'Redação',
     areas: [
-      // Antes de Pautas porque é de onde elas podem nascer. O Cérebro recomenda; não publica.
-      { href: '/cerebro', rotulo: 'Radar de pautas', resumo: 'Sugestões do Cérebro a partir das contas oficiais do Rio', icone: Radar, termos: ['cérebro', 'cerebro', 'sugestões', 'ia'] },
+      // Antes de Pautas porque é de onde elas podem nascer. O radar sugere; quem decide é a equipe, e nada é publicado sozinho.
+      { href: '/radar', rotulo: 'Radar de pautas', resumo: 'Avisos oficiais, notícias quentes e novidades do Movimento para a equipe decidir', icone: Radar, termos: ['radar', 'radar cvb-rj', 'alertas', 'notícias', 'sugestões', 'movimento'] },
+      // O "Radar de pautas" até 17/12/2026, em desuso desde que o Radar CVB-RJ (/radar) tomou a linha do menu.
+      // Fica fora do menu, com endereço e busca: há links gravados e pacotes abertos a partir dele.
+      { href: '/cerebro', rotulo: 'Cérebro', resumo: 'O radar antigo: sugestões do Cérebro a partir das contas oficiais do Rio', icone: Brain, termos: ['cérebro', 'cerebro', 'radar antigo', 'ia'], foraDoMenu: true },
       { href: '/pautas', rotulo: 'Pautas', resumo: 'O quadro editorial, da entrada ao pronto', icone: ListChecks, termos: ['quadro', 'kanban', 'matérias'] },
       { href: '/projetos', rotulo: 'Projetos', resumo: 'Campanhas, eventos e iniciativas com começo, meio e fim', icone: FolderKanban, termos: ['campanhas', 'eventos', 'iniciativas'] },
       { href: '/redes', rotulo: 'Publicações', resumo: 'Monte o pacote e publique nas redes, no site e na newsletter', icone: Send, termos: ['redes sociais', 'instagram', 'facebook', 'post', 'pacote'] },

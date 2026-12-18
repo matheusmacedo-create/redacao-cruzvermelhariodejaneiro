@@ -552,7 +552,7 @@ export const TOPICOS_GERAIS: TopicoGeral[] = [
           'Digite o nome de uma área, de uma ação ou a sua dúvida.',
           'Ande pelos resultados com as setas e abra com Enter (ou toque no resultado).',
         ],
-        dica: 'Nomes antigos também valem: “Cérebro” acha o Radar de pautas, “Impacto” acha Resultados e “Registro” acha Histórico.',
+        dica: 'Nomes antigos também valem: “Impacto” acha Resultados e “Registro” acha Histórico.',
       },
       {
         id: 'recolher-o-menu',

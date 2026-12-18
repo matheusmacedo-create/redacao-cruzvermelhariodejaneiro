@@ -79,7 +79,7 @@ export default async function CerebroPage() {
   return (
     <div>
       <PageHeader
-        title="Radar de pautas"
+        title="Cérebro"
         description="O que o Cérebro leu nas contas oficiais do Rio: fato, raciocínio, plano por canal e o que não pode. O Cérebro recomenda; quem produz e publica é o Palácio Virtual."
         actions={
           <a
