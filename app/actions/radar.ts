@@ -34,8 +34,9 @@ export async function decidirNoRadar(itemId: string, status: string): Promise<Re
       const { error: erroAoInserir } = await supabase.from('radar_decisoes').insert({ workspace_id: ws, item_id: itemId, status })
       if (erroAoInserir?.code === '23505') {
         // Outra pessoa decidiu no mesmo instante: vale a última.
-        const { error: deNovo } = await atualizar()
-        if (deNovo) throw new Error('Não deu para gravar a decisão agora. Tente de novo em instantes.')
+        // Se alguém desfez nesse meio-tempo, nada foi gravado: dizer isso, e não "salvo".
+        const { data: deNovo, error: erroDeNovo } = await atualizar()
+        if (erroDeNovo || !deNovo?.length) throw new Error('Não deu para gravar a decisão agora. Tente de novo em instantes.')
       } else if (erroAoInserir?.code === '23503') {
         throw new Error('Este item saiu do radar (passou de 60 dias). Recarregue a página.')
       } else if (erroAoInserir) {

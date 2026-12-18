@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useOptimistic, useState, useTransition } from 'react'
+import { useEffect, useOptimistic, useRef, useState, useTransition } from 'react'
 import { Check, Copy, ExternalLink, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -92,9 +92,15 @@ export function TelaDoRadar({ itens, decisoes, rodada, alertas, agora, falhou }:
     setOcupados((o) => [...o, id])
     iniciar(async () => {
       aplicar({ id, status })
-      const r = status ? await decidirNoRadar(id, status) : await desfazerNoRadar(id)
-      if (r.erro) setErro(r.erro)
-      setOcupados((o) => o.filter((x) => x !== id))
+      // A action devolve { erro } nas recusas, mas a rede pode cair no meio: sem o finally, os botões do item ficariam travados.
+      try {
+        const r = status ? await decidirNoRadar(id, status) : await desfazerNoRadar(id)
+        if (r.erro) setErro(r.erro)
+      } catch {
+        setErro(status ? 'Não deu para gravar a decisão agora. Tente de novo em instantes.' : 'Não deu para desfazer agora. Tente de novo em instantes.')
+      } finally {
+        setOcupados((o) => o.filter((x) => x !== id))
+      }
     })
   }
 
@@ -288,6 +294,8 @@ function LinkParaCopiar({ nome, valor }: { nome: string; valor: string }) {
 
 function BotaoCopiar({ valor, rotulo }: { valor: string; rotulo: string }) {
   const [estado, setEstado] = useState<'' | 'ok' | 'falhou'>('')
+  const relogio = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (relogio.current) clearTimeout(relogio.current) }, [])
   async function copiar() {
     try {
       await navigator.clipboard.writeText(valor)
@@ -295,7 +303,9 @@ function BotaoCopiar({ valor, rotulo }: { valor: string; rotulo: string }) {
     } catch {
       setEstado('falhou')
     }
-    setTimeout(() => setEstado(''), 2000)
+    // Um toque novo recomeça a contagem, para o "Copiado" não sumir antes da hora.
+    if (relogio.current) clearTimeout(relogio.current)
+    relogio.current = setTimeout(() => setEstado(''), 2000)
   }
   return (
     <Button type="button" variant="outline" onClick={copiar} className="min-h-11 shrink-0 text-base sm:px-4">

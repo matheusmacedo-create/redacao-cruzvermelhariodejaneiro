@@ -93,7 +93,7 @@ export const GRUPOS: Grupo[] = [
     rotulo: 'Redação',
     areas: [
       // Antes de Pautas porque é de onde elas podem nascer. O radar sugere; quem decide é a equipe, e nada é publicado sozinho.
-      { href: '/radar', rotulo: 'Radar de pautas', resumo: 'Avisos oficiais, notícias quentes e novidades do Movimento para a equipe decidir', icone: Radar, termos: ['radar', 'radar cvb-rj', 'alertas', 'notícias', 'sugestões', 'movimento'] },
+      { href: '/radar', rotulo: 'Radar de pautas', resumo: 'Avisos oficiais, notícias quentes e novidades do Movimento para a equipe decidir', icone: Radar, termos: ['radar', 'radar cvb-rj', 'alerta oficial', 'notícias', 'sugestões', 'movimento'] },
       // O "Radar de pautas" até 17/12/2026, em desuso desde que o Radar CVB-RJ (/radar) tomou a linha do menu.
       // Fica fora do menu, com endereço e busca: há links gravados e pacotes abertos a partir dele.
       { href: '/cerebro', rotulo: 'Cérebro', resumo: 'O radar antigo: sugestões do Cérebro a partir das contas oficiais do Rio', icone: Brain, termos: ['cérebro', 'cerebro', 'radar antigo', 'ia'], foraDoMenu: true },
